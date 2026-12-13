@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+# heavy / regenerable outputs (python -m phonehand.cad.build regenerates them)
+out/step/
+out/*.glb
+out/.cache/

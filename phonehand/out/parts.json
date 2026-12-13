@@ -1,0 +1,1465 @@
+{
+ "index_proximal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 11234.3,
+  "bbox_mm": [
+   64.5,
+   19.4,
+   18.3
+  ],
+  "mass_g_est": 7.8,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/index_proximal.stl",
+   "left": "stl/left/index_proximal.stl"
+  },
+  "build_s": 1.4
+ },
+ "index_middle": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 4742.2,
+  "bbox_mm": [
+   39.5,
+   17.5,
+   15.6
+  ],
+  "mass_g_est": 3.3,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/index_middle.stl",
+   "left": "stl/left/index_middle.stl"
+  },
+  "build_s": 1.2
+ },
+ "index_distal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 1845.1,
+  "bbox_mm": [
+   24.0,
+   16.1,
+   12.7
+  ],
+  "mass_g_est": 1.3,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/index_distal.stl",
+   "left": "stl/left/index_distal.stl"
+  },
+  "build_s": 1.9
+ },
+ "index_yoke": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 5865.4,
+  "bbox_mm": [
+   34.7,
+   20.0,
+   21.0
+  ],
+  "mass_g_est": 3.7,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flat side down (y), no supports",
+  "files": {
+   "right": "stl/right/index_yoke.stl",
+   "left": "stl/left/index_yoke.stl"
+  },
+  "build_s": 0.2
+ },
+ "index_pad": {
+  "material": "TPU-85A",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 129.9,
+  "bbox_mm": [
+   10.8,
+   12.9,
+   2.5
+  ],
+  "mass_g_est": 0.2,
+  "settings": "0.12 mm, 100% infill",
+  "orient": "contact face up",
+  "files": {
+   "right": "stl/right/index_pad.stl",
+   "left": "stl/left/index_pad.stl"
+  },
+  "build_s": 0.1
+ },
+ "index_nail": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 15.5,
+  "bbox_mm": [
+   5.9,
+   8.5,
+   1.0
+  ],
+  "mass_g_est": 0.0,
+  "settings": "0.08 mm, 100%",
+  "orient": "flat face down",
+  "files": {
+   "right": "stl/right/index_nail.stl",
+   "left": "stl/left/index_nail.stl"
+  },
+  "build_s": 0.1
+ },
+ "middle_proximal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 12958.0,
+  "bbox_mm": [
+   67.4,
+   20.4,
+   19.3
+  ],
+  "mass_g_est": 9.1,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/middle_proximal.stl",
+   "left": "stl/left/middle_proximal.stl"
+  },
+  "build_s": 1.9
+ },
+ "middle_middle": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 6249.6,
+  "bbox_mm": [
+   45.0,
+   18.6,
+   16.1
+  ],
+  "mass_g_est": 4.4,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/middle_middle.stl",
+   "left": "stl/left/middle_middle.stl"
+  },
+  "build_s": 0.9
+ },
+ "middle_distal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 2254.0,
+  "bbox_mm": [
+   26.3,
+   17.0,
+   13.4
+  ],
+  "mass_g_est": 1.6,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/middle_distal.stl",
+   "left": "stl/left/middle_distal.stl"
+  },
+  "build_s": 2.1
+ },
+ "middle_yoke": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 6350.7,
+  "bbox_mm": [
+   26.5,
+   21.0,
+   21.0
+  ],
+  "mass_g_est": 4.0,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flat side down (y), no supports",
+  "files": {
+   "right": "stl/right/middle_yoke.stl",
+   "left": "stl/left/middle_yoke.stl"
+  },
+  "build_s": 0.2
+ },
+ "middle_pad": {
+  "material": "TPU-85A",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 147.1,
+  "bbox_mm": [
+   11.9,
+   13.4,
+   2.5
+  ],
+  "mass_g_est": 0.2,
+  "settings": "0.12 mm, 100% infill",
+  "orient": "contact face up",
+  "files": {
+   "right": "stl/right/middle_pad.stl",
+   "left": "stl/left/middle_pad.stl"
+  },
+  "build_s": 0.1
+ },
+ "middle_nail": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 17.4,
+  "bbox_mm": [
+   6.5,
+   8.7,
+   1.0
+  ],
+  "mass_g_est": 0.0,
+  "settings": "0.08 mm, 100%",
+  "orient": "flat face down",
+  "files": {
+   "right": "stl/right/middle_nail.stl",
+   "left": "stl/left/middle_nail.stl"
+  },
+  "build_s": 0.1
+ },
+ "ring_proximal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 10511.4,
+  "bbox_mm": [
+   63.2,
+   18.9,
+   18.3
+  ],
+  "mass_g_est": 7.3,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/ring_proximal.stl",
+   "left": "stl/left/ring_proximal.stl"
+  },
+  "build_s": 1.9
+ },
+ "ring_middle": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 5208.4,
+  "bbox_mm": [
+   43.3,
+   17.1,
+   15.2
+  ],
+  "mass_g_est": 3.6,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/ring_middle.stl",
+   "left": "stl/left/ring_middle.stl"
+  },
+  "build_s": 1.2
+ },
+ "ring_distal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 1992.7,
+  "bbox_mm": [
+   25.7,
+   15.7,
+   12.8
+  ],
+  "mass_g_est": 1.4,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/ring_distal.stl",
+   "left": "stl/left/ring_distal.stl"
+  },
+  "build_s": 2.0
+ },
+ "ring_yoke": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 5463.3,
+  "bbox_mm": [
+   25.7,
+   19.5,
+   21.0
+  ],
+  "mass_g_est": 3.5,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flat side down (y), no supports",
+  "files": {
+   "right": "stl/right/ring_yoke.stl",
+   "left": "stl/left/ring_yoke.stl"
+  },
+  "build_s": 0.1
+ },
+ "ring_pad": {
+  "material": "TPU-85A",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 134.4,
+  "bbox_mm": [
+   11.9,
+   12.3,
+   2.4
+  ],
+  "mass_g_est": 0.2,
+  "settings": "0.12 mm, 100% infill",
+  "orient": "contact face up",
+  "files": {
+   "right": "stl/right/ring_pad.stl",
+   "left": "stl/left/ring_pad.stl"
+  },
+  "build_s": 0.1
+ },
+ "ring_nail": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 16.1,
+  "bbox_mm": [
+   6.5,
+   8.1,
+   0.9
+  ],
+  "mass_g_est": 0.0,
+  "settings": "0.08 mm, 100%",
+  "orient": "flat face down",
+  "files": {
+   "right": "stl/right/ring_nail.stl",
+   "left": "stl/left/ring_nail.stl"
+  },
+  "build_s": 0.1
+ },
+ "little_proximal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 6100.7,
+  "bbox_mm": [
+   51.2,
+   16.4,
+   15.8
+  ],
+  "mass_g_est": 4.3,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/little_proximal.stl",
+   "left": "stl/left/little_proximal.stl"
+  },
+  "build_s": 1.8
+ },
+ "little_middle": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 2726.0,
+  "bbox_mm": [
+   32.7,
+   14.7,
+   13.2
+  ],
+  "mass_g_est": 1.9,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/little_middle.stl",
+   "left": "stl/left/little_middle.stl"
+  },
+  "build_s": 0.8
+ },
+ "little_distal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 1387.8,
+  "bbox_mm": [
+   22.5,
+   13.9,
+   11.3
+  ],
+  "mass_g_est": 1.0,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/little_distal.stl",
+   "left": "stl/left/little_distal.stl"
+  },
+  "build_s": 1.9
+ },
+ "little_yoke": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 4189.8,
+  "bbox_mm": [
+   32.7,
+   17.0,
+   21.0
+  ],
+  "mass_g_est": 2.7,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flat side down (y), no supports",
+  "files": {
+   "right": "stl/right/little_yoke.stl",
+   "left": "stl/left/little_yoke.stl"
+  },
+  "build_s": 0.2
+ },
+ "little_pad": {
+  "material": "TPU-85A",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 106.6,
+  "bbox_mm": [
+   10.5,
+   11.0,
+   2.2
+  ],
+  "mass_g_est": 0.1,
+  "settings": "0.12 mm, 100% infill",
+  "orient": "contact face up",
+  "files": {
+   "right": "stl/right/little_pad.stl",
+   "left": "stl/left/little_pad.stl"
+  },
+  "build_s": 0.1
+ },
+ "little_nail": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 13.0,
+  "bbox_mm": [
+   5.8,
+   7.3,
+   0.9
+  ],
+  "mass_g_est": 0.0,
+  "settings": "0.08 mm, 100%",
+  "orient": "flat face down",
+  "files": {
+   "right": "stl/right/little_nail.stl",
+   "left": "stl/left/little_nail.stl"
+  },
+  "build_s": 0.1
+ },
+ "thumb_metacarpal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 15293.4,
+  "bbox_mm": [
+   65.0,
+   23.0,
+   20.5
+  ],
+  "mass_g_est": 10.7,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side, tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/thumb_metacarpal.stl",
+   "left": "stl/left/thumb_metacarpal.stl"
+  },
+  "build_s": 1.3
+ },
+ "thumb_proximal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 9443.1,
+  "bbox_mm": [
+   51.2,
+   21.2,
+   18.5
+  ],
+  "mass_g_est": 6.6,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side, tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/thumb_proximal.stl",
+   "left": "stl/left/thumb_proximal.stl"
+  },
+  "build_s": 1.0
+ },
+ "thumb_distal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 4564.4,
+  "bbox_mm": [
+   36.5,
+   20.4,
+   15.8
+  ],
+  "mass_g_est": 3.2,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "on its side, tree supports under the fork discs",
+  "files": {
+   "right": "stl/right/thumb_distal.stl",
+   "left": "stl/left/thumb_distal.stl"
+  },
+  "build_s": 1.4
+ },
+ "thumb_cmc_yoke": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 12542.8,
+  "bbox_mm": [
+   34.4,
+   26.0,
+   26.0
+  ],
+  "mass_g_est": 7.9,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flat side down (y)",
+  "files": {
+   "right": "stl/right/thumb_cmc_yoke.stl",
+   "left": "stl/left/thumb_cmc_yoke.stl"
+  },
+  "build_s": 0.2
+ },
+ "thumb_pad": {
+  "material": "TPU-85A",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 274.6,
+  "bbox_mm": [
+   17.3,
+   16.2,
+   3.0
+  ],
+  "mass_g_est": 0.3,
+  "settings": "0.12 mm, 100% infill",
+  "orient": "as modelled",
+  "files": {
+   "right": "stl/right/thumb_pad.stl",
+   "left": "stl/left/thumb_pad.stl"
+  },
+  "build_s": 0.1
+ },
+ "thumb_nail": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 32.0,
+  "bbox_mm": [
+   9.4,
+   10.8,
+   1.1
+  ],
+  "mass_g_est": 0.0,
+  "settings": "0.08 mm, 100%",
+  "orient": "as modelled",
+  "files": {
+   "right": "stl/right/thumb_nail.stl",
+   "left": "stl/left/thumb_nail.stl"
+  },
+  "build_s": 0.1
+ },
+ "thenar_cover": {
+  "material": "TPU-85A",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 5764.9,
+  "bbox_mm": [
+   25.8,
+   35.2,
+   16.1
+  ],
+  "mass_g_est": 2.4,
+  "settings": "0.2 mm, 15% gyroid (soft)",
+  "orient": "as modelled",
+  "files": {
+   "right": "stl/right/thenar_cover.stl",
+   "left": "stl/left/thenar_cover.stl"
+  },
+  "build_s": 0.2
+ },
+ "palm_dorsal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 47284.4,
+  "bbox_mm": [
+   80.0,
+   85.0,
+   21.5
+  ],
+  "mass_g_est": 21.0,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "split face down, tree supports in pockets",
+  "files": {
+   "right": "stl/right/palm_dorsal.stl",
+   "left": "stl/left/palm_dorsal.stl"
+  },
+  "build_s": 48.0
+ },
+ "palm_palmar": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 22861.2,
+  "bbox_mm": [
+   69.1,
+   81.5,
+   12.6
+  ],
+  "mass_g_est": 11.6,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "split face down",
+  "files": {
+   "right": "stl/right/palm_palmar.stl",
+   "left": "stl/left/palm_palmar.stl"
+  },
+  "build_s": 0.5
+ },
+ "sheath_stop_bar": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 3325.0,
+  "bbox_mm": [
+   6.4,
+   61.2,
+   9.9
+  ],
+  "mass_g_est": 3.4,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flat (x) face down",
+  "files": {
+   "common": "stl/common/sheath_stop_bar.stl"
+  },
+  "build_s": 1.1
+ },
+ "abd_servo_strap": {
+  "material": "PETG",
+  "qty": 2,
+  "group": "hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 493.6,
+  "bbox_mm": [
+   8.0,
+   31.8,
+   2.0
+  ],
+  "mass_g_est": 0.6,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/abd_servo_strap.stl"
+  },
+  "build_s": 0.0
+ },
+ "wrist_palm_fork": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": false,
+  "volume_mm3": 11118.5,
+  "bbox_mm": [
+   21.0,
+   58.2,
+   36.0
+  ],
+  "mass_g_est": 9.0,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flange face down",
+  "files": {
+   "common": "stl/common/wrist_palm_fork.stl"
+  },
+  "build_s": 0.4
+ },
+ "wrist_ring": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 10788.2,
+  "bbox_mm": [
+   10.0,
+   44.0,
+   44.0
+  ],
+  "mass_g_est": 11.2,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flat face down",
+  "files": {
+   "common": "stl/common/wrist_ring.stl"
+  },
+  "build_s": 0.3
+ },
+ "forearm_wrist_fork": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 27670.3,
+  "bbox_mm": [
+   41.0,
+   80.0,
+   60.0
+  ],
+  "mass_g_est": 19.1,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "flange face down",
+  "files": {
+   "common": "stl/common/forearm_wrist_fork.stl"
+  },
+  "build_s": 0.3
+ },
+ "forearm_tray_front": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 65080.5,
+  "bbox_mm": [
+   140.0,
+   90.2,
+   36.4
+  ],
+  "mass_g_est": 28.9,
+  "settings": "0.24 mm layers, 3 walls, 20% gyroid",
+  "orient": "open side up (tray) / outer face down (cover)",
+  "files": {
+   "common": "stl/common/forearm_tray_front.stl"
+  },
+  "build_s": 75.4
+ },
+ "forearm_tray_rear": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 56323.7,
+  "bbox_mm": [
+   99.0,
+   90.2,
+   36.4
+  ],
+  "mass_g_est": 25.0,
+  "settings": "0.24 mm layers, 3 walls, 20% gyroid",
+  "orient": "open side up (tray) / outer face down (cover)",
+  "files": {
+   "common": "stl/common/forearm_tray_rear.stl"
+  },
+  "build_s": 0.5
+ },
+ "forearm_cover_front": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 43738.5,
+  "bbox_mm": [
+   140.0,
+   90.1,
+   29.6
+  ],
+  "mass_g_est": 19.4,
+  "settings": "0.24 mm layers, 3 walls, 20% gyroid",
+  "orient": "open side up (tray) / outer face down (cover)",
+  "files": {
+   "common": "stl/common/forearm_cover_front.stl"
+  },
+  "build_s": 0.3
+ },
+ "forearm_cover_rear": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 36648.7,
+  "bbox_mm": [
+   99.0,
+   90.0,
+   29.6
+  ],
+  "mass_g_est": 16.3,
+  "settings": "0.24 mm layers, 3 walls, 20% gyroid",
+  "orient": "open side up (tray) / outer face down (cover)",
+  "files": {
+   "common": "stl/common/forearm_cover_rear.stl"
+  },
+  "build_s": 0.3
+ },
+ "tray_joint_plate": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 3251.0,
+  "bbox_mm": [
+   28.0,
+   40.0,
+   3.0
+  ],
+  "mass_g_est": 4.1,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/tray_joint_plate.stl"
+  },
+  "build_s": 0.0
+ },
+ "servo_strap": {
+  "material": "PETG",
+  "qty": 5,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 2576.7,
+  "bbox_mm": [
+   10.0,
+   87.9,
+   3.0
+  ],
+  "mass_g_est": 3.3,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/servo_strap.stl"
+  },
+  "build_s": 0.0
+ },
+ "capstan": {
+  "material": "PA12-CF",
+  "qty": 12,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 3866.3,
+  "bbox_mm": [
+   24.4,
+   24.4,
+   12.4
+  ],
+  "mass_g_est": 4.0,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "horn recess down",
+  "files": {
+   "common": "stl/common/capstan.stl"
+  },
+  "build_s": 0.3
+ },
+ "tensioner_block": {
+  "material": "PETG",
+  "qty": 12,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 5846.7,
+  "bbox_mm": [
+   12.0,
+   36.0,
+   16.0
+  ],
+  "mass_g_est": 5.2,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/tensioner_block.stl"
+  },
+  "build_s": 0.1
+ },
+ "pushrod_horn": {
+  "material": "PA12-CF",
+  "qty": 2,
+  "group": "arm",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 1816.3,
+  "bbox_mm": [
+   32.0,
+   26.0,
+   4.0
+  ],
+  "mass_g_est": 2.1,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/pushrod_horn.stl"
+  },
+  "build_s": 0.1
+ },
+ "stand_base": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "stand_left",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 304953.7,
+  "bbox_mm": [
+   160.0,
+   160.0,
+   40.0
+  ],
+  "mass_g_est": 135.6,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/stand_base.stl"
+  },
+  "build_s": 0.1
+ },
+ "stand_column_150": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "stand_left",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 127809.4,
+  "bbox_mm": [
+   50.0,
+   50.0,
+   150.0
+  ],
+  "mass_g_est": 81.2,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/stand_column_150.stl"
+  },
+  "build_s": 0.0
+ },
+ "ball_head_cup": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "stand_left",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 76582.9,
+  "bbox_mm": [
+   56.0,
+   56.0,
+   45.0
+  ],
+  "mass_g_est": 68.1,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/ball_head_cup.stl"
+  },
+  "build_s": 0.1
+ },
+ "stand_saddle_ball": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "stand_left",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 36236.3,
+  "bbox_mm": [
+   56.0,
+   60.0,
+   26.0
+  ],
+  "mass_g_est": 29.2,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "plate face down",
+  "files": {
+   "common": "stl/common/stand_saddle_ball.stl"
+  },
+  "build_s": 0.1
+ },
+ "stand_base_r": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 304953.7,
+  "bbox_mm": [
+   160.0,
+   160.0,
+   40.0
+  ],
+  "mass_g_est": 135.6,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/stand_base_r.stl"
+  },
+  "build_s": 0.1
+ },
+ "stand_column_r": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 63034.8,
+  "bbox_mm": [
+   50.0,
+   50.0,
+   71.9
+  ],
+  "mass_g_est": 40.0,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/stand_column_r.stl"
+  },
+  "build_s": 0.0
+ },
+ "shoulder_yaw_housing": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 97686.1,
+  "bbox_mm": [
+   118.0,
+   68.0,
+   60.0
+  ],
+  "mass_g_est": 62.0,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/shoulder_yaw_housing.stl"
+  },
+  "build_s": 0.2
+ },
+ "shoulder_turret": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 135021.2,
+  "bbox_mm": [
+   111.2,
+   80.0,
+   87.0
+  ],
+  "mass_g_est": 93.2,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/shoulder_turret.stl"
+  },
+  "build_s": 1.8
+ },
+ "shoulder_saddle": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 85360.2,
+  "bbox_mm": [
+   80.0,
+   60.0,
+   64.5
+  ],
+  "mass_g_est": 68.7,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/shoulder_saddle.stl"
+  },
+  "build_s": 2.4
+ },
+ "roll_wedge": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 37913.4,
+  "bbox_mm": [
+   80.0,
+   60.0,
+   8.0
+  ],
+  "mass_g_est": 24.1,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/roll_wedge.stl"
+  },
+  "build_s": 0.1
+ },
+ "pinion_12t": {
+  "material": "PA12-CF",
+  "qty": 2,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 2840.4,
+  "bbox_mm": [
+   26.0,
+   26.0,
+   11.0
+  ],
+  "mass_g_est": 3.3,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/pinion_12t.stl"
+  },
+  "build_s": 0.5
+ },
+ "bearing_insert_608": {
+  "material": "PETG",
+  "qty": 2,
+  "group": "stand_right",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 2300.2,
+  "bbox_mm": [
+   22.0,
+   7.0,
+   22.0
+  ],
+  "mass_g_est": 2.9,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/bearing_insert_608.stl"
+  },
+  "build_s": 0.0
+ },
+ "eye_housing_front": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "head",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 31095.0,
+  "bbox_mm": [
+   38.0,
+   117.0,
+   48.0
+  ],
+  "mass_g_est": 19.7,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/eye_housing_front.stl"
+  },
+  "build_s": 1.8
+ },
+ "eye_housing_back": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "head",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 12805.8,
+  "bbox_mm": [
+   8.0,
+   108.7,
+   43.4
+  ],
+  "mass_g_est": 8.1,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/eye_housing_back.stl"
+  },
+  "build_s": 0.0
+ },
+ "neck_yoke": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "head",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 24091.0,
+  "bbox_mm": [
+   20.0,
+   129.0,
+   48.0
+  ],
+  "mass_g_est": 18.4,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/neck_yoke.stl"
+  },
+  "build_s": 0.1
+ },
+ "neck_base": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "head",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 45763.5,
+  "bbox_mm": [
+   36.0,
+   30.0,
+   75.0
+  ],
+  "mass_g_est": 34.9,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/neck_base.stl"
+  },
+  "build_s": 0.1
+ },
+ "mast_base": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "head",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 139619.9,
+  "bbox_mm": [
+   120.0,
+   120.0,
+   45.0
+  ],
+  "mass_g_est": 70.9,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/mast_base.stl"
+  },
+  "build_s": 0.1
+ },
+ "phone_bumper": {
+  "material": "TPU-95A",
+  "qty": 1,
+  "group": "phone",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 8360.2,
+  "bbox_mm": [
+   74.0,
+   172.8,
+   9.0
+  ],
+  "mass_g_est": 10.1,
+  "settings": "0.16 mm, 100%",
+  "orient": "as modelled",
+  "files": {
+   "common": "stl/common/phone_bumper.stl"
+  },
+  "build_s": 0.2
+ }
+}
