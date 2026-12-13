@@ -1,6 +1,7 @@
 """Forearm servo bay fit: everything inside the forearm against the printed trays, cover, deck and fork.
 
-Built straight from the CAD (cadquery booleans, exact): the 14 STS3215 bodies in their slots, the stock
+Built straight from the CAD: each cadquery solid is tessellated finely (0.02 mm chord) and the overlaps are
+manifold3d mesh booleans (exact on the meshes; the 0.5 mm^3 tolerance is far above the tessellation error).  The 14 STS3215 bodies in their slots, the stock
 horns, the capstans' swept envelopes (they turn), the deviation pushrod horn's swept envelope and the
 pushrod itself over the deviation range, the fork screws, and the right roll wedge under the forearm.
 A pair "collides" when the common volume exceeds VOL_TOL.  Also reports the running clearances that
@@ -27,11 +28,24 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 SL, SW, SH = P.STS3215.body
 
 
+_MF: Dict[int, object] = {}
+
+
+def _mf(wp):
+    """cadquery Workplane -> manifold3d.Manifold (cached per object)."""
+    import manifold3d as mf
+    k = id(wp)
+    if k not in _MF:
+        from ..cad.build import to_mesh
+        tm = to_mesh(wp, fine=True)
+        m = mf.Manifold(mf.Mesh(vert_properties=np.asarray(tm.vertices, np.float32),
+                                tri_verts=np.asarray(tm.faces, np.uint32)))
+        _MF[k] = (wp, m)              # keep wp alive so its id is not reused
+    return _MF[k][1]
+
+
 def _vol(a, b) -> float:
-    try:
-        return float(a.intersect(b).val().Volume())
-    except Exception:          # empty result
-        return 0.0
+    return float((_mf(a) ^ _mf(b)).volume())
 
 
 def bay_items() -> Dict[str, object]:
