@@ -2,98 +2,75 @@
  "seed": 0,
  "tasks_ok": 5,
  "tasks": 6,
- "plug_requests": 3,
- "unplug_requests": 3,
- "magnet_captures": 5,
- "break_aways": 5,
+ "plug_requests": 2,
+ "unplug_requests": 2,
+ "magnet_captures": 2,
+ "break_aways": 2,
  "dropped": false,
- "min_level": 0.596,
- "final_level": 0.596,
+ "min_level": 0.298,
+ "final_level": 0.298,
  "charging_now": false,
  "cable_state": "docked",
  "consistent": true,
  "events": [
   {
-   "t": 56.96,
+   "t": 6.32,
    "action": "plug_charger",
    "why": "plug: battery 39% <= personal threshold 42%",
    "hand_ok": true,
    "note": "",
-   "phone_charging_after": null
+   "cable_after": "attached",
+   "powered_after": true
   },
   {
-   "t": 56.96,
+   "t": 12.0,
    "action": "unplug_charger",
-   "why": "unplug: has to go, unplugged at 43%",
+   "why": "unplug: has to go, unplugged at 45%",
    "hand_ok": true,
    "note": "",
-   "phone_charging_after": null
+   "cable_after": "docked",
+   "powered_after": false
   },
   {
-   "t": 56.96,
+   "t": 35.56,
    "action": "plug_charger",
-   "why": "plug: opportunistic top-up at 41%",
+   "why": "plug: opportunistic top-up at 43%",
    "hand_ok": true,
    "note": "",
-   "phone_charging_after": null
+   "cable_after": "attached",
+   "powered_after": true
   },
   {
-   "t": 56.96,
+   "t": 46.66,
    "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
+   "why": "unplug: top-up to 82% is enough",
    "hand_ok": true,
    "note": "",
-   "phone_charging_after": null
-  },
-  {
-   "t": 125.42,
-   "action": "plug_charger",
-   "why": "plug: opportunistic top-up at 78%",
-   "hand_ok": true,
-   "note": "",
-   "phone_charging_after": null
-  },
-  {
-   "t": 125.42,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 86% is enough",
-   "hand_ok": true,
-   "note": "",
-   "phone_charging_after": null
+   "cable_after": "docked",
+   "powered_after": false
   }
  ],
  "habit_log": [
   "plug: battery 39% <= personal threshold 42%",
-  "unplug: has to go, unplugged at 43%",
-  "plug: opportunistic top-up at 41%",
-  "unplug: top-up to 100% is enough",
-  "plug: opportunistic top-up at 78%",
-  "unplug: top-up to 86% is enough"
+  "unplug: has to go, unplugged at 45%",
+  "plug: opportunistic top-up at 43%",
+  "unplug: top-up to 82% is enough"
  ],
  "cable_log": [
   "pinched the head (docked, offset 2.4 mm)",
   "magnet captured (gap 2.9 mm, lateral 0.9 mm, 10 deg)",
-  "broke away (pulled 2.4 mm)",
-  "magnet captured (gap 1.5 mm, lateral 1.0 mm, 10 deg)",
   "released -> attached",
   "pinched the head (attached, offset 1.8 mm)",
   "broke away (pulled 2.0 mm)",
-  "magnet captured (gap 2.6 mm, lateral 1.0 mm, 0 deg)",
-  "broke away (pulled 3.5 mm)",
   "released -> docked",
   "pinched the head (docked, offset 2.4 mm)",
-  "magnet captured (gap 2.3 mm, lateral 0.8 mm, 10 deg)",
+  "magnet captured (gap 2.6 mm, lateral 1.2 mm, 10 deg)",
   "released -> attached",
-  "pinched the head (attached, offset 1.7 mm)",
-  "broke away (pulled 2.6 mm)",
-  "released -> docked",
-  "pinched the head (docked, offset 2.4 mm)",
-  "magnet captured (gap 2.3 mm, lateral 0.4 mm, 10 deg)",
-  "released -> attached",
-  "pinched the head (attached, offset 1.8 mm)",
-  "broke away (pulled 2.2 mm)",
+  "pinched the head (attached, offset 2.1 mm)",
+  "broke away (pulled 2.4 mm)",
   "released -> docked"
  ],
- "sim_time_s": 147.6,
+ "sim_time_s": 134.7,
+ "requests_followed": true,
  "pass": false
 }

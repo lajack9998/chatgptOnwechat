@@ -157,6 +157,7 @@ def run_charging(seed: int = 0, start_level: float = 0.33, time_scale: float = 1
     habit = ChargingHabit(seed=seed)
     clock = lambda: world.arm.t * time_scale
     events, ok_tasks, n_tasks = [], 0, 0
+    task_log: List[dict] = []
     min_level = 1.0
     for r in range(rounds):
         for t in TASKS:
@@ -174,7 +175,13 @@ def run_charging(seed: int = 0, start_level: float = 0.33, time_scale: float = 1
                 if a.action in ("done", "fail"):
                     break
             n_tasks += 1
-            ok_tasks += bool(t.success(world.phone))
+            ok = bool(t.success(world.phone))
+            ok_tasks += ok
+            task_log.append({"round": r, "task": t.text, "ok": ok, "steps": [
+                {"action": s_.action.action, "x": round(s_.action.x), "y": round(s_.action.y), "ok": s_.ok,
+                 "note": s_.note, "thought": s_.action.thought} for s_ in agent.log]})
+            if verbose:
+                print(f"[{'OK ' if ok else 'BAD'}] round {r}: {t.text}", flush=True)
             min_level = min(min_level, world.phone.battery.level)
             # reset the app state for the next round (a person goes back home between tasks)
             world.phone.screen = "home"
@@ -189,7 +196,7 @@ def run_charging(seed: int = 0, start_level: float = 0.33, time_scale: float = 1
            "unplug_requests": asked_unplug, "magnet_captures": plugs, "break_aways": breaks, "dropped": dropped,
            "min_level": round(min_level, 3), "final_level": round(world.phone.battery.level, 3),
            "charging_now": world.phone.battery.charging, "cable_state": world.cable.state,
-           "consistent": consistent, "events": events, "habit_log": list(habit.log),
+           "consistent": consistent, "events": events, "task_log": task_log, "habit_log": list(habit.log),
            "cable_log": list(world.cable.log), "sim_time_s": round(world.arm.t, 1)}
     # every request must have ended in the state it asked for, with exactly one snap / one break-away each
     followed = all(e["powered_after"] == (e["action"] == "plug_charger") for e in events)
@@ -197,7 +204,7 @@ def run_charging(seed: int = 0, start_level: float = 0.33, time_scale: float = 1
     out["pass"] = bool(asked_plug >= 1 and asked_unplug >= 1 and plugs == asked_plug and breaks == asked_unplug
                        and followed and not dropped and consistent and min_level > 0.02 and ok_tasks == n_tasks)
     if verbose:
-        print(json.dumps({k: v for k, v in out.items() if k not in ("events", "cable_log")}, indent=1,
+        print(json.dumps({k: v for k, v in out.items() if k not in ("events", "cable_log", "task_log")}, indent=1,
                          ensure_ascii=False))
     return out
 
