@@ -11,6 +11,7 @@ import csv
 import json
 import math
 import os
+import shutil
 import time
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
@@ -102,10 +103,9 @@ def part_defs() -> List[PartDef]:
                          orient="open side up (tray) / outer face down (cover)", fill=0.35,
                          settings="0.24 mm layers, 3 walls, 20% gyroid"))
     d += [
-        PartDef("tray_joint_plate", A.tray_joint_plate, "PETG", 1, "arm", False, fill=1.0),
-        PartDef("servo_strap", A.servo_strap, "PETG", 5, "arm", False, fill=1.0),
-        PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn recess down", fill=0.9),
-        PartDef("tensioner_block", A.tensioner_block, "PETG", 13, "arm", False, fill=0.7),
+        PartDef("forearm_deck", A.forearm_deck, "PETG", 1, "arm", False, orient="plate down, sheath-stop bars up",
+                fill=0.6, settings="0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)"),
+        PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn recess up (flat top down)", fill=0.9),
         PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, fill=1.0),
         # both arms hang from identical powered 2-DOF shoulders (the holding arm is not on a fixed stand)
         PartDef("stand_base", A.stand_base, "PETG", 2, "shoulders", False, fill=0.35),
@@ -118,7 +118,6 @@ def part_defs() -> List[PartDef]:
         PartDef("roll_wedge_left", lambda: A.roll_wedge_left(SC.build_scene().left_cfg[5], SC.LEFT_FACE_Z), "PETG", 1,
                 "shoulders", False, orient="saddle face down", fill=0.35),
         PartDef("pinion_12t", A.pinion, "PA12-CF", 4, "shoulders", False, fill=1.0),
-        PartDef("bearing_insert_608", A.bearing_insert_608, "PETG", 4, "shoulders", False, fill=1.0),
     ]
     eh = {}
 
@@ -175,6 +174,10 @@ def mirror_mesh(m: trimesh.Trimesh) -> trimesh.Trimesh:
 
 def build_parts(fast: bool = False, only: Optional[List[str]] = None) -> Dict[str, dict]:
     os.makedirs(OUT, exist_ok=True)
+    if not only:
+        # full build: start from empty part folders so parts that were removed or renamed do not linger
+        for sub in ("stl", "step"):
+            shutil.rmtree(os.path.join(OUT, sub), ignore_errors=True)
     for sub in ("stl/right", "stl/left", "stl/common", "step"):
         os.makedirs(os.path.join(OUT, sub), exist_ok=True)
     info = {}
@@ -311,10 +314,7 @@ def forearm_items(side: str, F: np.ndarray, wrist_dev: float) -> List[Placed]:
                 PALETTE["dark"], "pushrod_horn")
         else:
             put(load("capstan"), F @ tr(sx, sy, A.CAPSTAN_Z0), PALETTE["accent"], "capstan")
-            put(load("tensioner_block"), F @ tr(sx + 16.0, sy, A.CAPSTAN_Z0), PALETTE["orange"], "tensioner_block")
-    for row in range(P.FOREARM.rows):
-        x, _ = A.slot_center(row, 1)
-        put(load("servo_strap"), F @ tr(x - A.SL / 2 + 5.0, 0, A.SERVO_TOP), PALETTE["dark"], "servo_strap")
+    put(load("forearm_deck"), F, PALETTE["orange"], "forearm_deck")
     return out
 
 
@@ -410,6 +410,12 @@ def head_items(sc) -> List[Placed]:
         m = load(nm).copy()
         m.apply_transform(T)
         out.append(Placed(m, col, nm, "head"))
+    # tilt servo (SCS0009, ID 31) in the yoke's +y bracket: body along z below the axis, shaft toward -y
+    L9, W9, H9 = P.SCS0009.body
+    sv = trimesh.creation.box((W9, H9, L9))
+    sv.apply_translation((20.0, P.EYES.ipd / 2 + 25.0 + A.TILT_GAP + H9 / 2, -(L9 / 2 - A.TILT_SHAFT_END)))
+    sv.apply_transform(T)
+    out.append(Placed(sv, PALETTE["dark"], "SCS0009 head tilt", "purchased"))
     # neck base and mast hang vertically below the tilt yoke
     nb = apply(T, (20.0, 0.0, -38.0))
     m = load("neck_base").copy()
@@ -470,6 +476,12 @@ def export_glb(items: List[Placed]):
     scene = trimesh.Scene()
     for i, p in enumerate(items):
         m = p.mesh.copy()
+        if len(m.faces) > 6000:
+            # viewing copy only (the printable geometry is in stl/ and step/): decimate to keep the file small
+            try:
+                m = m.simplify_quadric_decimation(face_count=max(6000, len(m.faces) // 6))
+            except Exception:
+                pass
         m.visual.face_colors = np.array([*(np.array(p.color) * 255).astype(int), 255])
         scene.add_geometry(m, node_name=f"{p.name}_{i}")
     scene.export(os.path.join(OUT, "phonehand_workcell.glb"))

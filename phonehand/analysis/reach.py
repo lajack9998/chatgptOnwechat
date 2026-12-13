@@ -10,8 +10,10 @@ from ..model.kinematics import HandKin, HandPose, apply, solve_pad_ik
 from ..model.params import FINGERS, PHONE, THUMB, WRIST
 
 MAX_NORMAL = 60.0     # pad normal within 60 deg of pressing straight onto the glass
+# holding-wrist re-orientation (flexion, deviation) in deg, within the documented limits: |flex| <= 15, |dev| <= 10
 LEFT_ASSIST = [(10.0, 0.0), (-10.0, 0.0), (0.0, 10.0), (0.0, -10.0), (10.0, 10.0), (-10.0, -10.0),
-               (10.0, -10.0), (-10.0, 10.0), (20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -15.0)]
+               (10.0, -10.0), (-10.0, 10.0), (15.0, 0.0), (-15.0, 0.0), (15.0, 10.0), (-15.0, -10.0),
+               (15.0, -10.0), (-15.0, 10.0)]
 
 
 def screen_grid(nu: int = 7, nv: int = 14, margin: float = 3.0):
@@ -70,7 +72,8 @@ def coverage_maps(sc=None, nu: int = 7, nv: int = 14) -> Dict[str, dict]:
                 if r.ok:
                     prev = r.q
                     sols[(round(float(u), 2), round(float(v), 2))] = [round(float(x), 2) for x in r.q]
-        out[name] = {"coverage": float(grid.mean()), "grid": grid.tolist(), "u": us.tolist(), "v": vs.tolist(),
+        out[name] = {"coverage": float(grid.mean()), "direct_coverage": float(grid.mean()) - len(assists) / grid.size,
+                     "grid": grid.tolist(), "u": us.tolist(), "v": vs.tolist(),
                      "solutions": {f"{k[0]},{k[1]}": v for k, v in sols.items()},
                      "left_wrist_assist": {f"{k[0]},{k[1]}": list(v) for k, v in assists.items()}}
     union = np.array(out["left_thumb"]["grid"]) | np.array(out["right_index"]["grid"])

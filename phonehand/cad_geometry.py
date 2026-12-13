@@ -44,4 +44,4 @@ def nail_seat_centre(seg) -> "tuple":
 # The M3 ball stud puts the ball centre 4 mm above the seat.
 DEV_EAR = (-6.0, 13.3, 10.0)
 DEV_BALL_Z = DEV_EAR[2] + 4.0
-DEV_HORN_PHASE = -130.0   # deviation horn direction at mid-stroke (deg about +z, servo with shaft at +y)
+DEV_HORN_PHASE = -104.0   # deviation horn direction at mid-stroke (deg about +z, servo with shaft at +y)

@@ -271,7 +271,8 @@ STS3215_HV = ServoSpec("Feetech STS3215 (12 V, 30 kg.cm)", (45.2, 24.7, 35.0), 5
 
 @dataclass
 class ForearmSpec:
-    length: float = 265.0             # wrist centre to elbow end (adult forearm 255-275 mm)
+    length: float = 281.0             # wrist centre to elbow end (adult forearm 255-275 mm; +6 mm for the sheath
+                                      # stops in front of the first servo row, see cad.arm_parts.forearm_deck)
     width: float = 86.0
     height: float = 64.0
     cols: int = 3
@@ -279,14 +280,15 @@ class ForearmSpec:
     capstan_r: float = 10.0           # tendon capstan radius on STS3215 horns
     wall: float = 2.4
     row_pitch: float = 47.0
-    row0_x: float = -52.0             # x of the first servo row centre (forearm frame)
+    row0_x: float = -66.5             # x of the first servo row centre (forearm frame): behind the tray front
+                                      # wall (x -34.4), the fork screw bosses and the row-0 sheath stops
     col_pitch: float = 26.5
     split_x: float = -166.0           # front / rear tray joint (both halves fit a 256 mm bed)
     floor_z: float = -32.0
     servo_shaft_offset: float = 10.5  # STS3215 output shaft is offset from the body centre along L
     horn_d: float = 22.0              # stock round horn; capstan recess
     horn_pcd: float = 14.0            # 4 x M2 on the stock horn (verify on your servos)
-    pushrod_horn_r: float = 8.0        # wrist deviation pushrod horn (virtual-work ratio 1.8-1.9 over the range)
+    pushrod_horn_r: float = 7.5        # wrist deviation pushrod horn: torque ratio 1.56-2.5, transmission <= 43 deg
 
 
 FOREARM = ForearmSpec()

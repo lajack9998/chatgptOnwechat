@@ -10,3 +10,4 @@ matplotlib>=3.8       # tested 3.11.2  (drawings.pdf)
 opencv-contrib-python-headless>=4.8   # tested 5.1.0 (ArUco tags; any opencv-contrib build works)
 pillow>=10            # tested 13.0.0
 pytest>=8             # tested 9.1.1
+fast-simplification>=0.1   # optional: decimates the viewing GLB

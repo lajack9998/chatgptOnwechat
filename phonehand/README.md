@@ -18,6 +18,8 @@ pip install -r phonehand/requirements.txt      # Python 3.11+；测试环境 Pyt
 cd <仓库根目录>
 
 python -m phonehand.cad.build            # 生成全部零件：out/stl, out/step, out/BOM.csv, out/drawings.pdf, out/img
+python -m phonehand.analysis.forearm_fit # 前臂装配检查：舵机、绞盘、推杆、楔块与外壳/压板逐件求交 → out/forearm_fit.json
+python -m phonehand.vision.calibrate --left 0 --right 2   # 真机：用打印的 ChArUco 板标定两只眼睛（内参 + 基线）
 python -m phonehand.analysis.checks      # 工程检查（打印性、关节活动度、腱、力、精度、抓握、干涉、悬空持机、充电）→ out/ANALYSIS.md
 python -m phonehand.sim.e2e              # 端到端仿真：大脑（oracle）+ 视觉 + 双手 + 手机 UI → out/e2e.json
 python -m phonehand.sim.e2e --seeds 0 1 2 3 4   # 多个随机世界的成功率、落点误差、误触数 → out/e2e_seeds.json
@@ -45,7 +47,7 @@ pytest phonehand/tests -m "not slow"     # 快速测试
 | `sim/` | 机械臂和手机的物理仿真、手机 UI、充电线磁吸仿真、端到端运行 |
 | `analysis/` | 全部工程检查、站位优化、可达性、干涉 |
 | `docs/` | 设计说明、继承的成熟方案、持机与充电、装配、打印、接线 |
-| `out/` | 生成结果（STL / STEP / BOM / 图纸 / 检查报告） |
+| `out/` | 生成结果（STL / BOM / 图纸 / 检查报告 / 装配预览 GLB；STEP 由 `cad.build` 生成，不进仓库） |
 
 ## 文档
 

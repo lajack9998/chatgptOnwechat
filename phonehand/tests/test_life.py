@@ -15,7 +15,8 @@ def test_hold_matches_human_bands():
     assert s["traj"].piezo_saturation < 0.01
 
 
-def test_rigid_stand_is_not_human():
+def test_metrics_see_the_hold_not_the_imu_floor():
+    # control: a phone in a clamp must fall outside the bands, or the hold metrics would be vacuous
     c = H.compare_to_human(H.imu_metrics(H.simulate_hold(duration=10.0, human_like=False)))
     assert sum(not v["ok"] for v in c.values()) >= 3
 

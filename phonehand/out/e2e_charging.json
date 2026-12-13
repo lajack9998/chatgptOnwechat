@@ -1,56 +1,34 @@
 {
  "seed": 0,
- "tasks_ok": 4,
+ "tasks_ok": 6,
  "tasks": 6,
- "plug_requests": 4,
- "unplug_requests": 44,
- "magnet_captures": 2,
- "break_aways": 2,
+ "plug_requests": 3,
+ "unplug_requests": 3,
+ "magnet_captures": 3,
+ "break_aways": 3,
  "dropped": false,
- "min_level": 0.696,
- "final_level": 0.663,
+ "min_level": 0.613,
+ "final_level": 0.978,
  "charging_now": false,
  "cable_state": "docked",
  "consistent": true,
  "events": [
   {
-   "t": 19.82,
-   "clock_h": 12.83,
+   "t": 20.36,
+   "clock_h": 12.85,
    "action": "plug_charger",
    "why": "plug: battery 41% <= personal threshold 42%",
    "hand_ok": true,
    "note": "",
    "cable_after": "attached",
    "powered_after": true,
-   "level_after": 0.442
+   "level_after": 0.431
   },
   {
-   "t": 33.42,
-   "clock_h": 13.39,
+   "t": 39.52,
+   "clock_h": 15.8,
    "action": "unplug_charger",
-   "why": "unplug: has to go, unplugged at 88%",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 0.924
-  },
-  {
-   "t": 42.1,
-   "clock_h": 15.88,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 48.02,
-   "clock_h": 16.13,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
+   "why": "unplug: has to go, unplugged at 100%",
    "hand_ok": true,
    "note": "",
    "cable_after": "docked",
@@ -58,496 +36,56 @@
    "level_after": 0.978
   },
   {
-   "t": 77.12,
-   "clock_h": 22.85,
+   "t": 71.32,
+   "clock_h": 22.84,
    "action": "plug_charger",
-   "why": "plug: bedtime, charging overnight from 88%",
+   "why": "plug: bedtime, charging overnight from 86%",
    "hand_ok": true,
    "note": "",
    "cable_after": "attached",
    "powered_after": true,
-   "level_after": 0.838
+   "level_after": 0.815
   },
   {
-   "t": 83.08,
-   "clock_h": 31.91,
+   "t": 76.98,
+   "clock_h": 31.9,
    "action": "unplug_charger",
    "why": "unplug: morning, took the phone off the charger at 100%",
    "hand_ok": true,
    "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 107.16,
-   "clock_h": 32.92,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 113.14,
-   "clock_h": 33.17,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 119.12,
-   "clock_h": 33.42,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 125.12,
-   "clock_h": 33.67,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 131.22,
-   "clock_h": 33.92,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 137.16,
-   "clock_h": 34.17,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 137.7,
-   "clock_h": 34.19,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 143.62,
-   "clock_h": 34.44,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 144.8,
-   "clock_h": 34.49,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port path unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 145.78,
-   "clock_h": 34.53,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 146.32,
-   "clock_h": 34.55,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 146.86,
-   "clock_h": 34.57,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 147.4,
-   "clock_h": 34.59,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 147.94,
-   "clock_h": 34.62,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 148.48,
-   "clock_h": 34.64,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 149.02,
-   "clock_h": 34.66,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 149.56,
-   "clock_h": 34.68,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 150.1,
-   "clock_h": 34.71,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 150.64,
-   "clock_h": 34.73,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 151.18,
-   "clock_h": 34.75,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 151.72,
-   "clock_h": 34.77,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 152.26,
-   "clock_h": 34.8,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 152.8,
-   "clock_h": 34.82,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 153.34,
-   "clock_h": 34.84,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 153.88,
-   "clock_h": 38.85,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 154.42,
-   "clock_h": 38.88,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 154.96,
-   "clock_h": 38.9,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 155.5,
-   "clock_h": 38.92,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 156.04,
-   "clock_h": 38.94,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 156.58,
-   "clock_h": 38.97,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 157.12,
-   "clock_h": 38.99,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 157.66,
-   "clock_h": 39.01,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 158.2,
-   "clock_h": 39.03,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 158.74,
-   "clock_h": 39.06,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 159.28,
-   "clock_h": 39.08,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 159.82,
-   "clock_h": 39.1,
-   "action": "unplug_charger",
-   "why": "unplug: full, picked the phone up",
-   "hand_ok": false,
-   "note": "port approach unreachable",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 165.72,
-   "clock_h": 39.35,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 171.64,
-   "clock_h": 39.59,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 177.54,
-   "clock_h": 39.84,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 1.0
-  },
-  {
-   "t": 183.46,
-   "clock_h": 40.09,
-   "action": "unplug_charger",
-   "why": "unplug: top-up to 100% is enough",
-   "hand_ok": true,
-   "note": "",
    "cable_after": "docked",
    "powered_after": false,
    "level_after": 0.978
   },
   {
-   "t": 213.7,
-   "clock_h": 47.1,
+   "t": 134.96,
+   "clock_h": 47.11,
    "action": "plug_charger",
-   "why": "plug: bedtime, charging overnight from 86%",
-   "hand_ok": false,
-   "note": "insertion path unreachable",
-   "cable_after": "docked",
-   "powered_after": false,
-   "level_after": 0.754
+   "why": "plug: bedtime, charging overnight from 65%",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "attached",
+   "powered_after": true,
+   "level_after": 0.635
   },
   {
-   "t": 219.28,
-   "clock_h": 54.73,
-   "action": "plug_charger",
-   "why": "plug: opportunistic top-up at 76%",
-   "hand_ok": false,
-   "note": "port approach unreachable",
+   "t": 140.62,
+   "clock_h": 54.74,
+   "action": "unplug_charger",
+   "why": "unplug: morning, took the phone off the charger at 100%",
+   "hand_ok": true,
+   "note": "",
    "cable_after": "docked",
    "powered_after": false,
-   "level_after": 0.663
+   "level_after": 0.978
   }
  ],
  "task_log": [
   {
    "day": 0,
-   "clock_h": 13.51,
+   "clock_h": 13.41,
    "task": "用计算器算 12+7 / compute 12+7 on the calculator",
-   "ok": false,
+   "ok": true,
    "steps": [
     {
      "action": "tap",
@@ -561,32 +99,16 @@
      "action": "tap",
      "x": 170,
      "y": 2085,
-     "ok": false,
-     "note": "fingertip not measured reliably",
-     "thought": "tap C"
-    },
-    {
-     "action": "tap",
-     "x": 170,
-     "y": 2085,
-     "ok": false,
-     "note": "fingertip not measured reliably",
-     "thought": "tap C"
-    },
-    {
-     "action": "tap",
-     "x": 170,
-     "y": 2085,
-     "ok": false,
-     "note": "fingertip not measured reliably",
+     "ok": true,
+     "note": "",
      "thought": "tap C"
     },
     {
      "action": "tap",
      "x": 170,
      "y": 1785,
-     "ok": false,
-     "note": "fingertip not measured reliably",
+     "ok": true,
+     "note": "",
      "thought": "tap 1"
     },
     {
@@ -610,7 +132,7 @@
      "x": 1010,
      "y": 2085,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap +"
     },
     {
@@ -622,19 +144,11 @@
      "thought": "tap 7"
     },
     {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: has to go, unplugged at 88%"
-    },
-    {
      "action": "tap",
      "x": 730,
      "y": 2085,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap ="
     },
     {
@@ -649,18 +163,10 @@
   },
   {
    "day": 0,
-   "clock_h": 16.75,
+   "clock_h": 16.41,
    "task": "给 Bob 发消息 hi / send the message 'hi' to Bob",
    "ok": true,
    "steps": [
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: full, picked the phone up"
-    },
     {
      "action": "tap",
      "x": 455,
@@ -674,7 +180,7 @@
      "x": 590,
      "y": 620,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap Bob"
     },
     {
@@ -698,7 +204,7 @@
      "x": 1009,
      "y": 1550,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap Send"
     },
     {
@@ -713,7 +219,7 @@
   },
   {
    "day": 0,
-   "clock_h": 18.9,
+   "clock_h": 18.8,
    "task": "打开深色模式 / turn on dark mode in Settings",
    "ok": true,
    "steps": [
@@ -736,7 +242,7 @@
     {
      "action": "tap",
      "x": 590,
-     "y": 2058,
+     "y": 2048,
      "ok": true,
      "note": "",
      "thought": "tap Dark mode"
@@ -753,9 +259,9 @@
   },
   {
    "day": 1,
-   "clock_h": 34.84,
+   "clock_h": 32.92,
    "task": "用计算器算 12+7 / compute 12+7 on the calculator",
-   "ok": false,
+   "ok": true,
    "steps": [
     {
      "action": "tap",
@@ -786,7 +292,7 @@
      "x": 450,
      "y": 1785,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap 2"
     },
     {
@@ -806,325 +312,29 @@
      "thought": "tap 7"
     },
     {
-     "action": "unplug_charger",
+     "action": "tap",
+     "x": 730,
+     "y": 2085,
+     "ok": true,
+     "note": "",
+     "thought": "tap ="
+    },
+    {
+     "action": "done",
      "x": 0,
      "y": 0,
      "ok": true,
      "note": "",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port path unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
+     "thought": "plan complete"
     }
    ]
   },
   {
    "day": 1,
-   "clock_h": 40.69,
+   "clock_h": 38.26,
    "task": "给 Bob 发消息 hi / send the message 'hi' to Bob",
    "ok": true,
    "steps": [
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": false,
-     "note": "port approach unreachable",
-     "thought": "unplug: full, picked the phone up"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: top-up to 100% is enough"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: top-up to 100% is enough"
-    },
     {
      "action": "tap",
      "x": 455,
@@ -1138,7 +348,7 @@
      "x": 590,
      "y": 620,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap Bob"
     },
     {
@@ -1146,7 +356,7 @@
      "x": 705,
      "y": 2005,
      "ok": true,
-     "note": "aimed from learned bias (fingertip not seen)",
+     "note": "",
      "thought": "tap h"
     },
     {
@@ -1177,7 +387,7 @@
   },
   {
    "day": 1,
-   "clock_h": 43.53,
+   "clock_h": 42.1,
    "task": "关闭深色模式 / turn off dark mode in Settings",
    "ok": true,
    "steps": [
@@ -1194,13 +404,13 @@
      "x": 590,
      "y": 1789,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "scroll to find Dark mode"
     },
     {
      "action": "tap",
      "x": 590,
-     "y": 2069,
+     "y": 2017,
      "ok": true,
      "note": "fingertip not measured reliably",
      "thought": "tap Dark mode"
@@ -1218,88 +428,38 @@
  ],
  "habit_log": [
   "plug: battery 41% <= personal threshold 42%",
-  "unplug: has to go, unplugged at 88%",
-  "unplug: full, picked the phone up",
-  "unplug: full, picked the phone up",
-  "plug: bedtime, charging overnight from 88%",
-  "unplug: morning, took the phone off the charger at 100%",
-  "unplug: full, picked the phone up",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: full, picked the phone up",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: full, picked the phone up",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: full, picked the phone up",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: full, picked the phone up",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: full, picked the phone up",
-  "unplug: full, picked the phone up",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
-  "unplug: top-up to 100% is enough",
+  "unplug: has to go, unplugged at 100%",
   "plug: bedtime, charging overnight from 86%",
-  "plug: opportunistic top-up at 76%"
+  "unplug: morning, took the phone off the charger at 100%",
+  "plug: bedtime, charging overnight from 65%",
+  "unplug: morning, took the phone off the charger at 100%"
  ],
  "cable_log": [
   "pinched the head (docked, offset 2.4 mm)",
-  "magnet captured (gap 2.5 mm, lateral 1.2 mm, 8 deg)",
+  "magnet captured (gap 3.0 mm, lateral 0.9 mm, 10 deg)",
   "released -> attached",
-  "pinch missed the sleeve (offset 5.3 mm, 5 deg)",
-  "pinch missed the sleeve (offset 3.5 mm, 6 deg)",
-  "pinched the head (attached, offset 2.6 mm)",
-  "broke away (pulled 2.1 mm)",
-  "released -> docked",
-  "pinched the head (docked, offset 2.4 mm)",
-  "magnet captured (gap 2.9 mm, lateral 1.4 mm, 10 deg)",
-  "released -> attached",
-  "pinch missed the sleeve (offset 3.9 mm, 6 deg)",
-  "pinch missed the sleeve (offset 3.4 mm, 6 deg)",
-  "pinch missed the sleeve (offset 3.9 mm, 5 deg)",
-  "pinch missed the sleeve (offset 4.0 mm, 5 deg)",
-  "pinch missed the sleeve (offset 5.5 mm, 5 deg)",
-  "pinch missed the sleeve (offset 3.5 mm, 6 deg)",
-  "pinch missed the sleeve (offset 3.8 mm, 6 deg)",
-  "pinch missed the sleeve (offset 3.3 mm, 7 deg)",
-  "pinch missed the sleeve (offset 3.2 mm, 7 deg)",
-  "pinch missed the sleeve (offset 3.7 mm, 7 deg)",
-  "pinch missed the sleeve (offset 3.2 mm, 5 deg)",
-  "pinched the head (attached, offset 3.0 mm)",
+  "pinched the head (attached, offset 2.1 mm)",
   "broke away (pulled 2.5 mm)",
   "released -> docked",
   "pinched the head (docked, offset 2.4 mm)",
+  "magnet captured (gap 0.3 mm, lateral 1.5 mm, 10 deg)",
+  "released -> attached",
+  "pinched the head (attached, offset 1.6 mm)",
+  "broke away (pulled 2.8 mm)",
   "released -> docked",
   "pinched the head (docked, offset 2.4 mm)",
+  "magnet captured (gap 2.7 mm, lateral 0.8 mm, 10 deg)",
+  "released -> attached",
+  "pinched the head (attached, offset 1.7 mm)",
+  "broke away (pulled 2.5 mm)",
   "released -> docked"
  ],
- "sim_time_s": 219.3,
- "battery_clock_h": 42.73,
+ "sim_time_s": 140.6,
+ "battery_clock_h": 42.74,
  "overnight_charges": 2,
- "requests_followed": false,
- "pass": false
+ "plugs_done": 3,
+ "unplugs_done": 3,
+ "fumbles": 0,
+ "hand_reports_true": true,
+ "pass": true
 }

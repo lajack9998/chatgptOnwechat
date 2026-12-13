@@ -104,7 +104,9 @@ def score_step(action, touches: List[tuple]) -> Dict:
     from .phone_ui import TAP_SLOP
     downs = [t for t in touches if t[0] == "down"]
     ups = [t for t in touches if t[0] == "up"]
-    out = {"downs": len(downs), "err_mm": None, "stray": 0, "drag_px": None}
+    out = {"downs": len(downs), "err_mm": None, "stray": 0, "drag_px": None, "contact_s": None, "kind": action.action}
+    if downs and ups:
+        out["contact_s"] = round(ups[0][3] - downs[0][3], 3)      # finger on the glass, first touch
     kind = action.action
     if kind in ("tap", "long_press"):
         if downs:
@@ -121,6 +123,17 @@ def score_step(action, touches: List[tuple]) -> Dict:
     else:
         out["stray"] += len(downs)
     return out
+
+
+def _contact_stats(results) -> Dict:
+    """Glass contact time per gesture kind (s): a person's tap rests ~0.05-0.2 s, a long press >= 0.5 s."""
+    by: Dict[str, list] = {}
+    for r in results:
+        for sc in r["step_scores"]:
+            if sc.get("contact_s") is not None:
+                by.setdefault(sc["kind"], []).append(sc["contact_s"])
+    return {k: {"n": len(v), "median": round(float(np.median(v)), 3), "min": round(min(v), 3), "max": round(max(v), 3)}
+            for k, v in by.items()}
 
 
 def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks: List[Task] = TASKS,
@@ -162,7 +175,7 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
                "tap_err_mean_mm": float(np.mean(all_err)) if all_err else None,
                "tap_err_p95_mm": float(np.percentile(all_err, 95)) if all_err else None,
                "tap_err_max_mm": float(np.max(all_err)) if all_err else None, "stray_touches": all_stray,
-               "results": results}
+               "contact_s": _contact_stats(results), "results": results}
     return summary
 
 

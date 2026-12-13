@@ -70,9 +70,11 @@ def wrist_ring() -> cq.Workplane:
 
 
 def forearm_wrist_fork() -> cq.Workplane:
+    """Wrist fork: lugs on the deviation pins and a flange (x -32..-26) bolted to the tray front wall with
+    4 x M3 (heads on the front, heat-set inserts in bosses behind the wall, clear of the first servo row)."""
     lug_in, lug_out = FA_LUG
     lr = W.lug_r
-    flange = box(FRONT_X - 6.0, FRONT_X, -40.0, 40.0, -30.0, 30.0).edges("|X").fillet(8.0)
+    flange = box(TRAY_FRONT_X, FRONT_X, -FLANGE_HALF_Y, FLANGE_HALF_Y, -30.0, 30.0).edges("|X").fillet(8.0)
     out = flange
     for s in (1, -1):
         z0, z1 = sorted((s * lug_in, s * lug_out))
@@ -83,33 +85,94 @@ def forearm_wrist_fork() -> cq.Workplane:
         g0, g1 = sorted((s * lug_in, s * 30.0))
         lug = lug.union(box(FRONT_X - 1.0, FRONT_X + 6.0, -lr - 4, lr + 4, g0, g1))
         out = out.union(lug)
-    out = out.cut(cyl_x(W.ring_id / 2 + 0.5, FRONT_X - 8, FRONT_X + 1))      # sheath bundle
+    out = out.cut(bundle_opening(TRAY_FRONT_X - 2, FRONT_X + 1))
     out = out.cut(cyl_z((W.pin_d + 0.25) / 2, -BIG, BIG))                      # running fit on dev pins
-    for w in wrist_windows(FRONT_X - 8, FRONT_X + 7):                         # pushrod / flex-stop windows
+    for w in wrist_windows(TRAY_FRONT_X - 2, FRONT_X + 7):                    # pushrod / flex-stop windows
         out = out.cut(w)
-    for y in (-32.0, 32.0):
-        for z in (-22.0, 22.0):
-            out = out.cut(cyl_x(1.7, FRONT_X - 7, FRONT_X + 1, y=y, z=z))       # M3 into front tray inserts
-            out = out.cut(cyl_x(3.0, FRONT_X - 7, FRONT_X - 3.5, y=y, z=z))
+    for y, z in FORK_SCREWS:
+        out = out.cut(cyl_x(1.7, TRAY_FRONT_X - 1, FRONT_X + 1, y=y, z=z))     # M3 clearance
+        out = out.cut(cyl_x(3.0, FRONT_X - 3.0, FRONT_X + 1, y=y, z=z))        # head counterbore 3 deep
     return out
+
+
+def bundle_opening(x0: float, x1: float) -> cq.Workplane:
+    """Tendon sheath bundle passage to the cardan ring bore: a slot below the fork lugs (|z| < 17)."""
+    return box(x0, x1, -11.0, 11.0, -11.0, FA_LUG[0] - 1.5).edges("|X").fillet(4.0)
 
 
 def wrist_windows(x0: float, x1: float) -> List[cq.Workplane]:
     """Openings in the wrist fork flange / tray front: +y deviation pushrod, -y flexion stops + sheaths
-    (the ring bracket swings into the flange plane at full deviation)."""
-    return [box(x0, x1, 12.0, 37.0, -8.0, 24.0).edges("|X").fillet(3.0),
-            box(x0, x1, -38.0, -12.0, -18.6, 18.6).edges("|X").fillet(3.0)]
+    (the ring bracket swings into the flange plane at full deviation).  Up to z 27 the windows also pass the
+    sheaths of the rear servo rows, which run over the capstans of the front rows."""
+    return [box(x0, x1, 12.0, 37.0, -8.0, 27.0).edges("|X").fillet(3.0),
+            box(x0, x1, -38.0, -12.0, -18.6, 27.0).edges("|X").fillet(3.0)]
 
 
 # ----------------------------------------------------------------------------- forearm trays
-def _section(x: float, w: float = None, h: float = None):
-    return (x, w or FA.width, h or FA.height, 0.0)
+# Layout (forearm frame, mm):  fork flange x -32..-26 | tray front wall -34.4..-32 | fork screw bosses to -38.4 |
+# row-0 sheath stops -43.1..-36.1 | 5 servo rows at row0_x - 47 k (body 45.2 long, 1.8 mm between rows for a
+# 1.2 mm rib) | rear wall.  Below the parting plane the bay is a flat-floored box (inner +-44.8): the outer
+# servo columns (|y| <= 38.85) clear the side walls by 6 mm, which hold the screw columns (|y| 42.5).  Above,
+# the cover is a squarer super-ellipse (n = 6) that clears the outer capstans' flanges.  A 2.5 mm deck across
+# the servo tops clamps every servo, carries the sheath stops of all capstans and ties both tray halves.
+TRAY_FRONT_X = FRONT_X - 6.0          # the fork flange sits in front of the trays
+FLANGE_HALF_Y = 46.0
+BAY_IN = 44.8                         # lower bay inner half-width
+BAY_OUT = BAY_IN + FA.wall
+BAY_TOP = 12.0                        # the lower bay's box section ends here (cover skirt above the parting plane)
+COL_Y = 42.5                          # screw columns in the bay side walls (servo faces at |y| 38.85)
+COL_R = 3.2
+FORK_SCREWS = [(y, z) for y in (-41.5, 41.5) for z in (-22.0, 2.0)]
+DECK_T = 2.5                          # deck plate on the servo tops (z SERVO_TOP .. +2.5; capstans 0.8 above)
+BAR_T = 7.0                           # sheath-stop bar thickness along x
+BAR_DX = 23.9                         # bar rear face at row_x + BAR_DX: 1.2 mm in front of the capstan flange
+                                      # (row_x + 22.7); the row-0 bar ends 1.2 mm behind the front wall
+GROOVE_Z = (CAPSTAN_Z0 + 3.4, CAPSTAN_Z0 + 9.0)     # capstan groove mid-planes (low: +r strand, high: -r strand)
+BAR_TOP = GROOVE_Z[1] + 3.2 + 1.5
+STAND_PADS = [(x, y) for x in (-205.0, -245.0) for y in (-22.0, 22.0)]   # elbow-stand interface (both arms)
+PAD_H = 4.0                           # right arm: pads under the floor, seated in pockets of the roll wedge
+
+
+def row_x(row: int) -> float:
+    return slot_center(row, 1)[0]
+
+
+def deck_columns() -> List[Tuple[float, float]]:
+    return [(row_x(r) + 12.0, s * COL_Y) for r in range(FA.rows) for s in (-1, 1)]
+
+
+def cover_columns() -> List[Tuple[float, float]]:
+    """Tray <-> cover M3 columns: two per side in each tray half, clear of the deck columns and sheath bars."""
+    xs = (TRAY_FRONT_X - 15.3, FA.split_x + 8.0, FA.split_x - 5.5, REAR_X + 16.0)
+    return [(x, s * COL_Y) for x in xs for s in (-1, 1)]
+
+
+def strands(row: int) -> List[Tuple[float, float]]:
+    """(y, z) of the tendon strands leaving the capstans of a row toward the wrist (sheath stop positions)."""
+    out = []
+    for name, (r, c) in P.CAPSTANS.items():
+        if r != row or name == "wrist_b":
+            continue
+        _, sy = shaft_xy(r, c)
+        out += [(sy + FA.capstan_r, GROOVE_Z[0]), (sy - FA.capstan_r, GROOVE_Z[1])]
+    return out
 
 
 def forearm_outer() -> cq.Workplane:
-    st = [(FRONT_X, 80.0, 60.0, 0.0), (-90.0, 88.0, 64.0, 0.0), (-170.0, 90.0, 66.0, 0.0),
-          (REAR_X, 84.0, 62.0, 0.0)]
-    return rrect_loft(st, n=4.0)
+    st = [(TRAY_FRONT_X, 90.0, 60.0, 0.0), (-90.0, 92.0, 64.0, 0.0), (-170.0, 92.0, 66.0, 0.0),
+          (REAR_X, 88.0, 62.0, 0.0)]
+    bay = box(REAR_X, TRAY_FRONT_X, -BAY_OUT, BAY_OUT, FA.floor_z, BAY_TOP).edges("|X").fillet(4.0)
+    return rrect_loft(st, n=6.0).union(bay)
+
+
+def forearm_inner() -> cq.Workplane:
+    wall = FA.wall
+    inner = rrect_loft([(TRAY_FRONT_X + wall, 90.0 - 2 * wall, 60.0 - 2 * wall, 0.0),
+                        (-90.0, 92.0 - 2 * wall, 64.0 - 2 * wall, 0.0),
+                        (-170.0, 92.0 - 2 * wall, 66.0 - 2 * wall, 0.0),
+                        (REAR_X + wall, 88.0 - 2 * wall, 62.0 - 2 * wall, 0.0)], n=6.0)
+    bay = box(REAR_X + wall, TRAY_FRONT_X + wall, -BAY_IN, BAY_IN, FA.floor_z + 2.4, BAY_TOP - wall)
+    return inner.union(bay).cut(box(-BIG, BIG, -BIG, BIG, -BIG, FA.floor_z + 2.4))
 
 
 TRAY_SPLIT_Z = SERVO_TOP - 2.0      # tray / cover parting plane
@@ -117,76 +180,57 @@ TRAY_SPLIT_Z = SERVO_TOP - 2.0      # tray / cover parting plane
 
 def forearm_cavity() -> List[cq.Workplane]:
     wall = FA.wall
-    cuts = []
-    # inner volume above the floor (servos + capstans + sheaths)
-    inner = rrect_loft([(FRONT_X + wall, 80.0 - 2 * wall, 60.0 - 2 * wall, 0.0),
-                        (-90.0, 88.0 - 2 * wall, 64.0 - 2 * wall, 0.0),
-                        (-170.0, 90.0 - 2 * wall, 66.0 - 2 * wall, 0.0),
-                        (REAR_X + wall, 84.0 - 2 * wall, 62.0 - 2 * wall, 0.0)], n=4.0)
-    floor = box(-BIG, BIG, -BIG, BIG, -BIG, FA.floor_z + 2.4)
-    cuts.append(inner.cut(floor))
-    cuts.append(cyl_x(12.5, FRONT_X - 1, FRONT_X + wall + 1))                  # bundle exit
-    cuts += wrist_windows(FRONT_X - 1, FRONT_X + wall + 1)
+    cuts = [forearm_inner()]
+    cuts.append(bundle_opening(TRAY_FRONT_X - 1, TRAY_FRONT_X + wall + 1))
+    cuts += wrist_windows(TRAY_FRONT_X - 1, TRAY_FRONT_X + wall + 1)
     cuts.append(cyl_x(4.0, REAR_X - 1, REAR_X + wall + 1, y=0.0, z=-8.0))     # power / bus cable gland
     return cuts
 
 
 def servo_cradles() -> List[cq.Workplane]:
-    """Ribs between servos (pockets 0.4 mm over the STS3215 body), with M3 clamp-strap bosses."""
+    """Locating ribs on the floor, 12 mm high: transverse ribs between the rows (1.2 thick in the 1.8 mm gap),
+    longitudinal ribs between the columns and outside the outer columns (0.3 mm per side)."""
     adds = []
     z0 = FA.floor_z + 2.4
     for row in range(FA.rows):
-        x, _ = slot_center(row, 1)
-        for k in (-1, 1):                                   # transverse ribs fore & aft of each row
-            xr = x + k * (SL / 2 + 1.2)
-            adds.append(box(xr - 1.0, xr + 1.0, -40.0, 40.0, z0, z0 + 12.0))
-        for yb in (-FA.col_pitch * 1.5 - 1.6, -FA.col_pitch / 2, FA.col_pitch / 2, FA.col_pitch * 1.5 + 1.6):
-            adds.append(box(x - SL / 2 - 1.0, x + SL / 2 + 1.0, yb - 0.9, yb + 0.9, z0, z0 + 12.0))
+        xr = row_x(row) + 23.5
+        adds.append(box(xr - 0.6, xr + 0.6, -BAY_IN, BAY_IN, z0, z0 + 12.0))
+    for yb in (-FA.col_pitch / 2, FA.col_pitch / 2):
+        adds.append(box(REAR_X, TRAY_FRONT_X, yb - 0.6, yb + 0.6, z0, z0 + 12.0))
+    yo = FA.col_pitch + SW / 2 + 0.3
+    for s in (-1, 1):
+        adds.append(box(REAR_X, TRAY_FRONT_X, min(s * yo, s * (yo + 1.2)), max(s * yo, s * (yo + 1.2)), z0, z0 + 12.0))
     return adds
-
-
-def strap_boss_holes() -> List[cq.Workplane]:
-    out = []
-    z0 = FA.floor_z
-    for row in range(FA.rows):
-        x, _ = slot_center(row, 1)
-        for y in (-FA.col_pitch * 1.5 - 4.2, FA.col_pitch * 1.5 + 4.2):
-            out.append((x - SL / 2 + 5.0, y))
-    return out
 
 
 def forearm_body() -> cq.Workplane:
     body = forearm_outer()
     for c in forearm_cavity():
         body = body.cut(c)
+    outer = forearm_outer()
     for a in servo_cradles():
-        body = body.union(a.intersect(forearm_outer()))
-    # strap bosses (columns from the floor up to the servo top) on both side walls
-    for (x, y) in strap_boss_holes():
-        boss = cyl_z(4.0, FA.floor_z + 1, SERVO_TOP - 0.5, x=x, y=y).intersect(forearm_outer())
-        body = body.union(boss).cut(cyl_z(2.0, SERVO_TOP - 7.0, SERVO_TOP + 1, x=x, y=y))  # M3 insert
-    # inserts for the wrist fork flange
-    for y in (-32.0, 32.0):
-        for z in (-22.0, 22.0):
-            body = body.cut(cyl_x(2.1, FRONT_X - 1, FRONT_X + 6.0, y=y, z=z))
-    # elbow-stand interface: 4 x M4 heat-set (OD 5.6) under the rear tray
-    for x in (-205.0, -245.0):
-        for y in (-22.0, 22.0):
-            body = body.union(cyl_z(5.5, FA.floor_z + 1, FA.floor_z + 9, x=x, y=y).intersect(forearm_outer()))
-            body = body.cut(cyl_z(2.8, -BIG, FA.floor_z + 8.0, x=x, y=y))
+        body = body.union(a.intersect(outer))
+    # deck columns (M3 heat-set at the top, the deck screws down onto the servo tops)
+    for (x, y) in deck_columns():
+        body = body.union(cyl_z(COL_R, FA.floor_z + 1, SERVO_TOP, x=x, y=y).intersect(outer))
+        body = body.cut(cyl_z(2.0, SERVO_TOP - 6.0, SERVO_TOP + 1, x=x, y=y))
+    # tray <-> cover columns (cut at the parting plane in forearm_parts)
+    for (x, y) in cover_columns():
+        body = body.union(cyl_z(COL_R, FA.floor_z + 1, TRAY_SPLIT_Z + 12.0, x=x, y=y).intersect(outer))
+        body = body.cut(cyl_z(1.25, TRAY_SPLIT_Z - 10.0, BIG, x=x, y=y))
+    # wrist fork screws: bosses behind the front wall (x -34.4 .. -38.4) with M3 heat-set inserts (4 long)
+    for (y, z) in FORK_SCREWS:
+        body = body.union(cyl_x(3.6, TRAY_FRONT_X - 6.4, TRAY_FRONT_X, y=y, z=z).intersect(outer))
+        body = body.cut(cyl_x(2.0, TRAY_FRONT_X - 6.0, TRAY_FRONT_X + 1, y=y, z=z))
+    # elbow-stand interface (right arm): 4 pads under the floor, M4 heat-set (OD 5.6, 4 long) from below
+    for (x, y) in STAND_PADS:
+        body = body.union(cyl_z(6.0, FA.floor_z - PAD_H, FA.floor_z + 0.5, x=x, y=y))
+        body = body.cut(cyl_z(2.8, FA.floor_z - PAD_H - 1, FA.floor_z - PAD_H + 4.2, x=x, y=y))
     # left-shoulder interface on the dorsal cover (the holding arm is semi-supinated): 4 x M4 heat-set
     # (OD 5.6, 5.7 long) in short bosses hanging from the cover roof, same pattern as the tray
-    for x in (-205.0, -245.0):
-        for y in (-22.0, 22.0):
-            body = body.union(cyl_z(5.0, 24.0, BIG, x=x, y=y).intersect(forearm_outer()))
-            body = body.cut(cyl_z(2.8, 25.0, BIG, x=x, y=y))
-    # tray <-> cover screw columns (M3) in the four corners of each tray half
-    for x in (FRONT_X - 12.0, FA.split_x + 12.0, FA.split_x - 12.0, REAR_X + 12.0):
-        for y in (-38.0, 38.0):
-            col = cyl_z(4.0, FA.floor_z + 1, TRAY_SPLIT_Z + 12.0, x=x, y=y).intersect(forearm_outer())
-            body = body.union(col)
-            body = body.cut(cyl_z(1.25, TRAY_SPLIT_Z - 10.0, BIG, x=x, y=y))
-    # tray halves joint: 2 x M3 through a lap plate at the split
+    for (x, y) in STAND_PADS:
+        body = body.union(cyl_z(5.0, 24.0, BIG, x=x, y=y).intersect(outer))
+        body = body.cut(cyl_z(2.8, 25.0, BIG, x=x, y=y))
     return body
 
 
@@ -194,51 +238,68 @@ def forearm_parts() -> Dict[str, cq.Workplane]:
     body = forearm_body()
     lower = body.intersect(box(-BIG, BIG, -BIG, BIG, -BIG, TRAY_SPLIT_Z))
     upper = body.intersect(box(-BIG, BIG, -BIG, BIG, TRAY_SPLIT_Z, BIG))
-    # cover screw counterbores
-    for x in (FRONT_X - 12.0, FA.split_x + 12.0, FA.split_x - 12.0, REAR_X + 12.0):
-        for y in (-38.0, 38.0):
-            upper = upper.cut(cyl_z(1.7, TRAY_SPLIT_Z - 1, BIG, x=x, y=y)).cut(cyl_z(3.1, TRAY_SPLIT_Z + 10.0, BIG, x=x, y=y))
-            lower = lower.cut(cyl_z(2.0, TRAY_SPLIT_Z - 6.0, TRAY_SPLIT_Z + 1, x=x, y=y))
+    # cover screws: clearance + counterbore in the cover column, heat-set insert in the tray column top
+    for (x, y) in cover_columns():
+        upper = upper.cut(cyl_z(1.7, TRAY_SPLIT_Z - 1, BIG, x=x, y=y)).cut(cyl_z(3.1, TRAY_SPLIT_Z + 10.0, BIG, x=x, y=y))
+        lower = lower.cut(cyl_z(2.0, TRAY_SPLIT_Z - 6.0, TRAY_SPLIT_Z + 1, x=x, y=y))
     out = {}
     for nm, part in (("tray", lower), ("cover", upper)):
-        front = part.intersect(box(FA.split_x, BIG, -BIG, BIG, -BIG, BIG))
-        rear = part.intersect(box(-BIG, FA.split_x, -BIG, BIG, -BIG, BIG))
-        out[f"forearm_{nm}_front"] = front
-        out[f"forearm_{nm}_rear"] = rear
-    # joint plates across the split (screwed to both tray halves with 4 x M3)
+        out[f"forearm_{nm}_front"] = part.intersect(box(FA.split_x, BIG, -BIG, BIG, -BIG, BIG))
+        out[f"forearm_{nm}_rear"] = part.intersect(box(-BIG, FA.split_x, -BIG, BIG, -BIG, BIG))
     return out
 
 
-def tray_joint_plate() -> cq.Workplane:
-    z0 = FA.floor_z + 2.4
-    p = box(FA.split_x - 14.0, FA.split_x + 14.0, -20.0, 20.0, z0, z0 + 3.0)
-    for x in (FA.split_x - 8.0, FA.split_x + 8.0):
-        for y in (-12.0, 12.0):
-            p = p.cut(cyl_z(1.7, z0 - 1, z0 + 4, x=x, y=y))
-    return p
+def forearm_deck() -> cq.Workplane:
+    """One plate across all servo tops (z SERVO_TOP .. +2.5): presses every servo onto the floor ribs, screws
+    into the ten deck columns, ties the two tray halves and carries the sheath-stop bars.  Each bar stands in
+    front of a capstan row (1.2 mm clear of the capstan flange) and holds an M5 heat-set insert per strand at
+    the strand's groove height, for a hollow barrel adjuster that takes the Bowden sheath (tension adjust).
+    The row-0 bar stops short of the wrist-deviation pushrod.  Printed flat, bars up."""
+    z0, z1 = SERVO_TOP, SERVO_TOP + DECK_T
+    x_front = TRAY_FRONT_X - FA.wall - 0.5
+    x_rear = REAR_X + FA.wall + 0.5
+    d = box(x_rear, x_front, -(BAY_IN - 0.4), BAY_IN - 0.4, z0, z1)
+    inner = forearm_inner()
+    for row in range(FA.rows):
+        st = strands(row)
+        if not st:
+            continue
+        ys = [y for y, _ in st]
+        y_lo, y_hi = min(ys) - 5.0, max(ys) + 5.0
+        if row == 0:
+            y_hi = min(y_hi, 13.6)                      # the deviation pushrod passes at y 15-24
+        xb = row_x(row) + BAR_DX
+        bar = box(xb, xb + BAR_T, y_lo, y_hi, z1 - 0.1, BAR_TOP).edges("|X").fillet(2.0)
+        d = d.union(bar.intersect(inner))
+        for y, z in st:
+            d = d.cut(cyl_x(3.2, xb - 1, xb + BAR_T + 1, y=y, z=z))          # M5 insert, OD 6.4
+            d = d.cut(cyl_x(P.TENDON_HOLE / 2 + 0.3, xb - 5, xb + 1, y=y, z=z))
+    for name, (r, c) in P.CAPSTANS.items():
+        sx, sy = shaft_xy(r, c)
+        d = d.cut(cyl_z(FA.horn_d / 2 + 0.5, z0 - 1, z1 + 1, x=sx, y=sy))  # horn passes through
+    for (x, y) in deck_columns():
+        d = d.cut(cyl_z(1.7, z0 - 1, BIG, x=x, y=y))                       # M3 x 8 into the column insert
+    for (x, y) in cover_columns():
+        d = d.cut(cyl_z(COL_R + 0.6, z0 - 1, z1 + 1, x=x, y=y))           # notch: cover column passes
+    ex, ey = slot_center(4, 1)
+    d = d.cut(box(ex - 15.0, ex + 15.0, -8.0, 8.0, z0 - 1, z1 + 1).edges("|Z").fillet(2.0))   # board cable access
+    return d
 
 
-def servo_strap() -> cq.Workplane:
-    """Clamp strap over a row of three servos (screws into the side-wall bosses)."""
-    span = FA.col_pitch * 3 + 8.4
-    s = box(-5.0, 5.0, -span / 2, span / 2, 0, 3.0).edges("|Z").fillet(1.5)
-    for y in (-span / 2 + 4.2 - 0.0, span / 2 - 4.2):
-        s = s.cut(cyl_z(1.7, -1, 4, y=y))
-    return s
-
-
-# ----------------------------------------------------------------------------- capstan & tensioner
+# ----------------------------------------------------------------------------- capstan
 def capstan() -> cq.Workplane:
+    """Two-groove capstan on the stock round horn: a 1.2 mm skirt with a horn recess locates it on the horn
+    (4 x M2 into the horn, centre screw through)."""
     r = FA.capstan_r
-    c = cyl_z(r + 2.2, 0.0, 1.2).union(cyl_z(r, 1.2, 5.6)).union(cyl_z(r + 2.2, 5.6, 6.8)) \
+    c = cyl_z(r + 2.2, -1.2, 1.2).union(cyl_z(r, 1.2, 5.6)).union(cyl_z(r + 2.2, 5.6, 6.8)) \
         .union(cyl_z(r, 6.8, 11.2)).union(cyl_z(r + 2.2, 11.2, 12.4))
-    c = c.cut(cyl_z(FA.horn_d / 2 + 0.2, -1, 0.0))                       # sits on the horn face
-    c = c.cut(cyl_z(1.7, -1, 20))                                       # horn screw access
+    c = c.cut(cyl_z(FA.horn_d / 2 + 0.2, -2.0, 0.0))                      # horn recess, 1.2 deep
+    c = c.cut(cyl_z(1.7, -2, 20))                                       # horn screw access
     c = c.cut(cyl_z(3.2, 9.0, 20))
     for k in range(4):
         a = math.radians(45 + 90 * k)
         x, y = FA.horn_pcd / 2 * math.cos(a), FA.horn_pcd / 2 * math.sin(a)
-        c = c.cut(cyl_z(1.1, -1, 20, x=x, y=y)).cut(cyl_z(2.1, 9.5, 20, x=x, y=y))
+        c = c.cut(cyl_z(1.1, -2, 20, x=x, y=y)).cut(cyl_z(2.1, 9.5, 20, x=x, y=y))
     # cable anchors: radial hole at each groove mid-height + vertical M3 grub-screw clamp
     for z, ang in ((3.4, 0.0), (9.0, 180.0)):
         a = math.radians(ang)
@@ -246,17 +307,6 @@ def capstan() -> cq.Workplane:
         xg, yg = 6.2 * math.cos(a), 6.2 * math.sin(a)
         c = c.cut(cyl_z(1.25, z - 1.0, 20, x=xg, y=yg))
     return c
-
-
-def tensioner_block() -> cq.Workplane:
-    """Sheath stop for one capstan: two M5 brass inserts take hollow barrel adjusters."""
-    r = FA.capstan_r
-    b = box(0.0, 12.0, -(r + 8.0), r + 8.0, 0.0, 16.0).edges("|X").fillet(2.0)
-    for y, z in ((r, 3.4 + 4.6), (-r, 9.0 + 4.6)):
-        b = b.cut(cyl_x(3.2, -1, 13, y=y, z=z))                         # M5 insert OD 6.4
-    for y in (-(r + 4.0), r + 4.0):
-        b = b.cut(cyl_z(1.7, -1, 17, x=6.0, y=y))
-    return b
 
 
 def pushrod_horn() -> cq.Workplane:
@@ -279,7 +329,7 @@ def stand_base() -> cq.Workplane:
     b = box(-80, 80, -80, 80, 0, 10).edges("|Z").fillet(12)
     b = b.union(cyl_z(34.0, 10, 40))
     b = b.cut(cyl_z(25.4, 12, 41))                                       # column socket (roll)
-    b = b.cut(cyl_y(2.6, 0, 80, z=30))                                   # M5 roll clamp screw
+    b = b.cut(cyl_y(3.2, 0, 80, z=30))                                   # roll clamp: M5 heat-set insert (OD 6.4) in the 8.6 mm wall
     for x in (-62, 62):
         for y in (-62, 62):
             b = b.cut(cyl_z(2.75, -1, 11, x=x, y=y)).cut(cyl_z(5.0, 6, 11, x=x, y=y))   # M5 to the board
@@ -287,6 +337,15 @@ def stand_base() -> cq.Workplane:
 
 
 TILT_R = 14.0                      # radius of the tilt index holes around the hinge axis
+
+# head tilt servo (SCS0009, ID 31) in the +y yoke arm; vendor drawing values, check against the servo in hand
+TILT_GAP = 6.0                     # housing side wall to the yoke's +y inner face (room for horn + hub)
+TILT_SHAFT_END = 5.9               # output shaft centre from the near end of the 23.2 mm body
+TILT_TAB_Y = 4.5                   # mounting tabs: from the top (shaft) face down to the tab underside
+TILT_TAB_L = 32.3                  # tab-to-tab length
+TILT_TAB_PITCH = 27.6              # tab screw pitch
+TILT_HORN_R = 6.0                  # stock round horn, trimmed to 12 mm
+TILT_HORN_SCREW = 4.0              # horn screw holes at +-4 mm
 
 
 BALL_Z_ABOVE_COLUMN = 22.0          # ball centre above the column top (left, manual stand)
@@ -351,11 +410,6 @@ def shoulder_turret() -> cq.Workplane:
     return t
 
 
-def bearing_insert_608() -> cq.Workplane:
-    """Printed bushing that keeps the 22 mm 608 seats concentric (one per cheek)."""
-    return cyl_y(11.0, 0, 7.0).cut(cyl_y(4.05, -1, 8))
-
-
 def shoulder_saddle() -> cq.Workplane:
     """Right forearm saddle with a fixed roll wedge, pitch lug on an 8 mm shaft and 36T sector gear.
 
@@ -377,8 +431,8 @@ def shoulder_saddle() -> cq.Workplane:
     lug = lug.cut(cyl_y(4.05, -BIG, BIG))
     plate = box(-40, 40, -30, 30, 30, 36).edges("|Z").fillet(6)
     s = lug.union(plate)
-    for x in (-32.0, -20.0, 20.0, 32.0):         # +-20: right wedge through-bolts, +-32: left wedge bolts
-        for y in (-22.0, 22.0):
+    for x in (-32.0, 32.0):                       # wedge bolts from below: y +-22 left wedge, y +-12 right wedge
+        for y in (-22.0, -12.0, 12.0, 22.0):
             s = s.cut(cyl_z(2.2, 25, 37, x=x, y=y))
     return s
 
@@ -400,16 +454,29 @@ def pinion() -> cq.Workplane:
 
 
 def roll_wedge(roll_deg: float) -> cq.Workplane:
-    """Fixed roll adapter between the right forearm (ventral face) and the shoulder saddle plate."""
-    from ..model.kinematics import rx
-    base = box(-40, 40, -30, 30, 0, 4.0)
-    top = place(box(-40, 40, -30, 30, 0, 4.0), rx(roll_deg)).translate((0, 0, 4.0 + abs(math.tan(math.radians(roll_deg))) * 30))
-    w = base.union(top)
-    hull = box(-40, 40, -30, 30, 0, 4.0 + abs(math.tan(math.radians(roll_deg))) * 30 * 2)
-    w = w.union(hull.intersect(box(-40, 40, -30, 30, 0, 4.0 + abs(math.tan(math.radians(roll_deg))) * 30)))
-    for x in (-20.0, 20.0):
-        for y in (-22.0, 22.0):
-            w = w.cut(cyl_z(2.2, -1, 60, x=x, y=y))
+    """Fixed roll adapter between the right forearm's ventral face and the shoulder saddle plate (solid).
+
+    Built in the saddle frame (z = 0 on the saddle plate top); the forearm floor rests on the plane
+    z = mid + y tan(roll) (plate frame tr(0,0,mid) rx(roll), forearm at plate @ tr(225, 0, 32)).  The four
+    pads under the forearm floor sit in 4.3 mm pockets (location + shear); 4 x M4 x 8 along the seat normal
+    from below into the pads' short (4 mm) heat-set inserts (heads in counterbores 7.8 mm under the seat, at least 3 mm
+    of material under the head on the thin side); then wedge + forearm onto the saddle with 4 x M4 x 12 from
+    under the saddle plate into heat-set inserts in the wedge bottom (x = +-32, y = +-12: 8 deep, >= 5 mm of
+    material above them where the wedge is thinnest).
+    """
+    from ..model.kinematics import rx, tr as _tr
+    from ..model.scene import wedge_mid
+    mid = wedge_mid(roll_deg)
+    Pl = _tr(0, 0, mid) @ rx(roll_deg)
+    w = place(box(-40, 40, -40, 40, -80, 0.0), Pl).intersect(box(-40, 40, -30, 30, 0, BIG))
+    w = w.edges("|Z").fillet(4.0)
+    for x, y in ((225.0 + px, py) for px, py in STAND_PADS):
+        w = w.cut(place(cyl_z(6.3, -PAD_H - 0.3, 5.0, x=x, y=y), Pl))          # pad pocket
+        w = w.cut(place(cyl_z(2.2, -80, 0.0, x=x, y=y), Pl))                    # M4 clearance
+        w = w.cut(place(cyl_z(4.2, -80, -7.8, x=x, y=y), Pl))                   # head counterbore
+    for x in (-32.0, 32.0):
+        for y in (-12.0, 12.0):
+            w = w.cut(cyl_z(2.8, -1, 8.0, x=x, y=y))            # M4 heat-set insert, 8 deep
     return w
 
 
@@ -463,24 +530,44 @@ def eye_housing() -> Dict[str, cq.Workplane]:
     back = back.cut(rrect_loft([(D - 8.0 - 1, Wd - 9.2, Hd - 9.2, 0.0), (D - 2.4, Wd - 10.6, Hd - 10.6, 0.0)], n=4.0))
     back = back.cut(cyl_x(5.0, D - 4, D + 1, y=0, z=-10))               # USB cables
     # tilt axis bosses on both sides (y), axis through the optical centre
-    for s in (1, -1):
-        front = front.union(cyl_y(6.0, s * (Wd / 2 - 3.0), s * (Wd / 2 + 2.0)) if s > 0 else
-                            cyl_y(6.0, -(Wd / 2 + 2.0), -(Wd / 2 - 3.0)))
-    front = front.translate((0, 0, 0))
-    front = front.cut(cyl_y(1.5, -BIG, BIG, x=20.0))
+    # -y: plain pivot boss on a 3 mm pin; +y: drive boss carrying the tilt servo's round horn
+    front = front.union(cyl_y(6.0, -(Wd / 2 + 2.0), -(Wd / 2 - 3.0), x=20.0))
+    front = front.cut(cyl_y(1.5, -(Wd / 2 + 3.0), -(Wd / 2 - 2.4), x=20.0))     # pivot pin, -y side only
+    yb = Wd / 2 + TILT_GAP - 0.5                                                  # drive boss end face
+    front = front.union(cyl_y(8.0, Wd / 2 - 3.0, yb, x=20.0))
+    front = front.cut(cyl_y(TILT_HORN_R + 0.2, Wd / 2 + 0.0, yb + 1, x=20.0))    # horn recess (plate + hub)
+    for dx in (-TILT_HORN_SCREW, TILT_HORN_SCREW):
+        front = front.cut(cyl_y(0.8, Wd / 2 - 2.5, Wd / 2 + 0.5, x=20.0 + dx))  # M2 self-tapping, horn to boss
     return {"eye_housing_front": front, "eye_housing_back": back}
 
 
 def neck_yoke() -> cq.Workplane:
-    """Tilt yoke (U) carrying the eye housing; bottom bolts to the pan servo horn."""
+    """Tilt yoke (U) carrying the eye housing; bottom bolts to the pan servo horn.
+
+    -y arm: 3 mm pivot pin.  +y arm: a bracket holding the SCS0009 tilt servo (ID 31) with its output
+    shaft on the tilt axis, pointing -y into the eye housing's drive boss, which carries the servo's round
+    horn (2 x M2).  The servo slides in from the outside (+y), shaft first; its mounting tabs stop on a
+    step and take 2 x M2 self-tapping screws.  A slot at the bottom lets the servo lead out."""
     Wd = E.ipd + 50.0
-    y = box(10.0, 30.0, -(Wd / 2 + 8.0), Wd / 2 + 8.0, -38.0, -32.0)
-    for s in (1, -1):
-        y0, y1 = sorted((s * (Wd / 2 + 2.5), s * (Wd / 2 + 8.0)))
-        y = y.union(box(10.0, 30.0, y0, y1, -38.0, 0.0)).union(
-            cq.Workplane().add(cq.Solid.makeCylinder(10.0, y1 - y0, pnt=cq.Vector(20.0, y0, 0.0), dir=cq.Vector(0, 1, 0))))
-    y = y.cut(cyl_y(1.6, -BIG, BIG, x=20.0))
-    # SCS0009 tilt servo pocket on the +y arm
+    L9, W9, H9 = S9
+    y0 = Wd / 2 + TILT_GAP                        # +y arm inner face = servo top face (shaft side)
+    y1 = y0 + H9 + 2.0                            # bracket outer face
+    zc = -(L9 / 2 - TILT_SHAFT_END)               # servo body centre (shaft at z = 0, body hangs down)
+    y = box(10.0, 30.0, -(Wd / 2 + 8.0), y1, -38.0, -32.0)
+    # -y arm with the pivot pin
+    ya, yb = -(Wd / 2 + 8.0), -(Wd / 2 + 2.5)
+    y = y.union(box(10.0, 30.0, ya, yb, -38.0, 0.0)).union(cyl_y(10.0, ya, yb, x=20.0))
+    y = y.cut(cyl_y(1.6, ya - 1, yb + 1, x=20.0))
+    # +y bracket
+    y = y.union(box(10.0, 30.0, y0, y1, -38.0, 10.5)).union(cyl_y(10.0, y0, y1, x=20.0))
+    hw = W9 / 2 + 0.3
+    y = y.cut(box(20.0 - hw, 20.0 + hw, y0 - 1, y1 + 1, zc - L9 / 2 - 0.3, zc + L9 / 2 + 0.3))          # body
+    y = y.cut(box(20.0 - hw, 20.0 + hw, y0 + TILT_TAB_Y, y1 + 1,
+                  zc - TILT_TAB_L / 2 - 0.3, zc + TILT_TAB_L / 2 + 0.3))                              # tabs
+    for dz in (-TILT_TAB_PITCH / 2, TILT_TAB_PITCH / 2):
+        y = y.cut(cyl_y(0.8, y0 + TILT_TAB_Y - 6.0, y0 + TILT_TAB_Y + 0.1, x=20.0, z=zc + dz))       # M2 into step
+    y = y.cut(box(17.0, 23.0, y0 + 8.0, y1 + 1, -36.0, zc - L9 / 2))                                   # lead slot
+    # pan horn screws in the bottom bar
     y = y.cut(cyl_z(1.1, -40, -30, x=20.0, y=0.0))
     for dx in (-7.0, 7.0):
         y = y.cut(cyl_z(1.1, -40, -30, x=20.0 + dx, y=0.0))

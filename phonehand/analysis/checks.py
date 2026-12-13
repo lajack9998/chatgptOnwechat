@@ -122,22 +122,28 @@ def rom_fidelity() -> List[dict]:
             # human MCP ab/adduction (AAOS ~20 deg abduction); adduction of the border fingers ends where the
             # finger meets its neighbour (~5 deg past straight), as in a real hand without scissoring
             hlo, hhi = (-5.0, 20.0) if f.abd_hi > abs(f.abd_lo) else (-20.0, 5.0)
-            joints.append((f"{f.name}_abd", f.abd_lo, f.abd_hi, hlo, hhi, f.abd_lo, f.abd_hi))
+            joints.append((f"{f.name}_abd", f.abd_lo, f.abd_hi, hlo, hhi, None, None))
     T = P.THUMB
     joints += [(j.name, j.lo, j.hi, j.human_lo, j.human_hi, j.hard_lo, j.hard_hi) for j in T.joints]
-    joints.append(("thumb_cmc_flex", T.cmc_flex[0], T.cmc_flex[1], -15.0, 45.0, T.cmc_flex[0], T.cmc_flex[1]))
-    joints.append(("thumb_cmc_abd", T.cmc_abd[0], T.cmc_abd[1], 0.0, 60.0, T.cmc_abd[0], T.cmc_abd[1]))
+    # joints without a modelled mechanical stop (servo/linkage travel only): None, reported as such
+    joints.append(("thumb_cmc_flex", T.cmc_flex[0], T.cmc_flex[1], -15.0, 45.0, None, None))
+    joints.append(("thumb_cmc_abd", T.cmc_abd[0], T.cmc_abd[1], 0.0, 60.0, None, None))
     W = P.WRIST
-    joints.append(("wrist_flex", W.flex_lo, W.flex_hi, -70.0, 80.0, W.flex_lo, W.flex_hi))
-    joints.append(("wrist_dev", W.dev_lo, W.dev_hi, -20.0, 30.0, W.dev_lo, W.dev_hi))
+    joints.append(("wrist_flex", W.flex_lo, W.flex_hi, -70.0, 80.0, None, None))
+    joints.append(("wrist_dev", W.dev_lo, W.dev_hi, -20.0, 30.0, None, None))
     for name, lo, hi, hlo, hhi, hard_lo, hard_hi in joints:
         ov = max(0.0, min(hi, hhi) - max(lo, hlo))
         cov = ov / (hhi - hlo)
-        stops_ok = hard_lo <= lo + 1e-6 and hard_hi >= hi - 1e-6
+        if hard_lo is None:
+            stops = "none modelled: software limit only (servo travel)"
+            stops_ok = True
+        else:
+            stops = [hard_lo, hard_hi]
+            stops_ok = hard_lo <= lo + 1e-6 and hard_hi >= hi - 1e-6
         ok = cov >= 0.80 and stops_ok
         res.append(item(f"rom/{name}", ok, {"robot": [lo, hi], "human_AAOS": [hlo, hhi], "coverage": round(cov, 2),
-                                            "hard_stops": [hard_lo, hard_hi]},
-                        ">= 80% of the human range; mechanical stops outside the software range",
+                                            "hard_stops": stops},
+                        ">= 80% of the human range; where a mechanical stop is modelled, it lies outside the software range",
                         warn=cov >= 0.6 and stops_ok))
     # DIP/PIP coupling vs human free-motion ratio 0.67-0.84
     for f in P.FINGERS.values():
