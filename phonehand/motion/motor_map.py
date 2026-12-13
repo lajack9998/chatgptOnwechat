@@ -160,7 +160,8 @@ def _disk_path(key: tuple) -> str:
 def for_scene(sc: SC.Scene) -> MotorMap:
     """Cached per right-arm placement and phone layout (in memory and on disk under out/cache; the map is in
     the phone frame, so small changes of the phone's measured pose do not invalidate it as seeds)."""
-    key = ("v2-present", tuple(np.round(np.asarray(sc.right_cfg, float), 1)), tuple(np.round(SC.nominal_phone_key(), 1)))
+    key = ("v3-fist", tuple(np.round(np.asarray(sc.right_cfg, float), 1)), tuple(np.round(SC.nominal_phone_key(), 1)),
+           tuple(np.round(np.r_[[x for v in SC.FIST_POSE.values() for x in v]], 1)))
     if key not in _CACHE:
         p = _disk_path(key)
         try:

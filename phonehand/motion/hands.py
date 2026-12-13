@@ -135,7 +135,18 @@ class Hands:
                 return False
             self._run(leg)
             return True
-        h = max(TRAVEL, p0[2], n)
+        # the posture the finger will press with comes first (learned map); the hover/target posture is
+        # solved from it, so the final press is a small continuous move
+        pq = self.planner.ik(u, v, PRESS) if n < TRAVEL else None
+        goal = self.planner.ik(u, v, n, pq.q if pq is not None and pq.ok else None)
+        # approach height: the travel height, lower where the arm is near full stretch (screen edge far
+        # from the shoulder) - a person also comes in lower there
+        h = max(TRAVEL, n)
+        if goal.ok and n < TRAVEL:
+            for hh in (TRAVEL, 15.0, 12.0, 10.0):
+                if self.planner.ik(u, v, hh, goal.q).ok:
+                    h = hh
+                    break
         q = self.q
         traj: List[np.ndarray] = []
         if p0[2] < h - 0.5:                                         # 1. straight up
@@ -145,8 +156,13 @@ class Hands:
             traj += leg
             q = leg[-1]
         # the posture the finger will press with: from the learned map, solved at the target itself
-        goal = self.planner.ik(u, v, n)
-        transit = self.planner.transit(q, (u, v, h), prefer=goal.q if goal.ok else None)   # 2. arc across
+        transit = self.planner.transit(q, (u, v, h), min_clear=min(8.0, h - 2.0),
+                                       prefer=goal.q if goal.ok else None)          # 2. arc across
+        if transit is None:
+            # no clear joint-space arc: traverse at the approach height with the pad on a straight line
+            # (every sample's IK keeps the fist off the glass), from above the start to above the target
+            pa = self.planner.pad_unv(q)
+            transit = self.planner.cart(q, pa, (u, v, h), self.planner.cart_time(math.dist(pa, (u, v, h))))
         if transit is None:
             return False
         traj += transit
@@ -154,10 +170,27 @@ class Hands:
         if n < h - 0.5:                                             # 3. straight down
             leg = self.planner.cart(q, (u, v, h), (u, v, n), self.planner.cart_time(h - n))
             if leg is None:
+                # posture change on the way down: a joint-space descent into the learned posture, accepted
+                # if the pad stays above the target height and within 2 mm of the vertical line
+                leg = self._descend(q, goal, u, v, n)
+            if leg is None:
                 return False
             traj += leg
         self._run(traj)
         return True
+
+    def _descend(self, q_high: np.ndarray, goal, u: float, v: float, n: float) -> Optional[List[np.ndarray]]:
+        if goal is None or not goal.ok:
+            return None
+        g = self.planner.ik(u, v, n, goal.q)
+        if not g.ok:
+            return None
+        traj = self.planner.move(q_high, g.q, self.planner.travel_time(q_high, g.q, 90.0))
+        for q in traj:
+            pu, pv, pn = self.planner.pad_unv(q)
+            if pn < n - 0.3 or math.hypot(pu - u, pv - v) > 2.0 or np.any(SC.right_clearance(self.scene, q) > 0.5):
+                return None
+        return traj
 
     def hover_corrected(self, u: float, v: float, rep: TapReport) -> Tuple[float, float]:
         """Hover over (u, v); measure the pad with the eyes and re-aim until it is within 0.3 mm."""
@@ -189,19 +222,42 @@ class Hands:
         if f is not None and t is not None:
             f(t, t + dur)
 
+    def _presentation_delta(self, off) -> np.ndarray:
+        """Phone motion (phone frame) produced by a holding-arm offset, from the workcell model."""
+        base = SC.build_scene()
+        T0 = base.phone_world()
+        T1 = base.with_left_pose((off[0], off[1]), (off[2], off[3])).phone_world()
+        return np.linalg.inv(T0) @ T1
+
     def _present_for(self, u: float, v: float) -> None:
-        """Ask the holding hand to bring the target's part of the screen toward this finger, if the learned
-        map says it is needed (and back to the plain hold otherwise); then look at the phone again."""
+        """If the finger cannot press (u, v) comfortably with the phone where it is, ask the holding hand to
+        bring that part of the screen toward it (smallest holding-arm offset that works, starting with
+        the ones learned for nearby cells), then look at the phone again.  Otherwise keep the hold."""
         f = getattr(self.robot, "present", None)
         if f is None or not self.planner.use_motor_map:
             return
         from . import motor_map as MM
-        off = MM.for_scene(self.scene).presentation(u, v)
-        cur = getattr(self, "_presented", np.zeros(4))
-        if np.max(np.abs(off - cur)) < 0.5:
+        cur = np.asarray(getattr(self, "_presented", np.zeros(4)), float)
+        if self.planner.ik(u, v, PRESS).ok:
             return
-        f(off, 0.6)
-        self._presented = off
+        mm = MM.for_scene(self.scene)
+        cands = [mm.presentation(u, v)] + [np.zeros(4)] + [np.array(c) for c in MM.PRESENT_CANDIDATES[:40]]
+        T_meas = self.scene.phone_world()
+        T_unpresented = T_meas @ np.linalg.inv(self._presentation_delta(cur))
+        saved = self.planner.scene
+        try:
+            for c in cands:
+                if np.max(np.abs(c - cur)) < 0.5:
+                    continue
+                self.planner.scene = self.scene.with_phone(T_unpresented @ self._presentation_delta(c))
+                if self.planner.ik(u, v, PRESS).ok:
+                    break
+            else:
+                return
+        finally:
+            self.planner.scene = saved
+        f(c, 0.6)
+        self._presented = c
         self._settle(0.7)
         self.update_phone()
 
@@ -214,6 +270,8 @@ class Hands:
             return rep
         self._brace(0.12 + hold + 0.12)
         down = self.planner.cart(self.q, (cu, cv, HOVER), (cu, cv, PRESS), 0.12)
+        if down is None:
+            down = self._descend(self.q, self.planner.ik(cu, cv, PRESS, self.q), cu, cv, PRESS)
         if down is None:
             rep.ok, rep.note = False, "press unreachable"
             return rep

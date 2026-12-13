@@ -8,7 +8,9 @@ PURCHASED = [
     ["Feetech STS3215 smart servo, 12 V version (30 kg.cm stall)", "45.2x24.7x35 mm, TTL bus", 4, "~120",
      "shoulder yaw + pitch, both arms (as the SO-101 follower arm uses it)", ""],
     ["Feetech SCS0009 smart servo", "23.2x12.1x25.25 mm, 2.3 kg.cm @6 V", 6, "~45", "palm abduction x2 per hand + neck pan/tilt", ""],
-    ["Feetech FE-URT-1 USB-TTL bus adapter", "1 Mbps half duplex", 4, "~45", "left forearm / right forearm / 12 V shoulders / neck", ""],
+    ["Feetech FE-URT-1 USB-TTL bus adapter", "1 Mbps half duplex", 3, "~45", "left arm / right arm / neck", ""],
+    ["Servo bus power-injection splice (3-pin: data + GND through, V+ cut and re-fed)", "self-made, 5x7 cm proto board", 2, "~5",
+     "each arm bus: 7.4 V forearm servos and 12 V shoulder servos share data/GND, separate supplies (docs/WIRING.md)", ""],
     ["Mean Well LRS-100-12", "12 V 8.5 A", 1, "~90", "shoulder bus (4 x 12 V STS3215), fuse 5 A", ""],
     ["Mean Well LRS-200-7.5 (or 7.4-8.4 V 25 A PSU)", "7.5 V 26.7 A", 1, "~180", "STS bus power; fuse each arm 10 A", ""],
     ["Buck converter 6.0 V 5 A", "e.g. XL4016 module", 1, "~25", "SCS0009 bus", ""],
@@ -53,6 +55,6 @@ PURCHASED = [
     ["Aluminium tube 20 x 1.5 mm, 300 mm", "", 1, "~15", "eye mast", ""],
     ["4K UVC camera module, IMX415, 38x38 mm board, M12 mount", "3840x2160@30", 2, "~260", "stereo eyes (63 mm IPD)", ""],
     ["M12 lens 4.35 mm (HFOV ~62 deg on 1/2.8\")", "low distortion", 2, "~40", "", ""],
-    ["Workcell board 600 x 450 x 18 mm plywood", "", 1, "~60", "stand layout per docs/LAYOUT.md", ""],
+    ["Workcell board 600 x 450 x 18 mm plywood", "", 1, "~60", "stand layout per docs/ASSEMBLY.md", ""],
     ["Host PC (Linux, 4+ cores) or Jetson Orin Nano", "", 1, "-", "runs vision + control; VLM via API", ""],
 ]

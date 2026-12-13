@@ -137,10 +137,19 @@ class Planner:
         traj = self.move(q_start, best.q, T)
         if ok(traj):
             return traj
-        p0 = self.pad_unv(q_start)
-        for lift in (25.0, 45.0, 70.0):                           # via point above the midpoint
-            mid = (np.asarray(p0) + np.asarray(p1)) / 2
-            rv = self.ik(mid[0], mid[1], max(p0[2], p1[2]) + lift, q_start)
+        p0 = np.asarray(self.pad_unv(q_start))
+        p1a = np.asarray(p1, float)
+        mid = (p0 + p1a) / 2
+        top = max(p0[2], p1a[2])
+        # via points: above the midpoint, then above the target and over the screen centre line (the arc
+        # must keep the whole fist off the glass and away from the holding hand at the phone's edges)
+        vias = [(mid[0], mid[1], top + l) for l in (25.0, 45.0, 70.0)]
+        vias += [(x, y, z) for z in (25.0, 35.0, 50.0) for (x, y) in ((p1a[0] * 0.5, mid[1]), (0.0, mid[1]),
+                                                                       (p1a[0] * 0.5, p1a[1] - 15.0), (0.0, p1a[1]))]
+        for via in vias:
+            rv = self.ik(*via, best.q)
+            if not rv.ok:
+                rv = self.ik(*via, q_start)
             if not rv.ok:
                 continue
             a = self.move(q_start, rv.q, self.travel_time(q_start, rv.q))

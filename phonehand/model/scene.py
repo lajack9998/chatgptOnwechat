@@ -195,7 +195,11 @@ def build_scene() -> Scene:
 
 RIGHT_STAND = (-328.0, 193.4, 170.3, -10.8, -6.9, RIGHT_ROLL)   # pivot x, y, z, yaw, pitch, roll (analysis/placement.py)
 
-FIST_POSE = {"thumb": (10.0, 20.0, 30.0, 30.0), "middle": (0.0, 85.0, 100.0),
+# pointing fist: the thumb wraps across the front of the curled middle/ring fingers (pad on their middle
+# phalanges), as in a person tapping with the index; it stays inside the fist envelope, clear of the glass and
+# of the holding hand behind the phone (searched over the motor-map postures, >= 17 mm axis distance to the
+# other digits)
+FIST_POSE = {"thumb": (55.0, 10.0, 45.0, 20.0), "middle": (0.0, 85.0, 100.0),
              "ring": (0.0, 85.0, 100.0), "little": (0.0, 85.0, 100.0)}
 
 
@@ -230,12 +234,14 @@ CLEAR_PALM = 12.0      # palm / fist must stay this far above the glass where it
 CLEAR_DIGIT = 2.0      # non-contact digit segments
 
 
-def _above_glass(sc: Scene, pts: np.ndarray, clear: float) -> np.ndarray:
-    """Penalty per point: how far it intrudes below `clear` mm above the screen, if over the phone."""
+def _above_glass(sc: Scene, pts: np.ndarray, clear: float, depth: float = 40.0) -> np.ndarray:
+    """Penalty per point: how far it intrudes below `clear` mm above the screen, if over the phone (within
+    `depth` mm behind the glass; the tapping hand uses an unlimited depth: behind the phone is the holding
+    hand)."""
     Pinv = np.linalg.inv(sc.phone_world())
     loc = (Pinv[:3, :3] @ pts.T).T + Pinv[:3, 3]
     Wp, Hp, _ = PHONE.body
-    over = (np.abs(loc[:, 0]) < Wp / 2 + 15) & (np.abs(loc[:, 1]) < Hp / 2 + 15) & (loc[:, 2] > -40)
+    over = (np.abs(loc[:, 0]) < Wp / 2 + 15) & (np.abs(loc[:, 1]) < Hp / 2 + 15) & (loc[:, 2] > -depth)
     return np.where(over, np.maximum(0.0, clear - loc[:, 2]), 0.0)
 
 
@@ -249,7 +255,7 @@ def right_clearance(sc: Scene, q: Sequence[float]) -> np.ndarray:
         pts += [F[2][:3, 3], F[3][:3, 3], F[4][:3, 3]]
     F = hk.digit_frames("index", pose.index, Pm)
     idx = [F[1][:3, 3], F[2][:3, 3]]
-    pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM), _above_glass(sc, np.array(idx), 6.0),
+    pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM, np.inf), _above_glass(sc, np.array(idx), 6.0, np.inf),
                 FingerKin(FINGERS["index"]).abd_excess((q[4], q[5], q[6]))]
     return pen
 

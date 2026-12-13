@@ -1,0 +1,59 @@
+# PhoneHand：像人一样拿手机、玩手机的 AI 机械手
+
+两只可 3D 打印的仿人手臂：
+
+* **左手**一直把手机悬空拿在手里，像人一样有晃动、手抖和阅读时的转动；
+* **右手**用食指点、滑、长按，必要时用拇指和食指捏住磁吸充电线插上或拔掉；
+* **双目相机**像人眼一样看屏幕；
+* **视觉大模型**看截图、思考，再决定下一步做什么。
+
+所有零件都是参数化 CAD（CadQuery），可以导出 STL / STEP 直接打印。所有运动、视觉和大脑逻辑都可以在仿真里端到端跑通。
+
+> 诚实声明：以下结论都来自**仿真、几何和力学计算**，**没有实物样机验证**。“近乎 100% 还原人手”是设计目标，不是已证明的结果；与人手的差距见 [docs/DESIGN.md](docs/DESIGN.md) 的 §5。
+
+## 快速开始
+
+```bash
+pip install cadquery trimesh manifold3d scipy opencv-contrib-python pillow pytest numpy
+cd <仓库根目录>
+
+python -m phonehand.cad.build            # 生成全部零件：out/stl, out/step, out/BOM.csv, out/drawings.pdf, out/img
+python -m phonehand.analysis.checks      # 工程检查（打印性、关节活动度、腱、力、精度、抓握、干涉、悬空持机、充电）→ out/ANALYSIS.md
+python -m phonehand.sim.e2e              # 端到端仿真：大脑（oracle）+ 视觉 + 双手 + 手机 UI → out/e2e.json
+python -m phonehand.sim.e2e --charging   # 加上电池和随机充电习惯，连续使用
+python -m phonehand.sim.e2e --llm        # 用真实视觉大模型做大脑（需要 API Key，见下）
+pytest phonehand/tests -m "not slow"     # 快速测试
+```
+
+**大模型配置**：
+
+* 模型名不写死在代码里，用环境变量 `PHONEHAND_MODEL` 或 `config.json` 的 `model` 指定（必须支持图像输入）。
+* API Key 来自环境变量 `PHONEHAND_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`，或仓库根目录 `config.json` 的 `open_ai_api_key`。
+* 默认用 OpenAI 兼容接口（`open_ai_api_base` 或 `PHONEHAND_API_BASE`）；设 `PHONEHAND_PROVIDER=anthropic` 可改用 Anthropic 接口。
+
+## 目录
+
+| 目录 | 内容 |
+|---|---|
+| `model/` | 参数（人手 50 百分位尺寸、关节限位、舵机、手机）、运动学、工作台布局、充电线几何 |
+| `cad/` | 参数化零件、整机装配、BOM、尺寸图、渲染 |
+| `motion/` | 腱传动映射、飞特舵机协议、IK 和轨迹规划、动作地图（motor map）、手的技能（点、滑、插拔线）、悬空持机运动模型 |
+| `vision/` | 相机模型、ArUco 跟踪（手机位姿、指尖）、屏幕矫正截图、状态栏电量读取 |
+| `brain/` | 大模型大脑（看截图 → JSON 动作）、oracle 大脑（仿真用）、充电习惯 |
+| `sim/` | 机械臂和手机的物理仿真、手机 UI、充电线磁吸仿真、端到端运行 |
+| `analysis/` | 全部工程检查、站位优化、可达性、干涉 |
+| `docs/` | 设计说明、继承的成熟方案、持机与充电、装配、打印、接线 |
+| `out/` | 生成结果（STL / STEP / BOM / 图纸 / 检查报告） |
+
+## 文档
+
+* [docs/DESIGN.md](docs/DESIGN.md)：整体设计，每个决定的理由，与人手的差距
+* [docs/LINEAGE.md](docs/LINEAGE.md)：基于哪些成熟开源方案（ORCA Hand、LEAP Hand、LeRobot SO-101、InMoov），改了什么
+* [docs/LIFE.md](docs/LIFE.md)：手机悬空拿在手里（陀螺仪、加速度计能感到的真实运动），以及像人一样随时插拔充电
+* [docs/ASSEMBLY.md](docs/ASSEMBLY.md)：装配和工作台布局
+* [docs/PRINTING.md](docs/PRINTING.md)：材料和打印参数
+* [docs/WIRING.md](docs/WIRING.md)：电源、舵机总线、指尖传感器、相机
+
+## 原则
+
+本项目让机械手**真的像人手一样动**。手机里的陀螺仪、加速度计等传感器测到的，是机械手真实的物理运动。项目不伪造任何传感器数据，不修改手机系统或 App，也不包含任何用来绕过 App 风控或检测的功能。充电是真实的物理插拔。
