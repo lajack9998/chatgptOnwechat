@@ -9,30 +9,26 @@
   1.0
  ],
  "calib_err_steps": 5,
- "tasks_ok": 3,
+ "tasks_ok": 2,
  "tasks": 3,
- "tap_err_mean_mm": 0.8362562326535318,
- "tap_err_p95_mm": 1.3613240785422762,
- "tap_err_max_mm": 1.4424582095086609,
+ "tap_err_mean_mm": 0.8232703371365209,
+ "tap_err_p95_mm": 1.7045669097147007,
+ "tap_err_max_mm": 1.9292277230873813,
  "results": [
   {
    "task": "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
-   "success": true,
+   "success": false,
    "agent_done": true,
-   "steps": 8,
+   "steps": 10,
    "tap_err_mm": [
-    1.442,
-    0.534,
-    0.925,
-    0.578,
-    0.655,
-    1.018,
-    1.044
+    1.929,
+    0.523,
+    1.367,
+    0.52,
+    0.332
    ],
    "phone_log": [
     "open Calculator",
-    "calc C",
-    "calc 1",
     "calc 2",
     "calc +",
     "calc 7",
@@ -48,16 +44,22 @@
       "y2": 0.0,
       "thought": "tap Calculator",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      4.0760619902923905,
-      0.4132911267505512,
-      0.06231202413179252
+      4.357747496954115,
+      0.6343474353643084,
+      0.8947615853730108,
+      1.0569439643964202,
+      0.7903809096100709,
+      1.5752186029852624,
+      1.3803908253502308,
+      0.9571861244000986
      ],
-     "t_s": 36.172064781188965
+     "t_s": 54.1397967338562
     },
     {
      "action": {
@@ -68,20 +70,47 @@
       "y2": 0.0,
       "thought": "tap C",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      1.3370615025664299,
-      0.8986264422631244,
-      0.2197802777892473,
-      1.3684852294018697,
-      0.7826533960007657,
-      0.6227131717515353,
-      1.4043040273561707
-     ],
-     "t_s": 13.873290538787842
+     "ok": false,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [],
+     "t_s": 8.543802499771118
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 170.0,
+      "y": 2085.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap C",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [],
+     "t_s": 8.407585144042969
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 170.0,
+      "y": 2085.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap C",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [],
+     "t_s": 8.335717678070068
     },
     {
      "action": {
@@ -92,17 +121,13 @@
       "y2": 0.0,
       "thought": "tap 1",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      3.049090783194927,
-      0.535073037643173,
-      1.9489320247052588,
-      0.3041787333501984
-     ],
-     "t_s": 16.130935668945312
+     "ok": false,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [],
+     "t_s": 8.470110893249512
     },
     {
      "action": {
@@ -113,17 +138,16 @@
       "y2": 0.0,
       "thought": "tap 2",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "",
+     "note": "fingertip not measured reliably",
      "hover_err_mm": [
-      1.3148332970845844,
-      0.8381730180228729,
-      0.4810440803199365,
-      0.3062789747980951
+      1.1258491273426658,
+      0.9634325357956834
      ],
-     "t_s": 8.204003095626831
+     "t_s": 8.624074935913086
     },
     {
      "action": {
@@ -134,16 +158,21 @@
       "y2": 0.0,
       "thought": "tap +",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      2.5294475305972903,
-      0.281236202967247,
-      0.2939967979233208
+      0.7599664622386864,
+      0.755582173535328,
+      0.4070188117777868,
+      1.2440268335078408,
+      0.6352415211430241,
+      1.9923447766902787,
+      0.7438915427036275
      ],
-     "t_s": 8.618780851364136
+     "t_s": 14.276462316513062
     },
     {
      "action": {
@@ -154,20 +183,21 @@
       "y2": 0.0,
       "thought": "tap 7",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      1.3702149081312878,
-      1.2040435609438216,
-      0.5095322670055683,
-      1.2125643997345477,
-      2.1964748184344156,
-      0.8809858552351778,
-      1.2356220575972872
+      2.667481242686975,
+      1.3933091748925792,
+      1.7638196216470492,
+      0.9869491132802222,
+      2.1984851488316823,
+      0.9997779078307145,
+      0.10735590619002096
      ],
-     "t_s": 19.867936849594116
+     "t_s": 39.40859079360962
     },
     {
      "action": {
@@ -178,17 +208,18 @@
       "y2": 0.0,
       "thought": "tap =",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      2.165440216668348,
-      1.348812244017744,
-      0.38193362939296,
-      0.4740782578714748
+      2.8046218703032886,
+      0.07107464361446347,
+      0.7572201256181433,
+      0.08663116603708199
      ],
-     "t_s": 10.97718358039856
+     "t_s": 13.220256090164185
     },
     {
      "action": {
@@ -199,12 +230,13 @@
       "y2": 0.0,
       "thought": "plan complete",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "",
      "hover_err_mm": [],
-     "t_s": 2.4298832416534424
+     "t_s": 3.033033847808838
     }
    ]
   },
@@ -214,11 +246,11 @@
    "agent_done": true,
    "steps": 7,
    "tap_err_mm": [
-    0.345,
-    1.318,
-    0.478,
-    0.617,
-    1.032
+    0.7,
+    1.12,
+    0.35,
+    0.533,
+    0.584
    ],
    "phone_log": [
     "home gesture",
@@ -237,16 +269,19 @@
       "y2": 0.0,
       "thought": "go home first",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "hover_err_mm": [
-      1.8177653366454742,
-      0.5006668422370549,
-      1.2247949159407234
+      1.6144943787879686,
+      0.9194172840669853,
+      1.4124032573647163,
+      0.467072288341865,
+      0.5302833704834826
      ],
-     "t_s": 9.810821294784546
+     "t_s": 11.245517492294312
     },
     {
      "action": {
@@ -257,14 +292,21 @@
       "y2": 0.0,
       "thought": "tap Messages",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "fingertip not measured reliably",
      "hover_err_mm": [
-      1.559671858734474
+      5.7460954239671596,
+      1.725495036472177,
+      1.063296809966653,
+      0.8842392649444736,
+      2.6615202728537968,
+      0.8333159779909828,
+      1.4782038338491177
      ],
-     "t_s": 7.025247097015381
+     "t_s": 18.040483474731445
     },
     {
      "action": {
@@ -275,16 +317,15 @@
       "y2": 0.0,
       "thought": "tap Bob",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "fingertip not measured reliably",
      "hover_err_mm": [
-      1.8190089679878907,
-      1.046207263903775,
-      1.0602835722931745
+      0.7133075689753049
      ],
-     "t_s": 8.595332145690918
+     "t_s": 8.823009252548218
     },
     {
      "action": {
@@ -295,20 +336,17 @@
       "y2": 0.0,
       "thought": "tap h",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "",
+     "note": "fingertip not measured reliably",
      "hover_err_mm": [
-      2.682644533952344,
-      1.282600859155425,
-      0.1895324457038904,
-      1.081809195728207,
-      0.6215255179255667,
-      0.6004106036393129,
-      0.49223833047077376
+      1.8686054514270938,
+      1.1354636442725543,
+      0.6628720933065185
      ],
-     "t_s": 10.081230878829956
+     "t_s": 10.778255224227905
     },
     {
      "action": {
@@ -319,14 +357,17 @@
       "y2": 0.0,
       "thought": "tap i",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "hover_err_mm": [
-      1.7299092788002097
+      0.507116556048431,
+      0.6536757145747375,
+      0.33179204750012925
      ],
-     "t_s": 6.46681809425354
+     "t_s": 8.48000168800354
     },
     {
      "action": {
@@ -337,15 +378,16 @@
       "y2": 0.0,
       "thought": "tap Send",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "hover_err_mm": [
-      2.0122736382429305,
-      0.5604232735111445
+      0.444890493697776,
+      0.2090261056277908
      ],
-     "t_s": 7.158979415893555
+     "t_s": 7.299304485321045
     },
     {
      "action": {
@@ -356,12 +398,13 @@
       "y2": 0.0,
       "thought": "plan complete",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "",
      "hover_err_mm": [],
-     "t_s": 2.362823247909546
+     "t_s": 3.078691005706787
     }
    ]
   },
@@ -371,8 +414,8 @@
    "agent_done": true,
    "steps": 5,
    "tap_err_mm": [
-    0.946,
-    0.775
+    1.521,
+    0.399
    ],
    "phone_log": [
     "home gesture",
@@ -389,16 +432,21 @@
       "y2": 0.0,
       "thought": "go home first",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "fingertip not measured reliably",
      "hover_err_mm": [
-      2.3398932709863547,
-      0.572635205795777,
-      1.0086441531110388
+      2.525681114545989,
+      2.7778647125820193,
+      1.2268429288227276,
+      1.4738804081058279,
+      1.2502463898273066,
+      1.4645683874688198,
+      1.4794661735859806
      ],
-     "t_s": 11.770868301391602
+     "t_s": 18.153371334075928
     },
     {
      "action": {
@@ -409,15 +457,13 @@
       "y2": 0.0,
       "thought": "tap Settings",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "fingertip not measured reliably",
-     "hover_err_mm": [
-      2.5693208602223057,
-      0.840761139465872
-     ],
-     "t_s": 7.477253437042236
+     "note": "aimed from learned bias (fingertip not seen)",
+     "hover_err_mm": [],
+     "t_s": 10.699897527694702
     },
     {
      "action": {
@@ -428,33 +474,38 @@
       "y2": 1022.4000000000001,
       "thought": "scroll to find Dark mode",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "aimed from learned bias (fingertip not seen)",
-     "hover_err_mm": [],
-     "t_s": 10.40650486946106
+     "note": "",
+     "hover_err_mm": [
+      0.3549009241128796,
+      0.48275391179210825
+     ],
+     "t_s": 9.44967007637024
     },
     {
      "action": {
       "action": "tap",
       "x": 589.5,
-      "y": 2045.0,
+      "y": 2046.0,
       "x2": 0.0,
       "y2": 0.0,
       "thought": "tap Dark mode",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "hover_err_mm": [
-      1.7496972284443195,
-      0.9587546287205119,
-      0.1005549780718565,
-      1.0921578206911047
+      1.0932385419976094,
+      0.4940542436250558,
+      0.9349237410833102,
+      0.36595335270448787
      ],
-     "t_s": 9.317424058914185
+     "t_s": 11.431961297988892
     },
     {
      "action": {
@@ -465,12 +516,13 @@
       "y2": 0.0,
       "thought": "plan complete",
       "battery": null,
-      "charging": null
+      "charging": null,
+      "dialog": null
      },
      "ok": true,
      "note": "",
      "hover_err_mm": [],
-     "t_s": 2.4281415939331055
+     "t_s": 2.6076579093933105
     }
    ]
   }

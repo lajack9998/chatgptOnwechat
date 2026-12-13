@@ -9,19 +9,20 @@
 
 所有零件都是参数化 CAD（CadQuery），可以导出 STL / STEP 直接打印。所有运动、视觉和大脑逻辑都可以在仿真里端到端跑通。
 
-> 诚实声明：以下结论都来自**仿真、几何和力学计算**，**没有实物样机验证**。“近乎 100% 还原人手”是设计目标，不是已证明的结果；与人手的差距见 [docs/DESIGN.md](docs/DESIGN.md) 的 §5。
+> 诚实声明：以下结论都来自**仿真、几何和力学计算**，**没有实物样机验证**。“近乎 100% 还原人手”是设计目标，不是已证明的结果；与人手的差距见 [docs/DESIGN.md](docs/DESIGN.md) 的 §6。
 
 ## 快速开始
 
 ```bash
-pip install cadquery trimesh manifold3d scipy opencv-contrib-python pillow pytest numpy
+pip install -r phonehand/requirements.txt      # Python 3.11+；测试环境 Python 3.13，版本见文件内
 cd <仓库根目录>
 
 python -m phonehand.cad.build            # 生成全部零件：out/stl, out/step, out/BOM.csv, out/drawings.pdf, out/img
 python -m phonehand.analysis.checks      # 工程检查（打印性、关节活动度、腱、力、精度、抓握、干涉、悬空持机、充电）→ out/ANALYSIS.md
 python -m phonehand.sim.e2e              # 端到端仿真：大脑（oracle）+ 视觉 + 双手 + 手机 UI → out/e2e.json
-python -m phonehand.sim.e2e --charging   # 加上电池和随机充电习惯，连续使用
-python -m phonehand.sim.e2e --llm        # 用真实视觉大模型做大脑（需要 API Key，见下）
+python -m phonehand.sim.e2e --seeds 0 1 2 3 4   # 多个随机世界的成功率、落点误差、误触数 → out/e2e_seeds.json
+python -m phonehand.sim.e2e --charging   # 两天的使用：电池、作息、随机充电习惯 → out/e2e_charging.json
+python -m phonehand.sim.e2e --llm        # 用真实视觉大模型做大脑（需要 API Key，见下）→ out/e2e_llm.json
 pytest phonehand/tests -m "not slow"     # 快速测试
 ```
 
@@ -29,7 +30,8 @@ pytest phonehand/tests -m "not slow"     # 快速测试
 
 * 模型名不写死在代码里，用环境变量 `PHONEHAND_MODEL` 或 `config.json` 的 `model` 指定（必须支持图像输入）。
 * API Key 来自环境变量 `PHONEHAND_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY`，或仓库根目录 `config.json` 的 `open_ai_api_key`。
-* 默认用 OpenAI 兼容接口（`open_ai_api_base` 或 `PHONEHAND_API_BASE`）；设 `PHONEHAND_PROVIDER=anthropic` 可改用 Anthropic 接口。
+* 默认用 OpenAI 兼容接口（`open_ai_api_base` 或 `PHONEHAND_API_BASE`）；设 `PHONEHAND_PROVIDER=anthropic` 可改用 Anthropic 接口，此时 Key 只从 `PHONEHAND_API_KEY` / `ANTHROPIC_API_KEY` 读取（不读 `config.json`）。
+* 注意：仓库根目录的 `config.json` 是微信机器人的配置；没设 `PHONEHAND_MODEL` 时会沿用其中的 `model`，所以请用 `PHONEHAND_MODEL` 明确指定一个支持图像的模型。模板里的占位 Key 会被拒绝。
 
 ## 目录
 
@@ -57,3 +59,5 @@ pytest phonehand/tests -m "not slow"     # 快速测试
 ## 原则
 
 本项目让机械手**真的像人手一样动**。手机里的陀螺仪、加速度计等传感器测到的，是机械手真实的物理运动。项目不伪造任何传感器数据，不修改手机系统或 App，也不包含任何用来绕过 App 风控或检测的功能。充电是真实的物理插拔。
+
+用途：在真实手持条件下测试 App、无障碍辅助、人手操作研究。不要用它规避 App 的风控或人机检测、批量操作账号，或做任何违反 App 使用条款的事；使用者自己负责遵守所操作 App 的条款（见 `docs/LIFE.md` §1）。

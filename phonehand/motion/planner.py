@@ -21,6 +21,7 @@ TRAVEL = 20.0          # mm: lateral moves between targets are made at least thi
 PRESS = -0.6           # mm (pad pre-compression; the TPU pad and the glass stop the finger)
 MAX_NORMAL = 60.0
 Q_COMFORT = np.array([0.0, 0.0, 15.0, 0.0, 0.0, 40.0, 45.0])   # relaxed operating posture (redundancy bias)
+CONT_MARGIN = 2.5      # mm of the fist's 12 mm glass margin a press continuation may use (see ik_continue)
 JUMP_DEG = 6.0         # largest joint change between 20 ms path samples before the path is refined
 
 
@@ -59,7 +60,43 @@ class Planner:
                          extra=lambda q: SC.right_clearance(sc, q))
         return r
 
+    def ik_continue(self, u: float, v: float, n: float, q: np.ndarray):
+        """Continue posture q to (u, v, n) when the strict solve would change posture: the strict limits sit
+        just inside what the finger can do (pad within 0.3 mm, tilt <= 60 deg, fist 12 mm off the glass), and
+        a continuation that misses them by a hair is far better than swinging the hand into another posture
+        on the way (between two postures the servos sweep the finger through space - into the glass when it
+        is near).  Accepted: pad within 0.6 mm, tilt <= 63 deg, fist points >= 12 - CONT_MARGIN mm off the
+        glass (the curled thumb's tip point at 9.5 mm leaves ~3.5 mm of skin gap: its distal segment is 12 mm
+        thick); else None.  glass_shift: how much farther from the glass the hand truly is than the scene
+        says (the eyes' measured height bias, when the pad is truly higher than the joints believe): the
+        fist's margin is kept from the glass where it is."""
+        sc = self.scene
+        lo, hi = SC.right_index_limits()
+        r = solve_pad_ik(lambda qq: SC.right_index_fk(sc, qq), np.asarray(q, float), lo, hi, sc.screen_point(u, v, n),
+                         sc.screen_normal(), max_normal_deg=MAX_NORMAL + 3.0, tol_mm=0.6,
+                         extra=lambda qq: np.maximum(SC.right_clearance(sc, qq) - CONT_MARGIN - self.glass_shift, 0.0),
+                         extra_tol=0.05)
+        if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG:
+            return r
+        return None
+
+    def ik_near(self, u: float, v: float, n: float, q: np.ndarray):
+        """One control step of a fine move near the glass from posture q: the smallest joint change that puts
+        the pad there (no pull toward a comfortable posture: that re-distributes the redundant joints at every
+        step, and through the joints' calibration error the real fingertip slides on the glass), within the
+        strict limits if possible, else the relaxed continuation (ik_continue); None if q cannot continue
+        there (the caller holds its pose - never a posture flip at the glass)."""
+        sc = self.scene
+        lo, hi = SC.right_index_limits()
+        r = solve_pad_ik(lambda qq: SC.right_index_fk(sc, qq), np.asarray(q, float), lo, hi, sc.screen_point(u, v, n),
+                         sc.screen_normal(), max_normal_deg=MAX_NORMAL, tol_mm=0.3,
+                         extra=lambda qq: np.maximum(SC.right_clearance(sc, qq) - self.glass_shift, 0.0))
+        if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG:
+            return r
+        return self.ik_continue(u, v, n, q)
+
     use_motor_map: bool = True
+    glass_shift: float = 0.0
 
     def map_seeds(self, u: float, v: float, k: int = 2) -> List[np.ndarray]:
         if not self.use_motor_map:
@@ -81,18 +118,26 @@ class Planner:
         Ti = np.linalg.inv(self.scene.phone_world())
         return Ti[:3, :3] @ p + Ti[:3, 3]
 
-    def cart(self, q_start: np.ndarray, p0: Sequence[float], p1: Sequence[float], T: float) -> Optional[List[np.ndarray]]:
-        """Straight Cartesian pad path p0 -> p1 (u, v, n) with a min-jerk profile; None if any IK fails."""
+    def cart(self, q_start: np.ndarray, p0: Sequence[float], p1: Sequence[float], T: float,
+             partial: bool = False) -> Optional[List[np.ndarray]]:
+        """Straight Cartesian pad path p0 -> p1 (u, v, n) with a min-jerk profile; None if any IK fails
+        (partial: the samples up to the first that fails instead)."""
         k = max(2, int(round(T / self.dt)))
         out, q = [], np.asarray(q_start, float)
         p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+        near = max(p0[2], p1[2]) <= HOVER + 6.0
         for i in range(1, k + 1):
             s = i / k
             b = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
             u, v, n = p0 + (p1 - p0) * b
-            r = self.ik(u, v, n, q)
+            # near the glass: a pure continuation (see ik_near); higher up the posture may relax toward comfort
+            r = self.ik(u, v, n, q) if not near else (self.ik_near(u, v, n, q) or self.ik(u, v, n, q))
+            if not r.ok or np.max(np.abs(r.q - q)) > JUMP_DEG:
+                rc = self.ik_continue(u, v, n, q)
+                if rc is not None:
+                    r = rc
             if not r.ok:
-                return None
+                return out if partial else None
             if np.max(np.abs(r.q - q)) > JUMP_DEG:
                 # posture jump between samples: re-solve through intermediate points from the old posture
                 bp = 10 * ((i - 1) / k) ** 3 - 15 * ((i - 1) / k) ** 4 + 6 * ((i - 1) / k) ** 5
@@ -104,6 +149,11 @@ class Planner:
                         qq = rr.q
                 if np.max(np.abs(qq - q)) < np.max(np.abs(r.q - q)):
                     r.q = qq
+                if np.max(np.abs(r.q - q)) > 1.5 * JUMP_DEG:
+                    # still a posture flip: between the two postures the servos would swing the finger
+                    # through space (tens of mm, into the glass when it is near) - the straight path does not
+                    # exist from this posture
+                    return out if partial else None
             q = r.q
             out.append(q)
         return out

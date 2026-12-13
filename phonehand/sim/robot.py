@@ -79,6 +79,12 @@ class SimRightArm:
         self._thumb_t = self.t
         self.command(self.q_cmd)
 
+    def pinch_holding(self) -> bool:
+        """Proprioception of the pinch: on the hardware the thumb servo stops short of its closing goal (present
+        position vs goal, plus load) when the pads close on the 9 mm sleeve flag, and runs through to the goal
+        when they close on nothing.  Simulated by whether the pads actually hold the sleeve."""
+        return self.cable is not None and self.cable.state == "held"
+
     def _pinch_physics(self) -> None:
         """The pads close on / open from the cable sleeve once the thumb has had 0.2 s to get there."""
         from ..model.charger import PINCH_THUMB

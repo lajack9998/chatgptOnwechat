@@ -9,8 +9,8 @@ def test_parse_action_scales_to_native():
     assert a.action == "tap" and a.x == 200 and a.y == 600 and a.valid()
 
 
-def test_parse_action_garbage_is_fail():
-    assert parse_action("I cannot see anything").action == "fail"
+def test_parse_action_garbage_is_invalid():
+    assert parse_action("I cannot see anything").action == "invalid"
     assert not Action("tap", -5, 10).valid()
     assert not Action("explode").valid()
 
@@ -38,3 +38,44 @@ def test_phone_home_gesture_and_scroll():
     ph.touch("down", NX / 2, NY - 40, 1)
     ph.touch("up", NX / 2, NY - 700, 1.2)
     assert ph.screen == "home"
+
+
+def test_llm_reply_validation():
+    from phonehand.brain.agent import parse_action, NX, NY
+    assert parse_action('{"action":"tap"}').action == "invalid"              # never a tap at (0, 0)
+    assert parse_action('{"action":"tap","x":null,"y":3}').action == "invalid"
+    assert parse_action('{"action":"swipe","x":1,"y":2,"x2":3,"y2":"nan"}').action == "invalid"
+    assert parse_action("no json here").action == "invalid"
+    a = parse_action('note {"thought":"x"} then {"action":"tap","x":10,"y":20}', 2.0, 2.0)
+    assert (a.action, a.x, a.y) == ("tap", 20.0, 40.0)
+    a = parse_action('{"action":"tap","x":540,"y":1173.4}', NX / 540, NY / 1173)   # a hair past the edge: clipped
+    assert a.valid() and a.y == NY
+
+
+def test_agent_survives_bad_replies_and_api_errors():
+    from phonehand.brain.agent import Agent, LLMBrain
+
+    class Hands:
+        def park(self): pass
+        def update_phone(self): return True
+
+    class Flaky:
+        n = 0
+        def complete(self, system, hist, text, img):
+            self.n += 1
+            if self.n == 1:
+                raise OSError("connection reset")
+            if self.n == 2:
+                assert "rejected" not in text
+                return "I think you should tap the button"
+            assert "rejected" in text                 # the model is told why its reply was refused
+            return '{"action":"done","thought":"ok"}'
+    ag = Agent(Hands(), LLMBrain(Flaky()), lambda: np.zeros((100, 50, 3), np.uint8))
+    assert ag.run("t", 10)
+    assert [s.action.action for s in ag.log] == ["wait", "wait", "done"]
+    assert not ag.log[0].ok and not ag.log[1].ok
+
+    class Garbage:
+        def complete(self, *a): return "?"
+    ag = Agent(Hands(), LLMBrain(Garbage()), lambda: np.zeros((100, 50, 3), np.uint8))
+    assert not ag.run("t", 10) and ag.log[-1].action.action == "fail" and len(ag.log) == 3

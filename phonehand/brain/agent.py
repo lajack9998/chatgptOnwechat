@@ -18,6 +18,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import math
 import os
 import re
 import time
@@ -46,13 +47,15 @@ class Action:
     raw: str = ""
     battery: Optional[int] = None       # what the brain read on the status bar (percent), if it reported it
     charging: Optional[bool] = None
+    dialog: Optional[str] = None        # text of a system dialog the brain saw on screen, if any
 
     def valid(self) -> bool:
         if self.action not in ACTIONS:
             return False
         if self.action in ("tap", "long_press", "swipe"):
             pts = [(self.x, self.y)] + ([(self.x2, self.y2)] if self.action == "swipe" else [])
-            return all(0 <= px <= NX and 0 <= py <= NY for px, py in pts)
+            return all(px is not None and py is not None and math.isfinite(px) and math.isfinite(py)
+                       and 0 <= px <= NX and 0 <= py <= NY for px, py in pts)
         return True
 
 
@@ -62,7 +65,7 @@ Coordinates are in the screenshot's pixel grid given in the message (origin top-
 Reply with a single JSON object and nothing else:
 {{"thought": "<short reasoning>", "action": "tap|long_press|swipe|home|wait|done|fail|plug_charger|unplug_charger",
   "x": <int>, "y": <int>, "x2": <int>, "y2": <int>, "battery": <percent shown in the status bar>,
-  "charging": <true if the charging bolt is shown>}}
+  "charging": <true if the charging bolt is shown>, "dialog": <text of a system dialog on screen, or null>}}
 - tap / long_press: x, y = centre of the target.  swipe: from (x, y) to (x2, y2) (scrolling).
 - home: go to the home screen.  wait: let the screen settle.  done: the task is complete.
 - plug_charger / unplug_charger: the hand connects / removes the magnetic charging cable (only when the
@@ -72,27 +75,51 @@ Reply with a single JSON object and nothing else:
 你是机器人的大脑：根据屏幕截图一步一步完成任务，每次只输出一个 JSON 动作。"""
 
 
-def parse_action(text: str, sx: float = 1.0, sy: float = 1.0) -> Action:
-    """Extract the first JSON object from the model's reply; scale screenshot px -> native px."""
-    m = re.search(r"\{.*\}", text, re.S)
-    if not m:
-        return Action("fail", thought="no JSON in reply", raw=text)
-    blob = m.group(0)
-    for cand in (blob, blob[: blob.rfind("}") + 1]):
-        try:
-            d = json.loads(cand)
-            break
-        except json.JSONDecodeError:
-            d = None
-    if not isinstance(d, dict):
-        return Action("fail", thought="unparsable JSON", raw=text)
-    a = str(d.get("action", "fail")).strip().lower()
+EDGE_CLIP = 0.02          # coordinates up to 2 % outside the screenshot are clipped onto its edge
 
-    def num(k):
+
+def parse_action(text: str, sx: float = 1.0, sy: float = 1.0) -> Action:
+    """Extract the first JSON object from the model's reply; scale screenshot px -> native px.
+
+    A reply that cannot be read becomes action "invalid" (the agent tells the model and asks again); a
+    tap / long_press / swipe without finite numeric coordinates is "invalid" too, never a tap at (0, 0)."""
+    d = None
+    for m in re.finditer(r"\{", text):
+        depth = 0
+        for j in range(m.start(), len(text)):
+            depth += {"{": 1, "}": -1}.get(text[j], 0)
+            if depth == 0:
+                try:
+                    cand = json.loads(text[m.start():j + 1])
+                except json.JSONDecodeError:
+                    cand = None
+                if isinstance(cand, dict) and "action" in cand:
+                    d = cand
+                break
+        if d is not None:
+            break
+    if d is None:
+        return Action("invalid", thought="no readable JSON action in the reply", raw=text)
+    a = str(d.get("action", "")).strip().lower()
+
+    def num(k, scale, lim):
+        v = d.get(k)
         try:
-            return float(d.get(k, 0) or 0)
+            f = float(v)
         except (TypeError, ValueError):
-            return 0.0
+            return None
+        if not math.isfinite(f):
+            return None
+        f *= scale
+        if -EDGE_CLIP * lim <= f < 0:
+            f = 0.0
+        elif lim < f <= (1 + EDGE_CLIP) * lim:
+            f = float(lim)
+        return f
+    x, y, x2, y2 = num("x", sx, NX), num("y", sy, NY), num("x2", sx, NX), num("y2", sy, NY)
+    need = {"tap": (x, y), "long_press": (x, y), "swipe": (x, y, x2, y2)}.get(a, ())
+    if any(v is None for v in need):
+        return Action("invalid", thought=f"{a} without numeric coordinates", raw=text)
     bat = d.get("battery")
     try:
         bat = None if bat is None else int(float(str(bat).strip().rstrip("%")))
@@ -100,8 +127,10 @@ def parse_action(text: str, sx: float = 1.0, sy: float = 1.0) -> Action:
         bat = None
     chg = d.get("charging")
     chg = chg if isinstance(chg, bool) else (str(chg).lower() in ("true", "yes", "1") if chg is not None else None)
-    return Action(a, num("x") * sx, num("y") * sy, num("x2") * sx, num("y2") * sy, str(d.get("thought", "")), text,
-                  bat, chg)
+    dlg = d.get("dialog")
+    dlg = str(dlg).strip() if dlg not in (None, "", False) and str(dlg).strip().lower() not in ("null", "none") \
+        else None
+    return Action(a, x or 0.0, y or 0.0, x2 or 0.0, y2 or 0.0, str(d.get("thought", "")), text, bat, chg, dlg)
 
 
 # ----------------------------------------------------------------------------- providers
@@ -143,8 +172,9 @@ class LLMConfig:
         else:
             key = os.environ.get("PHONEHAND_API_KEY") or os.environ.get("OPENAI_API_KEY") or cfg.get("open_ai_api_key", "")
             base = os.environ.get("PHONEHAND_API_BASE") or cfg.get("open_ai_api_base") or "https://api.openai.com/v1"
-        if not key:
-            raise RuntimeError("no API key: set PHONEHAND_API_KEY (or OPENAI_API_KEY / ANTHROPIC_API_KEY)")
+        if not key or " " in key.strip() or key.strip().upper().startswith("YOUR"):
+            raise RuntimeError("no usable API key: set PHONEHAND_API_KEY (or OPENAI_API_KEY / ANTHROPIC_API_KEY); "
+                               "the template value in config.json is not a key")
         return LLMConfig(provider, model, key, base.rstrip("/"))
 
 
@@ -216,6 +246,7 @@ class LLMBrain:
     view_w: int = 540
     keep_turns: int = 4
     _hist: List[dict] = field(default_factory=list)
+    _error: Optional[str] = None                 # why the last reply was rejected (told to the model)
 
     def decide(self, task: str, screen: np.ndarray, history: List[Action]) -> Action:
         from PIL import Image
@@ -226,9 +257,21 @@ class LLMBrain:
         last = "; ".join(f"{a.action}({a.x:.0f},{a.y:.0f})" for a in history[-5:]) or "none"
         text = (f"Task: {task}\nScreenshot size: {vw} x {vh} px.\nPrevious actions (native px): {last}\n"
                 f"What is the next action?")
-        reply = self.provider.complete(SYSTEM_PROMPT, self._hist[-2 * self.keep_turns:], text, view)
-        self._hist += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
-        return parse_action(reply, NX / vw, NY / vh)
+        if self._error:
+            text += f"\nYour previous reply was rejected: {self._error}. Reply with one valid JSON action."
+        try:
+            reply = self.provider.complete(SYSTEM_PROMPT, self._hist[-2 * self.keep_turns:], text, view)
+        except Exception as e:                       # network / API error: report it as a failed step
+            self._error = None
+            return Action("error", thought=f"model call failed: {type(e).__name__}: {str(e)[:160]}")
+        if reply and reply.strip():
+            self._hist += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
+        a = parse_action(reply or "", NX / vw, NY / vh)
+        if not a.valid() and a.action not in ("invalid",):
+            a = Action("invalid", thought=f"action {a.action!r} with off-screen coordinates "
+                                          f"({a.x:.0f}, {a.y:.0f})", raw=a.raw)
+        self._error = a.thought if a.action == "invalid" else None
+        return a
 
 
 @dataclass
@@ -240,6 +283,8 @@ class OracleBrain:
     i: int = 0
 
     def decide(self, task: str, screen: np.ndarray, history: List[Action]) -> Action:
+        if self.gave_up:
+            return Action("fail", thought=self.gave_up)
         if getattr(self.phone, "dialog", None):
             x0, y0, x1, y1 = self.phone.elements()[0].box
             return Action("tap", (x0 + x1) / 2, (y0 + y1) / 2, thought=f"close the system dialog: {self.phone.dialog}")
@@ -263,12 +308,24 @@ class OracleBrain:
         return Action("tap", (x0 + x1) / 2, (y0 + y1) / 2, thought=f"tap {step}")
 
     retries: int = 0
+    gave_up: Optional[str] = None
+    _fail_i: int = -1
 
-    def on_failed(self, a: Action) -> None:
-        """A tap the hand reported as not done (nothing was pressed): try the same step again (twice at most)."""
-        if a.action == "tap" and self.i > 0 and self.retries < 2:
-            self.i -= 1
-            self.retries += 1
+    def on_failed(self, a: Action, note: str = "") -> None:
+        """A tap the hand reported as not done (nothing was pressed): try the same step again, twice at most;
+        then give the task up rather than carry on with a step missing.  If the finger touched the glass more
+        than once, the phone may have taken a double tap: a plan cannot know, so it gives up."""
+        if "contacts felt" in note:
+            self.gave_up = f"{a.action} at ({a.x:.0f}, {a.y:.0f}): {note}"
+            return
+        if a.action in ("tap", "long_press", "swipe") and self.i > 0:
+            if self._fail_i != self.i:               # a new step failing: it gets its own two retries
+                self._fail_i, self.retries = self.i, 0
+            if self.retries < 2:
+                self.i -= 1
+                self.retries += 1
+            else:
+                self.gave_up = f"{a.action} at ({a.x:.0f}, {a.y:.0f}) failed 3 times: {a.thought}"
 
 
 # ----------------------------------------------------------------------------- agent loop
@@ -283,6 +340,7 @@ class StepLog:
 
 class Agent:
     """Eyes + brain + hands.  `see()` returns the rectified screen image in native orientation."""
+    MAX_BAD_REPLIES = 3          # unusable brain replies in a row before the task is given up
 
     def __init__(self, hands, brain: Brain, see: Callable[[], Optional[np.ndarray]], habit=None,
                  battery_clock: Optional[Callable[[], float]] = None,
@@ -294,26 +352,51 @@ class Agent:
         self.history: List[Action] = []
         self.log: List[StepLog] = []
         self.battery_seen: List[Tuple[float, float, bool]] = []    # (t, level, charging) as read by the eyes
+        self.bad_replies = 0                                         # consecutive unusable brain replies
 
-    def _habit_action(self, screen: np.ndarray) -> Optional[Action]:
+    def _habit_action(self, screen: np.ndarray, bedtime: bool = False, day: int = 0) -> Optional[Action]:
+        """Charging decided like a person: from what the eyes see on the current screen (status bar battery
+        icon and a low-battery alert).  The classical readers look at this very screenshot; only when they
+        cannot read it (a real phone without a calibrated icon profile) does the LLM's own reading of the
+        previous screenshot stand in.  If the charging state is unknown, nothing is decided."""
         if self.habit is None or screen is None:
             return None
+        from ..vision.statusbar import read_battery, read_low_battery_dialog
+        rd = read_battery(screen)
         last = self.history[-1] if self.history else None
-        if last is not None and last.battery is not None:
+        if rd is not None:
+            level, charging = rd.level, rd.charging
+        elif last is not None and last.battery is not None and last.charging is not None:
             level, charging = last.battery / 100.0, bool(last.charging)       # the LLM read the status bar
         else:
-            from ..vision.statusbar import read_battery
-            rd = read_battery(screen)
-            if rd is None:
-                return None
-            level, charging = rd.level, rd.charging
+            return None
+        if self.dialog_sense is not None:
+            dialog = self.dialog_sense()
+        else:
+            dialog = read_low_battery_dialog(screen) or (last.dialog if last is not None else None)
         t = self.battery_clock() if self.battery_clock else time.time()
         self.battery_seen.append((t, level, charging))
-        dialog = self.dialog_sense() if self.dialog_sense else None
-        what = self.habit.decide(t, level, charging, dialog)
+        what = self.habit.decide(t, level, charging, dialog, day=day, bedtime=bedtime)
         if what is None:
             return None
         return Action("plug_charger" if what == "plug" else "unplug_charger", thought=self.habit.log[-1])
+
+    def check_habit(self, bedtime: bool = False, day: int = 0) -> Optional[Action]:
+        """Glance at the phone outside a task (picking it up, or putting it away at bedtime) and let the
+        charging habit act on what is seen.  Returns the action carried out, if any."""
+        self.hands.park()
+        self.hands.update_phone()
+        screen = self.see()
+        a = self._habit_action(screen, bedtime=bedtime, day=day)
+        if a is None:
+            return None
+        rep = self.execute(a)
+        if rep is not None and not rep.ok:
+            self.habit.on_failed(a.action.split("_")[0], self.battery_clock() if self.battery_clock else time.time())
+        self.history.append(a)
+        self.log.append(StepLog(a, True if rep is None else bool(rep.ok), "" if rep is None else rep.note,
+                                [] if rep is None else list(rep.hover_error_mm), 0.0))
+        return a
 
     def execute(self, a: Action):
         from ..vision.tracking import native_px_to_mm
@@ -350,12 +433,22 @@ class Agent:
             a = Action("wait", thought="phone not visible")
         else:
             a = self.brain.decide(task, screen, self.history)
-        if not a.valid():
-            a = Action("wait", thought=f"invalid action rejected: {a.raw[:120]}")
+        bad = a.action in ("invalid", "error") or not a.valid()
+        if bad:
+            self.bad_replies += 1
+            why = a.thought if a.action in ("invalid", "error") else f"invalid action rejected: {a.raw[:120]}"
+            if self.bad_replies >= self.MAX_BAD_REPLIES:
+                a = Action("fail", thought=f"{self.bad_replies} unusable brain replies in a row; last: {why}")
+            else:
+                a = Action("wait", thought=why)     # nothing is done; the brain is asked again
+        else:
+            self.bad_replies = 0
         rep = self.execute(a)
-        ok = True if rep is None else bool(rep.ok)
+        ok = (not bad) if rep is None else bool(rep.ok)
+        if not ok and a.action in ("plug_charger", "unplug_charger") and self.habit is not None:
+            self.habit.on_failed(a.action.split("_")[0], self.battery_clock() if self.battery_clock else time.time())
         if not ok and hasattr(self.brain, "on_failed"):
-            self.brain.on_failed(a)                 # the hand could not do it: the brain may try again
+            self.brain.on_failed(a, "" if rep is None else rep.note)   # the brain may try again
         self.history.append(a)
         self.log.append(StepLog(a, ok, "" if rep is None else rep.note,
                                 [] if rep is None else list(rep.hover_error_mm), time.time() - t0))

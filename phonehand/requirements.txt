@@ -1,0 +1,12 @@
+# PhoneHand: tested with Python 3.13 and the versions below (newer minor versions should work).
+numpy>=2.0            # tested 2.5.3
+scipy>=1.12           # tested 1.18.1
+cadquery>=2.4         # tested 2.8.0   (CAD build: python -m phonehand.cad.build)
+trimesh>=4.0          # tested 5.2.5
+manifold3d>=2.4       # tested 4.0.0   (mesh booleans in the analysis)
+rtree>=1.2            # tested 1.4.1   (trimesh signed distance in analysis/checks.py)
+shapely>=2.0          # tested 2.2.0   (drawings.pdf section outlines)
+matplotlib>=3.8       # tested 3.11.2  (drawings.pdf)
+opencv-contrib-python-headless>=4.8   # tested 5.1.0 (ArUco tags; any opencv-contrib build works)
+pillow>=10            # tested 13.0.0
+pytest>=8             # tested 9.1.1

@@ -7,7 +7,9 @@ energy management in mobile systems", UbiComp 2007) report that:
     the low-battery warning, and many sessions are short opportunistic top-ups;
   * a large share of sessions run to (or past) full, others are interrupted at a random level because
     the person has to go;
-  * the low-battery warning makes most people plug in soon after.
+  * the low-battery warning makes most people plug in soon after;
+  * the dominant session is the long overnight charge: most people plug in at bedtime and pull the cable
+    out in the morning when they pick the phone up.
 
 `ChargingHabit` turns that into a seeded stochastic policy.  It only sees what a person sees (battery
 percentage and the charging bolt in the status bar, a low-battery dialog) and returns a decision; the hand
@@ -33,6 +35,9 @@ class ChargingHabit:
     leave_per_h: float = 0.30              # random unplugging while charging ("have to go")
     warn_plug_p: Tuple[float, float] = (0.85, 0.97)   # plug after the 20 % / 10 % warning
     linger_full_min: Tuple[float, float] = (2.0, 40.0)  # left on the charger after 100 % (minutes)
+    overnight_p: float = 0.8               # plugs in at bedtime
+    bedtime_h: Tuple[float, float] = (22.5, 24.5)
+    wake_h: Tuple[float, float] = (6.5, 8.0)
     log: List[str] = field(default_factory=list)
 
     def __post_init__(self):
@@ -40,6 +45,10 @@ class ChargingHabit:
         self._new_cycle()
         self._t = None
         self._full_since: Optional[float] = None
+        self._dialog_seen: Optional[str] = None      # the alert currently on screen (decided once per alert)
+        self._night_charge = False                   # plugged in for the night
+        self._night_decided: Optional[int] = None    # which night the bedtime decision was drawn for
+        self._retry_after = -1e18                    # after a fumbled plug / unplug, wait before trying again
 
     def _new_cycle(self) -> None:
         r = self.rng
@@ -47,23 +56,52 @@ class ChargingHabit:
         self.unplug_at = 1.0 if r.random() < self.full_charge_p else float(r.uniform(*self.topup_range))
         self.linger_s = 60.0 * float(r.uniform(*self.linger_full_min))
 
-    def decide(self, t_battery_s: float, level: float, charging: bool, dialog: Optional[str] = None) -> Optional[str]:
+    def night(self, day: int) -> Tuple[float, float]:
+        """(bedtime, wake time) in hours for this day; they vary a little from day to day."""
+        r = np.random.default_rng((self.seed, 7, day))
+        return float(r.uniform(*self.bedtime_h)), float(r.uniform(*self.wake_h))
+
+    def decide(self, t_battery_s: float, level: float, charging: bool, dialog: Optional[str] = None,
+               day: int = 0, bedtime: bool = False) -> Optional[str]:
         """t_battery_s: battery-clock time (s, includes any simulation time scale); level 0..1 as read from
-        the status bar; charging: bolt visible.  Returns 'plug', 'unplug' or None."""
+        the status bar; charging: bolt visible; dialog: a system alert seen on screen; bedtime: the person is
+        about to put the phone away for the night (day: which night).  Returns 'plug', 'unplug' or None."""
         dt_h = 0.0 if self._t is None else max(0.0, t_battery_s - self._t) / 3600.0
         self._t = t_battery_s
         r = self.rng
+        if t_battery_s < self._retry_after and not bedtime:
+            return None
         if not charging:
             self._full_since = None
+            self._night_charge = False
+            if bedtime:
+                if self._night_decided != day:
+                    self._night_decided = day
+                    if r.random() < self.overnight_p:
+                        self._night_charge = True
+                        return self._go("plug", f"bedtime, charging overnight from {level:.0%}")
+                return None
             if dialog and "low" in dialog.lower():
-                p = self.warn_plug_p[1] if "10%" in dialog else self.warn_plug_p[0]
-                if r.random() < p:
-                    return self._go("plug", f"low-battery warning at {level:.0%}")
+                if dialog != self._dialog_seen:              # a person reacts to the alert once
+                    self._dialog_seen = dialog
+                    p = self.warn_plug_p[1] if "10%" in dialog else self.warn_plug_p[0]
+                    if r.random() < p:
+                        return self._go("plug", f"low-battery warning at {level:.0%}")
+            else:
+                self._dialog_seen = None
             if level <= self.plug_at:
                 return self._go("plug", f"battery {level:.0%} <= personal threshold {self.plug_at:.0%}")
             if level < 0.85 and r.random() < 1.0 - math.exp(-self.opportunistic_per_h * dt_h):
                 return self._go("plug", f"opportunistic top-up at {level:.0%}")
             return None
+        if bedtime:
+            self._night_charge = True                       # already on the cable: leave it for the night
+            return None
+        if self._night_charge:
+            # first pick-up in the morning: the phone comes off the charger
+            self._night_charge = False
+            self._full_since = None
+            return self._go("unplug", f"morning, took the phone off the charger at {level:.0%}")
         if level >= 0.995:
             self._full_since = t_battery_s if self._full_since is None else self._full_since
             if self.unplug_at >= 1.0 and t_battery_s - self._full_since >= self.linger_s:
@@ -73,6 +111,14 @@ class ChargingHabit:
         if r.random() < 1.0 - math.exp(-self.leave_per_h * dt_h):
             return self._go("unplug", f"has to go, unplugged at {level:.0%}")
         return None
+
+    def on_failed(self, what: str, t_battery_s: float, wait_s: Tuple[float, float] = (300.0, 1200.0)) -> None:
+        """The hand could not do it (cable fumbled, port out of reach): try again a few minutes later, as a
+        person would, rather than at once."""
+        self._retry_after = t_battery_s + float(self.rng.uniform(*wait_s))
+        self.log.append(f"{what} failed, will try again later")
+        if what == "unplug":
+            self._night_charge = False
 
     def _go(self, what: str, why: str) -> str:
         self.log.append(f"{what}: {why}")

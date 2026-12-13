@@ -33,7 +33,7 @@ def hold_checks(seeds=(0, 1, 2), duration: float = 30.0) -> List[dict]:
     out.append(_item("hold/piezo_saturation", sat <= 0.01, round(sat, 4), "<= 1 % of samples at the stroke limit"))
     rigid = H.imu_metrics(H.simulate_hold(duration=duration, seed=0, human_like=False))
     n_out = sum(not (lo <= rigid[k] <= hi) for k, (lo, hi) in H.HUMAN_REF.items())
-    out.append(_item("hold/rigid_stand_is_distinguishable", n_out >= 3, n_out, ">= 3 metrics outside the human bands",
+    out.append(_item("hold/model_differs_from_rigid_mount", n_out >= 3, n_out, ">= 3 metrics outside the human bands",
                      "a phone in a clamp, for comparison: " + json.dumps({k: round(rigid[k], 4) for k in H.HUMAN_REF})))
     taps = [(5.0, 0.1, 1.0), (9.0, 0.08, 0.8)]
     tr = H.tap_response(H.simulate_hold(duration=12.0, seed=0, taps=taps), taps)

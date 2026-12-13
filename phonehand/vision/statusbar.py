@@ -59,3 +59,36 @@ def read_battery(screen_rgb: np.ndarray, prof: BatteryIconProfile = BatteryIconP
     charging = bool(k and g[1] > 150 and g[1] > g[0] + 60 and g[1] > g[2] + 40)
     low = bool(k and g[0] > 180 and g[1] < 120)
     return BatteryReading(float(level), charging, low)
+
+
+@dataclass
+class DialogProfile:
+    """Where the phone's system modal (e.g. the low-battery alert) puts its card and its button, native px.
+    The default matches the simulated phone; for a real phone, set it once from a screenshot of the alert
+    (or let the LLM brain report the dialog, which it does in its reply)."""
+    card: Tuple[int, int, int, int] = (80, NY // 2 - 260, NX - 80, NY // 2 + 260)
+    button: Tuple[int, int, int, int] = (NX // 2 - 300, NY // 2 + 60, NX // 2 + 300, NY // 2 + 220)
+    button_rgb: Tuple[int, int, int] = (0, 122, 255)
+
+
+def read_low_battery_dialog(screen_rgb: np.ndarray, prof: DialogProfile = DialogProfile()) -> Optional[str]:
+    """'Battery low: N% remaining' if the low-battery modal is on screen (seen from the pixels: the card with
+    its single filled button, together with a red battery icon), else None."""
+    h, w = screen_rgb.shape[:2]
+    sx, sy = w / NX, h / NY
+    x0, y0, x1, y1 = prof.button
+    m = 20
+    btn = screen_rgb[int((y0 + m) * sy):int((y1 - m) * sy), int((x0 + m) * sx):int((x0 + 150) * sx)]
+    if btn.size == 0:
+        return None
+    if np.linalg.norm(np.median(btn.reshape(-1, 3).astype(float), axis=0) - np.array(prof.button_rgb)) > 40.0:
+        return None
+    # the card is a flat panel around the button (left margin strip inside the card)
+    cx0, cy0, cx1, cy1 = prof.card
+    strip = screen_rgb[int((y0 + m) * sy):int((y1 - m) * sy), int((cx0 + 15) * sx):int((x0 - 15) * sx)]
+    if strip.size == 0 or float(np.std(strip.reshape(-1, 3).astype(float), axis=0).max()) > 12.0:
+        return None
+    rd = read_battery(screen_rgb)
+    if rd is None or not rd.low:
+        return None
+    return f"Battery low: {10 if rd.level <= 0.13 else 20}% remaining"

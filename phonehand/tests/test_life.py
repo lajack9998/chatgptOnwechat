@@ -109,3 +109,69 @@ def test_plug_and_unplug_in_the_loop():
     assert w.hands.unplug_charger().ok
     w.hands._settle(0.5)
     assert w.cable.state == "docked" and not w.phone.battery.plugged
+
+
+def test_battery_charges_to_full_and_full_habit_lingers():
+    from phonehand.sim.phone_ui import Battery
+    b = Battery(level=0.3)
+    b.plug(0.0, True)
+    b.charging = True
+    b._integrate(2 * 3600.0, b.use_w)
+    assert b.level >= 0.995                           # the charger carries the phone: the cell reaches 100 %
+    h = ChargingHabit(seed=0)
+    h.unplug_at, h.linger_s = 1.0, 600.0
+    assert h.decide(0.0, 1.0, True) is None
+    assert h.decide(300.0, 1.0, True) is None
+    assert h.decide(700.0, 1.0, True) == "unplug" and "full" in h.log[-1]
+
+
+def test_overnight_charge_and_morning_unplug():
+    for seed in range(20):
+        h = ChargingHabit(seed=seed)
+        h.leave_per_h = 0.0
+        a = h.decide(0.0, 0.7, False, bedtime=True, day=0)
+        if a == "plug":
+            assert h.decide(1.0, 0.71, True, bedtime=True, day=0) is None      # left on for the night
+            assert h.decide(8 * 3600.0, 1.0, True) == "unplug" and "morning" in h.log[-1]
+            assert h.decide(8 * 3600.0 + 5, 1.0, False, bedtime=True, day=0) is None   # decided once a night
+            return
+    raise AssertionError("no seed plugged in at bedtime")
+
+
+def test_low_battery_alert_is_decided_once():
+    h = ChargingHabit(seed=1)
+    h.warn_plug_p = (0.0, 0.0)                        # this person ignores the alert...
+    h.plug_at, h.opportunistic_per_h = 0.0, 0.0
+    msg = "Battery low: 20% remaining"
+    assert h.decide(0.0, 0.2, False, msg) is None
+    h.warn_plug_p = (1.0, 1.0)                        # ...and the draw is not repeated while it stays up
+    assert h.decide(10.0, 0.2, False, msg) is None
+    assert h.decide(20.0, 0.1, False, "Battery low: 10% remaining") == "plug"
+
+
+def test_low_battery_alert_is_read_from_pixels():
+    from phonehand.vision.statusbar import read_low_battery_dialog
+    p = Phone()
+    p.battery.level = 0.19
+    p.tick(0.1)
+    assert p.dialog and read_low_battery_dialog(p.render()) == "Battery low: 20% remaining"
+    p.dialog = None
+    assert read_low_battery_dialog(p.render()) is None
+
+
+@pytest.mark.slow
+def test_each_tap_is_one_touch_under_hold_motion():
+    from phonehand.sim.e2e import World
+    from phonehand.vision import tracking as TR
+    for seed in (0, 1):
+        w = World(seed=seed)
+        w.hands.park()
+        w.hands.update_phone()
+        for x, y in [(540, 1500), (300, 1200), (540, 1500)]:
+            n0 = len(w.arm.touches)
+            rep = w.hands.tap(*TR.native_px_to_mm(x, y))
+            kinds = [e[0] for e in w.arm.touches[n0:]]
+            if rep.ok:
+                assert kinds == ["down", "up"], (seed, x, y, kinds, rep.note)
+            else:
+                assert kinds in ([], ["down", "up"]), (seed, x, y, kinds, rep.note)

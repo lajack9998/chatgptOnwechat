@@ -45,17 +45,21 @@ class Element:
 class Battery:
     """Li-ion pack of a 6.1-inch phone with a CC-CV charger.
 
-    Screen-on use draws 1.2-2.5 W depending on the app; a USB-PD charger delivers ~18 W into the cell up
-    to 80 %, then the CV phase tapers to zero at 100 %.  `time_scale` lets a simulation of minutes cover
-    hours of battery life (1.0 = real time).
+    Screen-on use draws 1.2-2.5 W depending on the app; with the screen off the phone idles at ~0.1 W
+    (background sync, standby radio).  While charging, the charger carries the system load and puts up to
+    ~15 W into the cell until 70 %; the CV phase then tapers the cell current to zero at 100 % (70 -> 100 %
+    takes about an hour, 30 -> 100 % about 1.4 h, as on current phones with a 20 W charger).  `time_scale` lets a simulation of minutes cover hours of battery life
+    (1.0 = real time); `idle()` advances the battery through a screen-off period without simulating the arm.
     """
     capacity_wh: float = 12.7                 # 3300 mAh x 3.85 V
     level: float = 0.55                       # state of charge 0..1
-    use_w: float = 1.8
-    charge_w: float = 18.0
+    use_w: float = 1.8                        # screen on, an app in use
+    idle_w: float = 0.10                      # screen off
+    charge_w: float = 15.0
     time_scale: float = 1.0
     plugged: bool = False                     # connector seated (power present)
     charging: bool = False                    # the phone reports charging (after the PD handshake)
+    idle_s: float = 0.0                       # battery time spent in idle() periods (s)
     _plug_t: float = 0.0
     _t: float = 0.0
 
@@ -69,15 +73,37 @@ class Battery:
         if not on:
             self.charging = False
 
+    def _integrate(self, dt: float, load_w: float) -> None:
+        """dt in battery seconds."""
+        while dt > 0:
+            h = min(dt, 60.0)
+            if self.charging:
+                taper = 1.0 if self.level < 0.7 else max(0.0, (1.0 - self.level) / 0.3)
+                p = self.charge_w * taper                  # into the cell; the charger also runs the phone
+            else:
+                p = -load_w
+            self.level = float(np.clip(self.level + p * h / 3600.0 / self.capacity_wh, 0.0, 1.0))
+            if self.charging and self.level >= 0.9995:
+                self.level = 1.0
+            dt -= h
+
     def advance(self, t: float) -> None:
         dt = max(0.0, t - self._t) * self.time_scale
         self._t = t
         if self.plugged and not self.charging and t - self._plug_t >= 0.8:
             self.charging = True                      # USB-PD negotiation done
-        p_in = 0.0
-        if self.charging:
-            p_in = self.charge_w * (1.0 if self.level < 0.8 else max(0.0, (1.0 - self.level) / 0.2))
-        self.level = float(np.clip(self.level + (p_in - self.use_w) * dt / 3600.0 / self.capacity_wh, 0.0, 1.0))
+        self._integrate(dt, self.use_w)
+
+    def idle(self, seconds: float) -> None:
+        """Screen off for `seconds` of battery time (the phone lies idle; charging continues if plugged)."""
+        if self.plugged:
+            self.charging = True
+        self._integrate(seconds, self.idle_w)
+        self.idle_s += seconds
+
+    def clock(self, t: float) -> float:
+        """Battery-time clock (s) at simulation time t: scaled active time plus idle periods."""
+        return t * self.time_scale + self.idle_s
 
 
 @dataclass
@@ -104,6 +130,11 @@ class Phone:
     t: float = 0.0
 
     # ------------------------------------------------------------------ power
+    def idle(self, seconds: float) -> None:
+        """The phone is left alone, screen off, for `seconds` of battery time."""
+        self.battery.idle(seconds)
+        self.tick(self.t)
+
     def tick(self, t: float) -> None:
         """Advance the phone's own clock: battery, charging state, system dialogs and toasts."""
         b = self.battery
