@@ -99,6 +99,8 @@ def tap_errors(world: World, agent: Agent) -> List[float]:
         a = s.action
         if a.action not in ("tap", "long_press", "swipe", "home"):
             continue
+        if not s.ok and a.action in ("tap", "long_press"):
+            continue                                   # the hand reported nothing was pressed
         if k >= len(downs):
             break
         if a.action in ("tap", "long_press"):
@@ -161,15 +163,18 @@ def run_charging(seed: int = 0, start_level: float = 0.33, time_scale: float = 1
             brain = OracleBrain(world.phone, list(t.plan))
             agent = Agent(world.hands, brain, world.see, habit=habit, battery_clock=clock,
                           dialog_sense=lambda: world.phone.dialog)
-            agent.run(t.text, 30)
+            for _ in range(30):
+                a = agent.step(t.text)
+                if a.action in ("plug_charger", "unplug_charger"):
+                    s_ = agent.log[-1]
+                    events.append({"t": round(world.arm.t, 2), "action": a.action, "why": a.thought,
+                                   "hand_ok": s_.ok, "note": s_.note,
+                                   "cable_after": world.cable.state,
+                                   "powered_after": bool(world.phone.battery.plugged)})
+                if a.action in ("done", "fail"):
+                    break
             n_tasks += 1
             ok_tasks += bool(t.success(world.phone))
-            for s_ in agent.log:
-                if s_.action.action in ("plug_charger", "unplug_charger"):
-                    want = s_.action.action == "plug_charger"
-                    events.append({"t": round(world.arm.t, 2), "action": s_.action.action, "why": s_.action.thought,
-                                   "hand_ok": s_.ok, "note": s_.note,
-                                   "phone_charging_after": None})
             min_level = min(min_level, world.phone.battery.level)
             # reset the app state for the next round (a person goes back home between tasks)
             world.phone.screen = "home"
@@ -186,8 +191,11 @@ def run_charging(seed: int = 0, start_level: float = 0.33, time_scale: float = 1
            "charging_now": world.phone.battery.charging, "cable_state": world.cable.state,
            "consistent": consistent, "events": events, "habit_log": list(habit.log),
            "cable_log": list(world.cable.log), "sim_time_s": round(world.arm.t, 1)}
+    # every request must have ended in the state it asked for, with exactly one snap / one break-away each
+    followed = all(e["powered_after"] == (e["action"] == "plug_charger") for e in events)
+    out["requests_followed"] = followed
     out["pass"] = bool(asked_plug >= 1 and asked_unplug >= 1 and plugs == asked_plug and breaks == asked_unplug
-                       and not dropped and consistent and min_level > 0.02 and ok_tasks == n_tasks)
+                       and followed and not dropped and consistent and min_level > 0.02 and ok_tasks == n_tasks)
     if verbose:
         print(json.dumps({k: v for k, v in out.items() if k not in ("events", "cable_log")}, indent=1,
                          ensure_ascii=False))

@@ -122,11 +122,13 @@ def build(sc: SC.Scene, nu: int = 7, nv: int = 13, n: float = -0.6, margin: Tupl
     return MotorMap(us, vs, n, Qa, A, Pr)
 
 
-# holding-arm offsets tried for cells out of comfortable reach, smallest first (deg: yaw, pitch, flex, dev)
+# holding-arm offsets tried for cells out of comfortable reach, smallest first (deg: yaw, pitch, flex, dev).
+# Wrist only, as a person tilts the phone toward the finger with the wrist: a shoulder offset swings the phone
+# on a ~0.4 m lever (3 deg ~ 20 mm), out of the eyes' view of the bumper tags.
 PRESENT_CANDIDATES = sorted(
-    {(y, p, f, d) for y in (-8.0, 0.0, 8.0) for p in (-8.0, 0.0, 8.0) for f in (-15.0, -8.0, 0.0, 8.0, 15.0)
-     for d in (-10.0, 0.0, 10.0)} - {(0.0, 0.0, 0.0, 0.0)},
-    key=lambda c: (abs(c[0]) + abs(c[1])) * 1.5 + abs(c[2]) + abs(c[3]))
+    {(0.0, 0.0, f, d) for f in (-15.0, -8.0, 0.0, 8.0, 15.0) for d in (-10.0, -5.0, 0.0, 5.0, 10.0)}
+    - {(0.0, 0.0, 0.0, 0.0)},
+    key=lambda c: abs(c[2]) + abs(c[3]))
 
 
 def _present_cells(sc, us, vs, n, Qa, A, Pr, seeds, max_tries: int = 40) -> None:
@@ -160,7 +162,7 @@ def _disk_path(key: tuple) -> str:
 def for_scene(sc: SC.Scene) -> MotorMap:
     """Cached per right-arm placement and phone layout (in memory and on disk under out/cache; the map is in
     the phone frame, so small changes of the phone's measured pose do not invalidate it as seeds)."""
-    key = ("v3-fist", tuple(np.round(np.asarray(sc.right_cfg, float), 1)), tuple(np.round(SC.nominal_phone_key(), 1)),
+    key = ("v4-wrist-present", tuple(np.round(np.asarray(sc.right_cfg, float), 1)), tuple(np.round(SC.nominal_phone_key(), 1)),
            tuple(np.round(np.r_[[x for v in SC.FIST_POSE.values() for x in v]], 1)))
     if key not in _CACHE:
         p = _disk_path(key)

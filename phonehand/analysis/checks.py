@@ -519,7 +519,9 @@ def grip_checks() -> List[dict]:
 
 
 def workcell_contact_checks() -> List[dict]:
-    """Hand/phone penetration in the rendered workcell (exact booleans)."""
+    """Hand/phone penetration depth in the rendered workcell: signed distance of each hand part's surface
+    (vertices + 3000 surface samples) into the phone + bumper.  Depth, not overlap volume, is what matters: a
+    pad lying flat along the edge overlaps a large area at a small, harmless compression."""
     import manifold3d as mf
     from ..cad import build as B
 
@@ -529,24 +531,36 @@ def workcell_contact_checks() -> List[dict]:
     items = B.workcell()
     phone = [it for it in items if it.name in ("phone", "phone_bumper")]
     pm = man(phone[0].mesh) + man(phone[1].mesh)
-    res = []
+    u = pm.to_mesh()
+    U = trimesh.Trimesh(np.asarray(u.vert_properties)[:, :3], np.asarray(u.tri_verts))
     worst_body, worst_pad = ("", 0.0), ("", 0.0)
     for it in items:
         if it.group != "hand":
             continue
         try:
-            v = (man(it.mesh) ^ pm).volume()
+            inter = man(it.mesh) ^ pm
         except Exception:
             continue
+        if inter.volume() <= 1e-3:
+            continue
+        # depth: signed distance (> 0 inside) of the part's surface points that lie in the overlap region
+        m = it.mesh
+        lo, hi = np.asarray(inter.bounding_box()[:3]), np.asarray(inter.bounding_box()[3:])
+        pts = np.vstack([m.vertices, trimesh.sample.sample_surface(m, 3000, seed=0)[0]])
+        pts = pts[np.all((pts > lo - 0.5) & (pts < hi + 0.5), axis=1)]
+        if not len(pts):
+            continue
+        d = max(float(np.max(trimesh.proximity.signed_distance(U, c))) for c in np.array_split(pts, max(1, len(pts) // 500)))
         if it.name.endswith("_pad"):
-            if v > worst_pad[1]:
-                worst_pad = (it.name, v)
-        elif v > worst_body[1]:
-            worst_body = (it.name, v)
-    res.append(item("workcell/hand_body_into_phone", worst_body[1] <= 1.0, round(worst_body[1], 2),
-                    "<= 1 mm^3 (rigid parts never inside the phone/bumper)", worst_body[0]))
-    res.append(item("workcell/pad_compression_volume", worst_pad[1] <= 25.0, round(worst_pad[1], 2),
-                    "<= 25 mm^3 per TPU pad (~0.5 mm pre-compression)", worst_pad[0]))
+            if d > worst_pad[1]:
+                worst_pad = (it.name, d)
+        elif d > worst_body[1]:
+            worst_body = (it.name, d)
+    res = [item("workcell/hand_body_into_phone", worst_body[1] <= 0.2, round(worst_body[1], 2),
+                "<= 0.2 mm penetration depth (rigid parts never inside the phone/bumper; mesh tolerance)",
+                worst_body[0]),
+           item("workcell/pad_compression_depth", worst_pad[1] <= 1.0, round(worst_pad[1], 2),
+                "<= 1.0 mm (TPU-85A pad, 3 mm thick: a light grip compresses it 0.3-1 mm)", worst_pad[0])]
     return res
 
 

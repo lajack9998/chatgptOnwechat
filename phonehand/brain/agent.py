@@ -262,6 +262,14 @@ class OracleBrain:
         self.i += 1
         return Action("tap", (x0 + x1) / 2, (y0 + y1) / 2, thought=f"tap {step}")
 
+    retries: int = 0
+
+    def on_failed(self, a: Action) -> None:
+        """A tap the hand reported as not done (nothing was pressed): try the same step again (twice at most)."""
+        if a.action == "tap" and self.i > 0 and self.retries < 2:
+            self.i -= 1
+            self.retries += 1
+
 
 # ----------------------------------------------------------------------------- agent loop
 @dataclass
@@ -346,6 +354,8 @@ class Agent:
             a = Action("wait", thought=f"invalid action rejected: {a.raw[:120]}")
         rep = self.execute(a)
         ok = True if rep is None else bool(rep.ok)
+        if not ok and hasattr(self.brain, "on_failed"):
+            self.brain.on_failed(a)                 # the hand could not do it: the brain may try again
         self.history.append(a)
         self.log.append(StepLog(a, ok, "" if rep is None else rep.note,
                                 [] if rep is None else list(rep.hover_error_mm), time.time() - t0))

@@ -33,6 +33,7 @@ class CableSim:
     pull_n: float = 0.0                            # current pull on the phone (N, along the port axis)
     _dropped: Optional[np.ndarray] = None
     T_port_head: np.ndarray = field(default_factory=lambda: np.eye(4))   # roll of the head about the port axis
+    _rearm: bool = True                            # capture possible (False right after a break-away)
 
     def head_pose(self, arm) -> np.ndarray:
         if self.attached:                       # the magnet holds it on the port (the hand may hold it too)
@@ -123,6 +124,12 @@ class CableSim:
         lat = np.linalg.norm((port[:3, 3] - Hh[:3, 3]) - port[:3, 2] * d_axis)
         ang = math.degrees(math.acos(np.clip(Hh[:3, 2] @ port[:3, 2], -1, 1)))
         if not self.attached:
+            if not self._rearm:
+                # just pulled off: the hand is carrying the head away; the magnet cannot win against the
+                # pinch until the head comes back from beyond its reach
+                if d_axis > CH.CAPTURE_MM + 1.0 or lat > 3.0:
+                    self._rearm = True
+                return
             if -1.0 <= d_axis <= CH.CAPTURE_MM and lat <= 1.5 and ang <= CH.CAPTURE_DEG:
                 self.attached = True
                 # the magnet pulls the face onto the tip and lines the axis up; the round head keeps the
@@ -132,6 +139,9 @@ class CableSim:
                 c, s_ = math.cos(roll), math.sin(roll)
                 self.T_port_head = np.eye(4)
                 self.T_port_head[:2, :2] = [[c, -s_], [s_, c]]
+                # the last few mm the magnet pulls the head home: the soft TPU pads let it slide in the
+                # pinch, so the grasp is now wherever the seated head is
+                self.T_palm_head = np.linalg.inv(arm.palm_world()) @ (port @ self.T_port_head)
                 arm.phone.set_power(True, t)
                 self.log.append(f"magnet captured (gap {d_axis:.1f} mm, lateral {lat:.1f} mm, {ang:.0f} deg)")
         else:
@@ -141,5 +151,6 @@ class CableSim:
                 self.pull_n = min(CH.BREAKAWAY_N, CH.BREAKAWAY_N * back / CH.PULL_MM)
             if back > CH.PULL_MM or lat > 4.0:
                 self.attached = False
+                self._rearm = False
                 arm.phone.set_power(False, t)
                 self.log.append(f"broke away (pulled {back:.1f} mm)")

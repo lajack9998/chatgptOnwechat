@@ -287,10 +287,17 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     for name in ("index", "middle", "ring", "little"):
         v = FINGERS[name].mcp_pos[1] - GRIP.cy               # canonical palm y = cy + v (mirror keeps v)
         v = float(np.clip(v, -Hp / 2 + 8, Hp / 2 - 8))
-        pt = sc.screen_point(+Wp / 2 + BUMPER_WALL, v, -Tp / 2)   # far edge (bumper outside) is +u
+        pt = sc.screen_point(+Wp / 2 + BUMPER_WALL, v, -Tp / 2 + GRIP_DEPTH.get(name, 0.0))   # far edge is +u
         n = sc.phone_world()[:3, 0]                          # edge outward normal (+u)
         out[name] = (pt, n)
     return out
+
+
+GRIP_PRECOMP = {}
+# contact height across the edge thickness (+ toward the glass), mm: the little finger, which meets the edge
+# with the side of its pad, rests a little toward the back so its curled tip clears the bumper's back rim
+GRIP_DEPTH = {"little": -1.5}
+GRIP_MAX_NORMAL = {"little": 65.0}
 
 
 def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
@@ -311,10 +318,10 @@ def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
             # project out the v component that stays inside that band
             p, nn = hk.pad_world(HandPose(wrist=sc.left_wrist), name, q)
             return p - float(np.clip((p - pt) @ vhat, dv_lo, dv_hi)) * vhat, nn
-        target = pt - n * 0.5                       # 0.5 mm pad pre-compression
+        target = pt - n * GRIP_PRECOMP.get(name, 0.5)     # pad pre-compression (mm)
         # the short little finger meets the edge with the side of its pad (as a human's does)
         r = solve_pad_ik(f, np.array([0.0, 40.0, 80.0]), lo, hi, target, n,
-                         max_normal_deg=65 if name == "little" else 50,
+                         max_normal_deg=GRIP_MAX_NORMAL.get(name, 50.0),
                          extra=lambda q, fk_=fk_: [fk_.abd_excess(q)], extra_tol=0.05,
                          seeds=[np.array([0, 20, 60]), np.array([0, 60, 90]), np.array([0, 10, 100])], tol_mm=2.0)
         r.contact = hk.pad_world(HandPose(wrist=sc.left_wrist), name, r.q)[0]

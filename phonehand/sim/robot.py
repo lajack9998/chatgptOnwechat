@@ -32,6 +32,12 @@ class SimRightArm:
     touches: List[Tuple[str, float, float, float]] = field(default_factory=list)
     hold: Optional[object] = None                     # motion.hold.LiveHold: the phone is held in mid-air
     pad_k_n_mm: float = 3.0                           # TPU fingertip pad contact stiffness
+    # stick-slip of the pad on the glass (like finger pulp): once in contact, the contact patch stays where it
+    # landed and the pad shears; it slides only when the shear force exceeds friction (mu * normal force)
+    pad_k_t_n_mm: float = 0.25                        # tangential (shear) stiffness of pad + fabric
+    pad_mu: float = 0.5                               # conductive fabric on glass
+    pad_centroid_shift: float = 0.15                  # touch centroid follows this share of the shear
+    _anchor: Optional[np.ndarray] = None
     cable: Optional[object] = None                    # sim.charger.CableSim (magnetic charging cable)
     thumb: Optional[Tuple[float, float, float, float]] = None   # None = fist; else e.g. the cable pinch
 
@@ -157,6 +163,15 @@ class SimRightArm:
         Tinv = np.linalg.inv(self.true_phone_world())
         return Tinv[:3, :3] @ p + Tinv[:3, 3], Tinv[:3, :3] @ n
 
+    def pad_force(self) -> float:
+        """Fingertip FSR reading (N): pad compression against the glass (the phone as it is held now)."""
+        p, _ = self.pad_phone()
+        sw, sh = P.PHONE.screen
+        Wp, Hp, _ = P.PHONE.body
+        if abs(p[0]) > Wp / 2 or abs(p[1]) > Hp / 2:
+            return 0.0
+        return float(self.pad_k_n_mm * max(0.0, -p[2]))
+
     def finger_frames_world(self):
         q = self.true_q7()
         Fr = SC.right_mount_q(self.true_scene, q[0], q[1])
@@ -172,7 +187,23 @@ class SimRightArm:
         # pad is within 0.05 mm of the glass and ends only once the pad has lifted past 0.4 mm (the panel's
         # release threshold) - a pad hovering at the threshold does not chatter down/up/down
         touching = on_glass and (p[2] <= 0.05 or (self.contact and p[2] <= TOUCH_RELEASE_MM))
-        x, y = mm_to_native_px(p[0], p[1])
+        xy = np.asarray(p[:2], float)
+        if touching:
+            if self._anchor is None:
+                self._anchor = xy.copy()
+            off = xy - self._anchor
+            slip = self.pad_mu * self.pad_k_n_mm * max(0.0, -p[2]) / self.pad_k_t_n_mm   # largest stuck shear
+            d = float(np.hypot(*off))
+            if d > slip:
+                self._anchor = xy - off * (slip / d)
+                off = xy - self._anchor
+            xy = self._anchor + self.pad_centroid_shift * off
+            self._last_xy = xy
+        else:
+            self._anchor = None
+            if self.contact:                              # the lift-off is reported where the patch was
+                xy = getattr(self, "_last_xy", xy)
+        x, y = mm_to_native_px(xy[0], xy[1])
         if touching and not self.contact:
             self.phone.touch("down", x, y, self.t)
             self.touches.append(("down", x, y, self.t))
