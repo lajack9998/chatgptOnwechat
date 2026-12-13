@@ -1,0 +1,642 @@
+"""Engineering verification of the PhoneHand design.
+
+Every check returns a dict  {"name", "status": PASS|WARN|FAIL, "value", "limit", "detail"}.
+`python -m phonehand.analysis.checks` runs everything against the built parts in phonehand/out
+and writes out/analysis.json and out/ANALYSIS.md.
+
+Sources of numbers that are not computed here:
+  * Feetech STS3215 (7.4 V): stall 19.5 kg.cm, 0.222 s/60 deg no-load, 4096 steps/rev, ~0.5 deg gear backlash
+  * UHMWPE 0.5 mm braid: MBS 265 N; crimp/knot efficiency 0.6 (conservative)
+  * friction: UHMWPE in PTFE  mu = 0.12-0.15 ; UHMWPE on PETG groove  mu = 0.20 ; TPU 85A on TPU 95A  mu >= 0.6
+  * AAOS normative ROM (in params.JointSpec.human_lo / human_hi)
+  * human touchscreen taps: 0.3-1.5 N, 100-200 ms contact; iOS / Android minimum target ~7-9 mm
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+from typing import Dict, List
+
+import numpy as np
+import trimesh
+
+from ..model import params as P
+from ..model.kinematics import FingerKin, HandPose, ThumbKin, MIRROR, apply
+
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out")
+G = 9.81
+
+# design constants used by the checks (documented in docs/DESIGN.md)
+MU_SHEATH = 0.15
+MU_GROOVE = 0.20
+MU_GRIP = 0.6
+CRIMP_EFF = 0.6
+SERVO_BACKLASH_DEG = 0.5
+SERVO_SPEED_DPS = 60.0 / 0.222
+TORQUE_LIMIT_FRAC = 0.50          # firmware torque limit on tendon servos (STS3215 reg 48 = 500/1000)
+TAP_FORCE_N = 1.5                 # design press force (human taps 0.3-1.5 N)
+GRIP_DYN = 2.0                    # dynamic factor on the phone weight (hand moves / taps)
+SHEATH_BEND_DEG = {"forearm": 40.0, "wrist": 75.0, "palm": 35.0}   # worst-case total bend per region
+
+
+def item(name, ok, value, limit, detail="", warn=False):
+    return {"name": name, "status": "PASS" if ok else ("WARN" if warn else "FAIL"),
+            "value": value, "limit": limit, "detail": detail}
+
+
+def load_parts() -> Dict[str, dict]:
+    with open(os.path.join(OUT, "parts.json")) as f:
+        return json.load(f)
+
+
+def part_mesh(name: str, info: dict) -> trimesh.Trimesh:
+    files = info["files"]
+    rel = files.get("right") or files.get("common")
+    return trimesh.load(os.path.join(OUT, rel))
+
+
+# =============================================================================== 1. printability
+def slicer_thin_fraction(m: trimesh.Trimesh, axis: int, layer: float = 0.2, nozzle: float = 0.4) -> Tuple[float, float]:
+    """Slice like a slicer (layers normal to `axis`) and open each layer morphologically.
+
+    Returns the volume fractions of material narrower than one extrusion line (< nozzle: a slicer
+    drops it or prints it under-extruded) and narrower than two lines (< 2*nozzle = 0.8 mm: printed as
+    a single wall).  The opening also rounds sharp convex corners by r, so both numbers are slight
+    over-estimates.
+    """
+    import manifold3d as mf
+    R = np.eye(4)
+    if axis != 2:                       # bring `axis` to z
+        R[:3, :3] = np.roll(np.eye(3), 2 - axis, axis=0)
+    M = mf.Manifold(mf.Mesh(vert_properties=np.asarray(m.vertices, np.float32),
+                            tri_verts=np.asarray(m.faces, np.uint32))).transform(R[:3, :4])
+    lo, hi = M.bounding_box()[2], M.bounding_box()[5]
+    J = mf.JoinType.Round
+    A = l1 = l2 = 0.0
+    for z in np.arange(lo + layer / 2, hi, layer):
+        cs = M.slice(float(z))
+        a = cs.area()
+        if a <= 0:
+            continue
+        A += a
+        l1 += (cs - cs.offset(-nozzle / 2, J).offset(nozzle / 2, J)).area()
+        l2 += (cs - cs.offset(-nozzle, J).offset(nozzle, J)).area()
+    return (l1 / A, l2 / A) if A > 0 else (1.0, 1.0)
+
+
+# features below one 0.4 mm line must be negligible; single-wall (< 0.8 mm) features are allowed where
+# they are intended (pad / nail shells, groove cheeks, fillet run-outs) but must stay a small share
+DROP_MAX = 0.01
+SINGLE_WALL_MAX = 0.04
+
+
+def printability(parts: Dict[str, dict]) -> List[dict]:
+    res = []
+    bed = np.array(P.PRINT_BED)
+    for name, inf in parts.items():
+        m = part_mesh(name, inf)
+        bb = np.sort(np.array(inf["bbox_mm"]))
+        fits = bool(np.all(bb <= np.sort(bed)))
+        fr = [slicer_thin_fraction(m, ax) for ax in range(3)]
+        drop = max(f[0] for f in fr)
+        single = max(f[1] for f in fr)
+        ok = inf["valid"] and inf["solids"] == 1 and inf["watertight"] and fits and drop <= DROP_MAX \
+            and single <= SINGLE_WALL_MAX
+        res.append(item(f"print/{name}", ok,
+                        {"watertight": inf["watertight"], "solids": inf["solids"], "fits_bed": fits,
+                         "vol_frac_below_0.4mm": round(drop, 4), "vol_frac_below_0.8mm": round(single, 4),
+                         "material": inf["material"]},
+                        f"single valid watertight solid, fits the bed; worst slicing axis: < {DROP_MAX:.0%} of the "
+                        f"volume narrower than one 0.4 mm line, < {SINGLE_WALL_MAX:.0%} narrower than 0.8 mm"))
+    return res
+
+
+# =============================================================================== 2. ROM fidelity
+def rom_fidelity() -> List[dict]:
+    res = []
+    joints = []
+    for f in P.FINGERS.values():
+        joints += [(j.name, j.lo, j.hi, j.human_lo, j.human_hi, j.hard_lo, j.hard_hi) for j in f.joints]
+        if f.abd_actuated:
+            # human MCP ab/adduction (AAOS ~20 deg abduction); adduction of the border fingers ends where the
+            # finger meets its neighbour (~5 deg past straight), as in a real hand without scissoring
+            hlo, hhi = (-5.0, 20.0) if f.abd_hi > abs(f.abd_lo) else (-20.0, 5.0)
+            joints.append((f"{f.name}_abd", f.abd_lo, f.abd_hi, hlo, hhi, f.abd_lo, f.abd_hi))
+    T = P.THUMB
+    joints += [(j.name, j.lo, j.hi, j.human_lo, j.human_hi, j.hard_lo, j.hard_hi) for j in T.joints]
+    joints.append(("thumb_cmc_flex", T.cmc_flex[0], T.cmc_flex[1], -15.0, 45.0, T.cmc_flex[0], T.cmc_flex[1]))
+    joints.append(("thumb_cmc_abd", T.cmc_abd[0], T.cmc_abd[1], 0.0, 60.0, T.cmc_abd[0], T.cmc_abd[1]))
+    W = P.WRIST
+    joints.append(("wrist_flex", W.flex_lo, W.flex_hi, -70.0, 80.0, W.flex_lo, W.flex_hi))
+    joints.append(("wrist_dev", W.dev_lo, W.dev_hi, -20.0, 30.0, W.dev_lo, W.dev_hi))
+    for name, lo, hi, hlo, hhi, hard_lo, hard_hi in joints:
+        ov = max(0.0, min(hi, hhi) - max(lo, hlo))
+        cov = ov / (hhi - hlo)
+        stops_ok = hard_lo <= lo + 1e-6 and hard_hi >= hi - 1e-6
+        ok = cov >= 0.80 and stops_ok
+        res.append(item(f"rom/{name}", ok, {"robot": [lo, hi], "human_AAOS": [hlo, hhi], "coverage": round(cov, 2),
+                                            "hard_stops": [hard_lo, hard_hi]},
+                        ">= 80% of the human range; mechanical stops outside the software range",
+                        warn=cov >= 0.6 and stops_ok))
+    # DIP/PIP coupling vs human free-motion ratio 0.67-0.84
+    for f in P.FINGERS.values():
+        rp, rd = f.dip_coupling
+        r = rp / rd
+        res.append(item(f"rom/{f.name}_dip_coupling", 0.6 <= r <= 0.9, round(r, 3), "0.60-0.90 (human 0.67-0.84)"))
+    return res
+
+
+# =============================================================================== 3. tendon drive
+def loops() -> List[dict]:
+    """Every antagonistic loop: joint it drives, its moment arm, the joints it passes and their arms."""
+    out = []
+    for f in P.FINGERS.values():
+        jm, jp, jd = f.joints
+        out.append({"loop": f"{f.name}_mcp", "r": jm.r_tendon, "range": (jm.lo, jm.hi),
+                    "passes": [], "groove_wrap_deg": 0.0})
+        out.append({"loop": f"{f.name}_pip", "r": jp.r_tendon, "range": (jp.lo, jp.hi),
+                    "passes": [(f"{f.name}_mcp", f.r_pass, jm.lo, jm.hi)], "groove_wrap_deg": jm.hi})
+    T = P.THUMB
+    jm, ji = T.joints
+    out.append({"loop": "thumb_cmc_abd", "r": T.abd_r_pulley, "range": T.cmc_abd, "passes": [], "groove_wrap_deg": 0})
+    out.append({"loop": "thumb_cmc_flex", "r": T.cmc_r_pulley, "range": T.cmc_flex, "passes": [], "groove_wrap_deg": 0})
+    out.append({"loop": "thumb_mcp", "r": jm.r_tendon, "range": (jm.lo, jm.hi),
+                "passes": [], "groove_wrap_deg": 0.0, "sheath_to": "metacarpal"})
+    out.append({"loop": "thumb_ip", "r": ji.r_tendon, "range": (ji.lo, ji.hi),
+                "passes": [("thumb_mcp", P.FINGERS["index"].r_pass, jm.lo, jm.hi)], "groove_wrap_deg": jm.hi,
+                "sheath_to": "metacarpal"})
+    return out
+
+
+def tendon_checks() -> List[dict]:
+    res = []
+    S = P.STS3215
+    rc = P.FOREARM.capstan_r
+    tau_stall = S.stall_kgcm * G / 100.0                   # N.m
+    tau_lim = TORQUE_LIMIT_FRAC * tau_stall
+    T_lim = tau_lim / (rc / 1000.0)
+    mbs_eff = 265.0 * CRIMP_EFF
+    res.append(item("tendon/strength_at_torque_limit", mbs_eff / T_lim >= 1.5, round(mbs_eff / T_lim, 2), ">= 1.5",
+                    f"tension at the firmware torque limit {T_lim:.0f} N vs 265 N MBS x {CRIMP_EFF} crimp efficiency"))
+    res.append(item("tendon/strength_at_stall", mbs_eff / (tau_stall / (rc / 1000)) >= 0.9,
+                    round(mbs_eff / (tau_stall / (rc / 1000)), 2), ">= 0.9 (torque limit is the primary protection)",
+                    "if the firmware limit were lost the crimp is the weak link; barrel adjusters allow re-tensioning",
+                    warn=True))
+    sheath_rad = math.radians(sum(SHEATH_BEND_DEG.values()))
+    for lp in loops():
+        lo, hi = lp["range"]
+        dcable = lp["r"] * math.radians(hi - lo)
+        dpass = sum(r * math.radians(h - l) for _, r, l, h in lp["passes"])
+        cap_deg = math.degrees((dcable + dpass) / rc)
+        eta = math.exp(-MU_SHEATH * sheath_rad) * math.exp(-MU_GROOVE * math.radians(lp["groove_wrap_deg"]))
+        tau_joint = T_lim * eta * lp["r"] / 1000.0
+        res.append(item(f"tendon/{lp['loop']}", cap_deg <= 300.0 and eta >= 0.4,
+                        {"capstan_travel_deg": round(cap_deg, 1), "efficiency": round(eta, 2),
+                         "joint_torque_Nm": round(tau_joint, 3),
+                         "angle_resolution_deg": round(math.degrees((rc * 2 * math.pi / S.steps_per_rev) / lp["r"]), 3)},
+                        "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4"))
+    # loop-length conservation: terminating loops wrap a circular groove on the child -> exact r*theta both sides.
+    # passing loops wrap circular grooves on the parent tongue at r_pass -> flexor +r*dq, extensor -r*dq -> exact.
+    # the abduction hinge is crossed by all 4 tendons of a finger at |y|<=2 inside the yoke slot:
+    worst = 0.0
+    for f in P.FINGERS.values():
+        if not f.abd_actuated:
+            continue
+        for a in (f.abd_lo, f.abd_hi):
+            # each tendon is offset 2 mm from the hinge axis: both strands of a loop sit on the same side
+            worst = max(worst, 2 * 2.0 * math.sin(math.radians(abs(a)) / 2) * 2)
+    spring_travel = 10.0 - 4.4      # 0.4x3.2x10 spring, solid length ~4.4 mm
+    res.append(item("tendon/abduction_loop_take_up", worst <= 0.5 * spring_travel, round(worst, 2),
+                    f"<= half the sprung-ferrule travel ({spring_travel/2:.1f} mm)",
+                    "loop length change from crossing the MCP abduction hinge off-axis"))
+    return res
+
+
+# =============================================================================== 4. forces & torques
+def finger_force_capacity(f, q, direction_local=(0, 0, -1)) -> float:
+    """Max fingertip force (N) along the pad normal at configuration q (abd, mcp, pip)."""
+    fk = FingerKin(f)
+    S = P.STS3215
+    T_lim = TORQUE_LIMIT_FRAC * S.stall_kgcm * G / 100 / (P.FOREARM.capstan_r / 1000)
+    sheath = math.exp(-MU_SHEATH * math.radians(sum(SHEATH_BEND_DEG.values())))
+    tau_mcp = T_lim * sheath * f.joints[0].r_tendon / 1000
+    tau_pip = T_lim * sheath * math.exp(-MU_GROOVE * math.radians(f.joints[0].hi)) * f.joints[1].r_tendon / 1000
+    p0, n = fk.pad(q)
+    J = np.zeros((3, 2))
+    for k, i in enumerate((1, 2)):
+        dq = np.array(q, float)
+        dq[i] += 1e-3
+        J[:, k] = (fk.pad(dq)[0] - p0) / math.radians(1e-3) / 1000.0        # m / rad
+    # torques needed per newton of force pushing along -n (the pad pressing outward)
+    tau_per_N = J.T @ (-n)
+    caps = []
+    for tn, tl in zip(np.abs(tau_per_N), (tau_mcp, tau_pip)):
+        if tn > 1e-9:
+            caps.append(tl / tn)
+    return float(min(caps)) if caps else float("inf")
+
+
+def force_checks(parts: Dict[str, dict]) -> List[dict]:
+    res = []
+    f = P.FINGERS["index"]
+    for q in [(0, 30, 40), (0, 45, 60), (0, 10, 20), (0, 60, 90)]:
+        F = finger_force_capacity(f, q)
+        res.append(item(f"force/index_tip_press_q{q[1]}_{q[2]}", F >= 2 * TAP_FORCE_N, round(F, 2),
+                        f">= {2*TAP_FORCE_N} N (2 x design tap force)"))
+    # grip finger squeeze capacity in the holding pose (middle finger, typical curled pose)
+    F = finger_force_capacity(P.FINGERS["middle"], (0, 50, 70))
+    res.append(item("force/middle_grip_squeeze", F >= 3.0, round(F, 2), ">= 3 N per finger"))
+    # mass roll-up
+    hand_g = sum(v["mass_g_est"] * v["qty"] for v in parts.values() if v["group"] == "hand")
+    hand_g += 2 * P.SCS0009.mass + 15 * 1.0 + 30.0           # abd servos, pins, tendons/sheaths/wires
+    arm_g = sum(v["mass_g_est"] * v["qty"] for v in parts.values() if v["group"] == "arm")
+    arm_g += 14 * P.STS3215.mass + 60.0                      # servos, screws, sheaths
+    phone_g = P.PHONE.mass + parts.get("phone_bumper", {}).get("mass_g_est", 25.0)
+    # wrist flexion: tendon loop on a 15 mm pulley (short Bowden: forearm 40 + ring 30 deg of bends)
+    tau_rated = P.STS3215.rated_kgcm * G / 100
+    T_lim = TORQUE_LIMIT_FRAC * P.STS3215.stall_kgcm * G / 100 / (P.FOREARM.capstan_r / 1000)
+    eta_w = math.exp(-MU_SHEATH * math.radians(70.0))
+    flex_cap = T_lim * eta_w * P.WRIST.r_pulley / 1000
+    # wrist deviation: pushrod.  By virtual work the joint torque = servo torque x d(alpha)/d(dev); take the
+    # minimum of that ratio over the range and 90 % linkage efficiency (two ball joints).
+    from ..motion.tendon import DevLinkage
+    dl = DevLinkage()
+    devs = np.linspace(P.WRIST.dev_lo, P.WRIST.dev_hi, 51)
+    alphas = np.array([dl.servo_angle(d) for d in devs])
+    ratio = np.abs(np.gradient(alphas, devs))
+    worst_tr = max(dl.transmission_deg(d) for d in devs)
+    dev_cap = tau_rated * float(ratio.min()) * 0.9
+    # rod moment arms: servo side h_s = r_horn cos(transmission); joint side h_e = ratio * h_s
+    h_s = np.array([P.FOREARM.pushrod_horn_r * math.cos(math.radians(dl.transmission_deg(d))) for d in devs]) / 1000
+    h_e = ratio * h_s
+    hold = left_hold_wrist_moments(hand_g, phone_g)
+    for side, load_g, com in (("right", hand_g, 0.075), ("left", hand_g + phone_g, 0.095)):
+        need = load_g / 1000 * G * com * GRIP_DYN
+        res.append(item(f"torque/wrist_flex_{side}", flex_cap >= 1.5 * need, round(flex_cap / need, 2),
+                        ">= 1.5 (capacity at the tendon torque limit / dynamic gravity load)",
+                        f"load {load_g:.0f} g at {com*1000:.0f} mm x{GRIP_DYN}: {need:.2f} N.m; capacity {flex_cap:.2f} N.m"))
+        if side == "left":
+            # the holding wrist: actual gravity moment about the deviation axis, worst over the hold
+            # workspace (shoulder +-15 deg, wrist +-10 deg about the holding pose), x dynamic factor
+            need = hold["dev_Nm"] * GRIP_DYN
+            how = f"worst pose {hold['dev_pose']}"
+        else:
+            how = f"load {load_g:.0f} g at {com*1000:.0f} mm (horizontal) x{GRIP_DYN}"
+        res.append(item(f"torque/wrist_dev_{side}", dev_cap >= 1.5 * need, round(dev_cap / need, 2),
+                        ">= 1.5 (rated servo torque x min virtual-work ratio x 0.9 / dynamic gravity load)",
+                        f"{how}; ratio {ratio.min():.2f}..{ratio.max():.2f}; capacity {dev_cap:.2f} N.m; need {need:.2f} N.m"))
+    need_l = (hand_g + P.PHONE.mass + 25.0) / 1000 * G * 0.095 * GRIP_DYN
+    rod_F = float(np.max(need_l / h_e))
+    euler = math.pi ** 2 * 200e9 * (math.pi * 0.002 ** 4 / 64) / (dl.L / 1000) ** 2
+    res.append(item("wrist/dev_pushrod_force", rod_F <= min(300.0, euler / 3), round(rod_F, 1),
+                    "<= 300 N and <= Euler buckling / 3 (2 mm steel rod, M3 steel ball studs)",
+                    f"worst-pose rod force for the dynamic left-wrist load; transmission <= {worst_tr:.0f} deg; "
+                    f"rod {dl.L:.1f} mm, Euler {euler:.0f} N"))
+    dev_travel = [dl.servo_angle(d) for d in (P.WRIST.dev_lo, P.WRIST.dev_hi)]
+    res.append(item("wrist/dev_servo_travel", all(abs(a) <= 90 for a in dev_travel), [round(a, 1) for a in dev_travel],
+                    "|horn angle| <= 90 deg over the deviation range"))
+    res += shoulder_checks(arm_g, hand_g, tau_rated)
+    res.append(item("mass/hand", hand_g <= 600, round(hand_g), "<= 600 g (human hand ~400-500 g)", warn=hand_g <= 800))
+    return res
+
+
+def left_hold_wrist_moments(hand_g: float, phone_g: float, span_sh: float = 15.0, span_w: float = 10.0) -> dict:
+    """Gravity moment of hand + phone about the left wrist deviation and flexion axes over the hold workspace."""
+    from ..model import scene as SC
+    from ..model.kinematics import HandKin
+    sc = SC.build_scene()
+    Wp, Hp, Tp = P.PHONE.body
+    best = {"dev_Nm": 0.0, "flex_Nm": 0.0, "dev_pose": None}
+    for sy in (-span_sh, 0.0, span_sh):
+        for sp in (-span_sh, 0.0, span_sh):
+            for fo in (-span_w, 0.0, span_w):
+                for do in (-span_w, 0.0, span_w):
+                    s2 = sc.with_left_pose((sy, sp), (fo, do))
+                    F = s2.left_mount_now()
+                    fl = s2.left_wrist[0] + fo
+                    dv = s2.left_wrist[1] + do
+                    palm = F @ HandKin("left").palm_in_forearm(fl, dv)
+                    p_hand = (palm @ np.array([45.0, 0.0, 0.0, 1.0]))[:3]      # hand COM ~45 mm into the palm
+                    p_phone = (s2.phone_world() @ np.array([0.0, 0.0, -Tp / 2, 1.0]))[:3]
+                    o = F[:3, 3]
+                    tau = np.zeros(3)
+                    for pc, m in ((p_hand, hand_g), (p_phone, phone_g)):
+                        tau += np.cross((pc - o) / 1000, np.array([0, 0, -m / 1000 * G]))
+                    t_dev = abs(float(tau @ F[:3, 2]))                       # deviation pins along forearm z
+                    flex_axis = (F @ HandKin("left").palm_in_forearm(fl, dv))[:3, 1]
+                    t_flex = abs(float(tau @ flex_axis))
+                    if t_dev > best["dev_Nm"]:
+                        best.update(dev_Nm=t_dev, dev_pose=[sy, sp, fo, do])
+                    best["flex_Nm"] = max(best["flex_Nm"], t_flex)
+    return best
+
+
+def spring_torque(phi_deg: float) -> tuple:
+    """Gravity-compensation spring torque (N.m, + lifts the hand) and spring length at pitch phi."""
+    S = P.SHOULDER
+    A = np.array(S.spring_A, float)
+    c, s_ = math.cos(math.radians(phi_deg)), math.sin(math.radians(phi_deg))
+    bx, bz = S.spring_B
+    B = np.array([c * bx - s_ * bz, s_ * bx + c * bz])
+    v = A - B
+    L = float(np.linalg.norm(v))
+    F = S.spring_Fi + S.spring_k * max(L - S.spring_L0, 0.0)
+    Fv = F * v / L
+    return (B[0] * Fv[1] - B[1] * Fv[0]) / 1000.0, L, F
+
+
+def shoulder_checks(arm_g: float, hand_g: float, tau_rated: float) -> List[dict]:
+    res = _shoulder_checks("right", arm_g, hand_g, tau_rated)
+    # the holding arm also carries the phone in its bumper (and up to 15 g of charging-cable pull)
+    res += _shoulder_checks("left", arm_g, hand_g + P.PHONE.mass + 25.0 + 15.0, tau_rated)
+    return res
+
+
+def _shoulder_checks(side: str, arm_g: float, hand_g: float, tau_rated: float) -> List[dict]:
+    """Shoulder pitch: the arm is cantilevered from the pitch axis 225 mm behind the wrist.
+
+    COM in the pitch frame: forearm ~135 mm behind the wrist, hand ~70 mm ahead of it, both a height
+    h above the axis (saddle 36 + wedge + forearm half-depth ~32, the half-depth tilted by the wedge
+    roll).  phi = mounting pitch + joint pitch.
+    """
+    from ..model import scene as SC
+    S = P.SHOULDER
+    W_arm, W_hand = arm_g / 1000 * G, hand_g / 1000 * G
+    if side == "right":
+        base, roll = SC.RIGHT_STAND[4], SC.RIGHT_ROLL
+    else:
+        cfg = SC.build_scene().left_cfg
+        base, roll = cfg[4], cfg[5]
+    d_arm, d_hand = 0.225 - 0.135, 0.225 + 0.070
+    h = (SC.SADDLE_TOP + SC.wedge_mid(roll) + 32.0 * math.cos(math.radians(roll))) / 1000
+    rng = SC.SHOULDER_PITCH if side == "right" else SC.LEFT_SHOULDER_PITCH
+    phis = np.linspace(base + rng[0], base + rng[1], 71)
+    tau_rated = S.servo.rated_kgcm * G / 100
+    tg, ts, Ls, Fs = [], [], [], []
+    for ph in phis:
+        c, s_ = math.cos(math.radians(ph)), math.sin(math.radians(ph))
+        tg.append(W_arm * (d_arm * c - h * s_) + W_hand * (d_hand * c - h * s_))
+        t, L, F = spring_torque(ph)
+        ts.append(t); Ls.append(L); Fs.append(F)
+    tg, ts = np.array(tg), np.array(ts)
+    resid = tg - ts
+    cap = tau_rated * S.ratio * S.gear_eff
+    worst = float(np.max(np.abs(resid)))
+    res = [item(f"torque/{side}_shoulder_pitch_gravity_no_spring", True, round(float(tg.max()), 3), "info",
+                f"peak gravity torque over pitch {phis[0]:.0f}..{phis[-1]:.0f} deg; capacity {cap:.2f} N.m"),
+           item(f"torque/{side}_shoulder_pitch_with_spring", cap >= 1.5 * worst, round(cap / worst, 2),
+                ">= 1.5 (rated servo torque x gear / worst residual torque)",
+                f"residual {resid.min():.2f}..{resid.max():.2f} N.m (same sign = no backlash crossing)"),
+           item(f"spring/{side}_extension", max(Ls) - S.spring_L0 <= S.spring_max_ext, round(max(Ls) - S.spring_L0, 1),
+                f"<= {S.spring_max_ext} mm"),
+           item(f"spring/{side}_max_force", max(Fs) <= S.spring_max_F, round(max(Fs), 1), f"<= {S.spring_max_F} N"),
+           item(f"spring/{side}_no_sign_change", bool(np.all(resid > 0) or np.all(resid < 0)),
+                [round(float(resid.min()), 3), round(float(resid.max()), 3)], "residual keeps one sign", warn=True)]
+    return res
+
+
+# =============================================================================== 5. precision & speed
+def precision_checks() -> List[dict]:
+    res = []
+    f = P.FINGERS["index"]
+    fk = FingerKin(f)
+    q = np.array([0.0, 30.0, 40.0])
+    p0 = fk.pad(q)[0]
+    rc = P.FOREARM.capstan_r
+    # backlash -> joint play -> fingertip play (open loop)
+    play = 0.0
+    for i, j in ((1, f.joints[0]), (2, f.joints[1])):
+        dth = math.degrees(rc * math.radians(SERVO_BACKLASH_DEG) / j.r_tendon)
+        dq = q.copy()
+        dq[i] += dth
+        play += float(np.linalg.norm(fk.pad(dq)[0] - p0))
+    res.append(item("precision/open_loop_tip_play", play <= 4.0, round(play, 2), "<= 4 mm open loop",
+                    "closed by visual servoing (fingertip fiducial + capacitive/FSR contact)"))
+    # resolution
+    step = 360.0 / P.STS3215.steps_per_rev
+    res_mm = 0.0
+    for i, j in ((1, f.joints[0]), (2, f.joints[1])):
+        dth = math.degrees(rc * math.radians(step) / j.r_tendon)
+        dq = q.copy()
+        dq[i] += dth
+        res_mm = max(res_mm, float(np.linalg.norm(fk.pad(dq)[0] - p0)))
+    res.append(item("precision/tip_resolution", res_mm <= 0.5, round(res_mm, 3), "<= 0.5 mm per servo step"))
+    # tap: lift 6 mm and press: MCP excursion
+    dth = 6.0 / (np.linalg.norm(p0 - fk.frames(q)[1][:3, 3]) ) * 180 / math.pi
+    cap = math.degrees(math.radians(dth) * f.joints[0].r_tendon / rc)
+    t_tap = 2 * (cap / SERVO_SPEED_DPS) * 1.8 + 0.06          # accel factor 1.8, 60 ms dwell
+    res.append(item("speed/tap_cycle", t_tap <= 0.25, round(t_tap, 3), "<= 0.25 s (human 0.15-0.3 s)"))
+    # vision
+    E = P.EYES
+    width = 2 * E.view_dist * math.tan(math.radians(E.hfov_deg / 2))
+    mmpx = width / E.sensor_px[0]
+    fpx = E.sensor_px[0] / 2 / math.tan(math.radians(E.hfov_deg / 2))
+    dz = E.view_dist ** 2 * 0.25 / (fpx * E.ipd)
+    res.append(item("vision/screen_sampling", mmpx <= 0.12, round(mmpx, 4), "<= 0.12 mm/px (11 pt text >= 12 px tall)",
+                    f"{P.PHONE.screen[0]/mmpx:.0f} px across the screen width"))
+    res.append(item("vision/stereo_depth_res", dz <= 0.3, round(dz, 3), "<= 0.3 mm at 300 mm (0.25 px disparity)"))
+    return res
+
+
+# =============================================================================== 6. workcell contacts
+def grip_checks() -> List[dict]:
+    """Left-hand holding grip: contact geometry vs the bumpered phone, and friction-cone statics (LP)."""
+    from scipy.optimize import linprog
+    from ..model import scene as SC
+    res = []
+    sc = SC.build_scene()
+    grip = SC.solve_grip(sc)
+    for k, r in grip.items():
+        res.append(item(f"grip/{k}_contact_error", r.pos_err <= 1.0, round(float(r.pos_err), 2), "<= 1.0 mm"))
+    Ph = sc.phone_world()
+    Pinv = np.linalg.inv(Ph)
+    Wp, Hp, Tp = P.PHONE.body
+    bw = P.BUMPER_WALL
+    # contacts in the phone frame: 4 fingertip pads on the +u edge pushing -u; middle phalanges /
+    # palm skin under the back (normal +z); the thenar eminence on the -u edge (normal +u).
+    contacts = []
+    for k, r in grip.items():
+        p = apply(Pinv, r.contact)
+        contacts.append((p, np.array([-1.0, 0, 0])))
+    for v in (-35.0, 0.0, 35.0):
+        contacts.append((np.array([Wp / 2 - 12, v, -Tp - 0.6]), np.array([0, 0, 1.0])))
+    contacts.append((np.array([-Wp / 2 - bw, -20.0, -Tp / 2]), np.array([1.0, 0, 0])))
+    contacts.append((np.array([-Wp / 2 - bw, 25.0, -Tp / 2]), np.array([1.0, 0, 0])))
+    g_world = np.array([0, 0, -1.0])
+    g = Pinv[:3, :3] @ g_world
+    m = (P.PHONE.mass + 25.0) / 1000
+    # unknowns per contact: normal fn >= 0 and two tangential components (pyramid, 4 edges)
+    def tangents(n):
+        a = np.array([1.0, 0, 0]) if abs(n[0]) < 0.9 else np.array([0, 1.0, 0])
+        t1 = np.cross(n, a); t1 /= np.linalg.norm(t1)
+        t2 = np.cross(n, t1)
+        return [t1, -t1, t2, -t2]
+    # inscribed friction pyramid: generators n + mu*t on the cone surface; a generator's
+    # coefficient is its normal-force share, so a contact's normal force = sum of its coefficients
+    cols = []
+    for ci, (p, n) in enumerate(contacts):
+        for t in tangents(n):
+            cols.append((p, n + MU_GRIP * t, ci))
+    A = np.zeros((6, len(cols)))
+    for k, (p, d, ci) in enumerate(cols):
+        A[:3, k] = d
+        A[3:, k] = np.cross(p / 1000, d)
+    worst = 0.0
+    loads = [("static", np.zeros(3), np.zeros(3))]
+    # thumb tap on the screen at the four screen corners, 1.5 N into the glass
+    for u, v in ((-25, -60), (25, -60), (-25, 60), (25, 60)):
+        f = np.array([0, 0, -TAP_FORCE_N])
+        loads.append((f"tap({u},{v})", f, np.cross(np.array([u, v, 0.0]) / 1000, f)))
+    worst_name = ""
+    for name, fext, mext in loads:
+        com = np.array([0.0, 0.0, -Tp / 2]) / 1000
+        fg = m * G * GRIP_DYN * g
+        wrench = np.concatenate([fg + fext, np.cross(com, fg) + mext])
+        # minimise the largest fingertip normal force: variables x (cols) and s; fingers are contacts 0..3
+        nc = len(cols)
+        c = np.zeros(nc + 1); c[-1] = 1.0
+        A_eq = np.hstack([A, np.zeros((6, 1))])
+        b_eq = -wrench
+        A_ub, b_ub = [], []
+        for fi in range(4):
+            row = np.zeros(nc + 1)
+            for k, (_, _, ci) in enumerate(cols):
+                if ci == fi:
+                    row[k] = 1.0
+            row[-1] = -1.0
+            A_ub.append(row); b_ub.append(0.0)
+        r = linprog(c, A_ub=np.array(A_ub), b_ub=np.array(b_ub), A_eq=A_eq, b_eq=b_eq, bounds=[(0, None)] * (nc + 1))
+        if not r.success:
+            worst, worst_name = float("inf"), name
+            break
+        if r.x[-1] > worst:
+            worst, worst_name = float(r.x[-1]), name
+    cap = finger_force_capacity(P.FINGERS["middle"], (0, 50, 70))
+    res.append(item("grip/statics_max_finger_force", worst <= cap / 1.5, round(worst, 2),
+                    f"<= capacity/1.5 = {cap/1.5:.2f} N", f"worst load case: {worst_name}; mu={MU_GRIP}, {GRIP_DYN}g dynamic"))
+    return res
+
+
+def workcell_contact_checks() -> List[dict]:
+    """Hand/phone penetration depth in the rendered workcell: signed distance of each hand part's surface
+    (vertices + 3000 surface samples) into the phone + bumper.  Depth, not overlap volume, is what matters: a
+    pad lying flat along the edge overlaps a large area at a small, harmless compression."""
+    import manifold3d as mf
+    from ..cad import build as B
+
+    def man(m):
+        return mf.Manifold(mf.Mesh(vert_properties=np.asarray(m.vertices, np.float32),
+                                   tri_verts=np.asarray(m.faces, np.uint32)))
+    items = B.workcell()
+    phone = [it for it in items if it.name in ("phone", "phone_bumper")]
+    pm = man(phone[0].mesh) + man(phone[1].mesh)
+    u = pm.to_mesh()
+    U = trimesh.Trimesh(np.asarray(u.vert_properties)[:, :3], np.asarray(u.tri_verts))
+    worst_body, worst_pad = ("", 0.0), ("", 0.0)
+    for it in items:
+        if it.group != "hand":
+            continue
+        try:
+            inter = man(it.mesh) ^ pm
+        except Exception:
+            continue
+        if inter.volume() <= 1e-3:
+            continue
+        # depth: signed distance (> 0 inside) of the part's surface points that lie in the overlap region
+        m = it.mesh
+        lo, hi = np.asarray(inter.bounding_box()[:3]), np.asarray(inter.bounding_box()[3:])
+        pts = np.vstack([m.vertices, trimesh.sample.sample_surface(m, 3000, seed=0)[0]])
+        pts = pts[np.all((pts > lo - 0.5) & (pts < hi + 0.5), axis=1)]
+        if not len(pts):
+            continue
+        d = max(float(np.max(trimesh.proximity.signed_distance(U, c))) for c in np.array_split(pts, max(1, len(pts) // 500)))
+        if it.name.endswith("_pad"):
+            if d > worst_pad[1]:
+                worst_pad = (it.name, d)
+        elif d > worst_body[1]:
+            worst_body = (it.name, d)
+    res = [item("workcell/hand_body_into_phone", worst_body[1] <= 0.2, round(worst_body[1], 2),
+                "<= 0.2 mm penetration depth (rigid parts never inside the phone/bumper; mesh tolerance)",
+                worst_body[0]),
+           item("workcell/pad_compression_depth", worst_pad[1] <= 1.0, round(worst_pad[1], 2),
+                "<= 1.0 mm (TPU-85A pad, 3 mm thick: a light grip compresses it 0.3-1 mm)", worst_pad[0])]
+    return res
+
+
+# =============================================================================== report
+def run_all(skip_reach: bool = False) -> dict:
+    from . import interference as INT
+    parts = load_parts()
+    groups = {
+        "printability": printability(parts),
+        "rom": rom_fidelity(),
+        "tendon": tendon_checks(),
+        "force": force_checks(parts),
+        "precision": precision_checks(),
+        "grip": grip_checks(),
+        "workcell": workcell_contact_checks(),
+    }
+    from .life_checks import charging_checks, hold_checks
+    groups["hold"] = hold_checks()
+    groups["charging"] = charging_checks()
+    it = INT.run()
+    inter = []
+    for d in it["digits"]:
+        inter.append(item(f"interference/{d['digit']}_self_and_palm", not d["collisions"], len(d["collisions"]), 0,
+                          json.dumps(d["collisions"][:6])))
+    inter.append(item("interference/neighbour_fingers", not it["neighbours"]["collisions"],
+                      len(it["neighbours"]["collisions"]), 0, json.dumps(it["neighbours"]["collisions"][:6])))
+    inter.append(item("interference/wrist_rom", not it["wrist"]["collisions"], len(it["wrist"]["collisions"]), 0,
+                      json.dumps(it["wrist"]["collisions"][:6])))
+    tv = it["thumb_vs_fingers"]
+    # thumb-across-palm poses that meet the straight index are a coupled-workspace limit (a human thumb is
+    # stopped by the index the same way); the run-time capsule guard must reject every one of them
+    inter.append(item("interference/thumb_vs_straight_fingers_guarded", not tv["guard_missed"],
+                      {"mesh_collisions": len(tv["collisions"]), "missed_by_guard": len(tv["guard_missed"]),
+                       "guard_rejected_poses": f'{tv["guard_rejected_poses"]}/{tv["poses"]}'},
+                      "every mesh-colliding thumb pose is rejected by motion/collision.py (missed = 0)",
+                      json.dumps(tv["guard_missed"][:4])))
+    groups["interference"] = inter
+    if not skip_reach:
+        from .reach import coverage_maps
+        cm = coverage_maps()
+        groups["reach"] = [
+            item("reach/right_index_coverage", cm["right_index"]["coverage"] >= 0.99, round(cm["right_index"]["coverage"], 3), ">= 0.99"),
+            item("reach/union_coverage", cm["union_coverage"] >= 0.99, round(cm["union_coverage"], 3), ">= 0.99"),
+            item("reach/left_thumb_coverage", cm["left_thumb"]["coverage"] >= 0.2, round(cm["left_thumb"]["coverage"], 3),
+                 ">= 0.20 (one-handed thumb zone of a 6.1 in phone)", warn=True),
+        ]
+    summary = {k: {s: sum(1 for x in v if x["status"] == s) for s in ("PASS", "WARN", "FAIL")} for k, v in groups.items()}
+    return {"summary": summary, "groups": groups}
+
+
+def write_report(r: dict):
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, "analysis.json"), "w") as f:
+        json.dump(r, f, indent=1, default=str)
+    lines = ["# PhoneHand engineering analysis", "",
+             "Generated by `python -m phonehand.analysis.checks` from the built parts in `out/`.", "",
+             "| group | PASS | WARN | FAIL |", "|---|---|---|---|"]
+    for k, v in r["summary"].items():
+        lines.append(f"| {k} | {v['PASS']} | {v['WARN']} | {v['FAIL']} |")
+    for k, v in r["groups"].items():
+        lines += ["", f"## {k}", "", "| check | status | value | limit |", "|---|---|---|---|"]
+        for x in v:
+            val = json.dumps(x["value"], ensure_ascii=False) if not isinstance(x["value"], (int, float, str)) else x["value"]
+            lines.append(f"| {x['name']} | {x['status']} | {val} | {x['limit']} |")
+            if x["detail"] and x["status"] != "PASS":
+                lines.append(f"| | | {x['detail'][:300]} | |")
+    with open(os.path.join(OUT, "ANALYSIS.md"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    import sys
+    r = run_all(skip_reach="--no-reach" in sys.argv)
+    write_report(r)
+    for k, v in r["groups"].items():
+        for x in v:
+            if x["status"] != "PASS":
+                print(f"{x['status']:4s} {x['name']}: {x['value']}  (limit {x['limit']})  {x['detail'][:200]}")
+    print(json.dumps(r["summary"], indent=1))

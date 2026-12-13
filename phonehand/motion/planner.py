@@ -1,0 +1,178 @@
+"""Fingertip motion planning for the operating (right) index finger.
+
+Taps and swipes are planned in the phone frame (u, v along the glass, n = height above it), solved
+with the clearance-aware pad IK of the workcell model, and interpolated with minimum-jerk profiles in
+joint space (smooth, human-like velocity bells).  A tap = approach to a hover point 8 mm above the
+target -> (visual correction) -> descend to 0.6 mm pad pre-compression -> dwell -> lift.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from ..model import scene as SC
+from ..model.params import PHONE
+from ..model.kinematics import solve_pad_ik
+
+HOVER = 8.0            # mm above the glass
+TRAVEL = 20.0          # mm: lateral moves between targets are made at least this high (never through the glass)
+PRESS = -0.6           # mm (pad pre-compression; the TPU pad and the glass stop the finger)
+MAX_NORMAL = 60.0
+Q_COMFORT = np.array([0.0, 0.0, 15.0, 0.0, 0.0, 40.0, 45.0])   # relaxed operating posture (redundancy bias)
+JUMP_DEG = 6.0         # largest joint change between 20 ms path samples before the path is refined
+
+
+def min_jerk(q0: np.ndarray, q1: np.ndarray, T: float, dt: float) -> List[np.ndarray]:
+    n = max(1, int(round(T / dt)))
+    out = []
+    for k in range(1, n + 1):
+        s = k / n
+        b = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
+        out.append(q0 + (q1 - q0) * b)
+    return out
+
+
+@dataclass
+class Planner:
+    scene: SC.Scene
+    dt: float = 0.02
+    seeds: List[np.ndarray] = field(default_factory=lambda: [np.array(s, float) for s in [
+        (0, 0, 30, 0, 0, 30, 40), (10, 10, 20, 0, 0, 40, 60), (-10, -10, -20, 0, 0, 20, 20),
+        (0, 10, 0, 15, 0, 30, 40), (0, -10, 0, -15, 0, 30, 40), (20, -15, 30, 10, 5, 50, 70)]])
+
+    def ik(self, u: float, v: float, n: float, seed: Optional[np.ndarray] = None):
+        sc = self.scene
+        lo, hi = SC.right_index_limits()
+        tgt = sc.screen_point(u, v, n)
+        sd = [seed] if seed is not None else []
+        if n <= TRAVEL + 5.0:
+            # postures learned for this part of the screen (motor map, see motion/motor_map.py)
+            sd += self.map_seeds(u, v)
+        # the pad orientation only matters near the glass; in transit the finger may point anywhere
+        # (ramped with the height so that the solution does not jump between postures on the way down)
+        max_n = MAX_NORMAL + (85.0 - MAX_NORMAL) * float(np.clip((n - HOVER) / (TRAVEL - HOVER), 0.0, 1.0))
+        r = solve_pad_ik(lambda q: SC.right_index_fk(sc, q), (sd + self.seeds)[0], lo, hi, tgt, sc.screen_normal(),
+                         max_normal_deg=max_n, seeds=(sd + self.seeds)[1:], tol_mm=0.3,
+                         q_ref=Q_COMFORT, w_ref=0.08,
+                         extra=lambda q: SC.right_clearance(sc, q))
+        return r
+
+    use_motor_map: bool = True
+
+    def map_seeds(self, u: float, v: float, k: int = 2) -> List[np.ndarray]:
+        if not self.use_motor_map:
+            return []
+        from . import motor_map as MM
+        return MM.for_scene(self.scene).nearest(u, v, k)
+
+    def move(self, q_from: np.ndarray, q_to: np.ndarray, T: float) -> List[np.ndarray]:
+        return min_jerk(np.asarray(q_from, float), np.asarray(q_to, float), T, self.dt)
+
+    def travel_time(self, q_from: np.ndarray, q_to: np.ndarray, vmax_dps: float = 120.0) -> float:
+        """Duration so that the min-jerk peak joint speed (1.875 x mean) stays under vmax."""
+        d = float(np.max(np.abs(np.asarray(q_to) - np.asarray(q_from))))
+        return max(0.12, 1.875 * d / vmax_dps)
+
+    def pad_unv(self, q: np.ndarray) -> np.ndarray:
+        """Pad centre in the phone frame (u, v, n) for joint vector q."""
+        p, _ = SC.right_index_fk(self.scene, q)
+        Ti = np.linalg.inv(self.scene.phone_world())
+        return Ti[:3, :3] @ p + Ti[:3, 3]
+
+    def cart(self, q_start: np.ndarray, p0: Sequence[float], p1: Sequence[float], T: float) -> Optional[List[np.ndarray]]:
+        """Straight Cartesian pad path p0 -> p1 (u, v, n) with a min-jerk profile; None if any IK fails."""
+        k = max(2, int(round(T / self.dt)))
+        out, q = [], np.asarray(q_start, float)
+        p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
+        for i in range(1, k + 1):
+            s = i / k
+            b = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
+            u, v, n = p0 + (p1 - p0) * b
+            r = self.ik(u, v, n, q)
+            if not r.ok:
+                return None
+            if np.max(np.abs(r.q - q)) > JUMP_DEG:
+                # posture jump between samples: re-solve through intermediate points from the old posture
+                bp = 10 * ((i - 1) / k) ** 3 - 15 * ((i - 1) / k) ** 4 + 6 * ((i - 1) / k) ** 5
+                qq = q
+                for m in range(1, 9):
+                    bb = bp + (b - bp) * m / 8
+                    rr = self.ik(*(p0 + (p1 - p0) * bb), qq)
+                    if rr.ok:
+                        qq = rr.q
+                if np.max(np.abs(qq - q)) < np.max(np.abs(r.q - q)):
+                    r.q = qq
+            q = r.q
+            out.append(q)
+        return out
+
+    def transit(self, q_start: np.ndarray, p1: Sequence[float], min_clear: float = 8.0,
+                prefer: Optional[np.ndarray] = None) -> Optional[List[np.ndarray]]:
+        """Joint-space min-jerk move to the pad point p1 (a natural arc, no posture flips).  The swept
+        pad must stay >= min_clear mm above the glass and the palm/fist clear of it; otherwise the arc
+        is lifted through a higher via point.  prefer: the posture the move should end near (the one the
+        hand will continue from, e.g. the learned posture of the target below)."""
+        sc = self.scene
+        best = None
+        ref = q_start if prefer is None else prefer
+        for seed in ([prefer] if prefer is not None else []) + [q_start] + self.seeds:
+            r = self.ik(*p1, seed)
+            if r.ok and (best is None or np.max(np.abs(r.q - ref)) < np.max(np.abs(best.q - ref))):
+                best = r
+        if best is None:
+            return None
+        Wp, Hp, _ = PHONE.body
+
+        def ok(traj):
+            for q in traj[:-1]:
+                pu, pv, pn = self.pad_unv(q)
+                if abs(pu) < Wp / 2 + 5 and abs(pv) < Hp / 2 + 5 and pn < min_clear:
+                    return False
+                if np.any(SC.right_clearance(sc, q) > 0.5):
+                    return False
+            return True
+        T = self.travel_time(q_start, best.q)
+        traj = self.move(q_start, best.q, T)
+        if ok(traj):
+            return traj
+        p0 = np.asarray(self.pad_unv(q_start))
+        p1a = np.asarray(p1, float)
+        mid = (p0 + p1a) / 2
+        top = max(p0[2], p1a[2])
+        # via points: above the midpoint, then above the target and over the screen centre line (the arc
+        # must keep the whole fist off the glass and away from the holding hand at the phone's edges)
+        vias = [(mid[0], mid[1], top + l) for l in (25.0, 45.0, 70.0)]
+        vias += [(x, y, z) for z in (25.0, 35.0, 50.0) for (x, y) in ((p1a[0] * 0.5, mid[1]), (0.0, mid[1]),
+                                                                       (p1a[0] * 0.5, p1a[1] - 15.0), (0.0, p1a[1]))]
+        for via in vias:
+            rv = self.ik(*via, best.q)
+            if not rv.ok:
+                rv = self.ik(*via, q_start)
+            if not rv.ok:
+                continue
+            a = self.move(q_start, rv.q, self.travel_time(q_start, rv.q))
+            b = self.move(rv.q, best.q, self.travel_time(rv.q, best.q))
+            if ok(a) and ok(b):
+                return a + b
+        return None
+
+    @staticmethod
+    def cart_time(d_mm: float, vmax_mm_s: float = 250.0) -> float:
+        return max(0.12, 1.875 * d_mm / vmax_mm_s)
+
+    def line(self, q_start: np.ndarray, p0: Tuple[float, float], p1: Tuple[float, float], n: float,
+             T: float) -> List[np.ndarray]:
+        """Pad kept at height n while moving p0 -> p1 along the glass (min-jerk along the path)."""
+        k = max(2, int(round(T / self.dt)))
+        out, q = [], np.asarray(q_start, float)
+        for i in range(1, k + 1):
+            s = i / k
+            b = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
+            u = p0[0] + (p1[0] - p0[0]) * b
+            v = p0[1] + (p1[1] - p0[1]) * b
+            r = self.ik(u, v, n, q)
+            q = r.q
+            out.append(q)
+        return out
