@@ -11,7 +11,7 @@ import cadquery as cq
 import numpy as np
 
 from ..model import params as P
-from .lib import BIG, box, cyl_x, cyl_y, cyl_z, involute_gear, place, rod, rrect_loft, union_all
+from .lib import BIG, box, cyl_x, cyl_y, cyl_z, involute_gear, place, rod, rrect_loft, sector_y, union_all
 
 FA = P.FOREARM
 W = P.WRIST
@@ -19,49 +19,86 @@ SL, SW, SH = P.STS3215.body
 S9 = P.SCS0009.body
 
 
-def slot_center(row: int, col: int) -> Tuple[float, float]:
-    return FA.row0_x - row * FA.row_pitch, (col - 1) * FA.col_pitch
-
-
-def shaft_xy(row: int, col: int) -> Tuple[float, float]:
-    x, y = slot_center(row, col)
-    return x + FA.servo_shaft_offset, y        # shaft towards the wrist end of each servo
-
-
-SERVO_TOP = FA.floor_z + 2.4 + SH                 # z of servo top face
-CAPSTAN_Z0 = SERVO_TOP + 4.5                       # horn thickness ~4.5
+from ..cad_geometry import CAPSTAN_Z0, DEV_EAR, SERVO_TOP, shaft_xy, slot_center  # noqa: E402
 FRONT_X = -26.0
 REAR_X = -FA.length
 
 
 # ----------------------------------------------------------------------------- wrist
+# wrist drive geometry (forearm / ring frame at dev = 0, origin on the wrist centre)
+FA_LUG = (W.ring_od / 2 + W.fa_gap, W.ring_od / 2 + W.fa_gap + W.lug_t)       # forearm lugs |z|
+PALM_LUG = (W.ring_od / 2 + W.palm_gap, W.ring_od / 2 + W.palm_gap + W.lug_t)  # palm lugs |y|
+FLEX_DISC_T = 4.5
+FLEX_LOOP_Y = -(PALM_LUG[1] + FLEX_DISC_T / 2)   # flexion pulley groove plane (palm fork, -y side)
+FLEX_STOP_X = (-16.0, -11.0)         # flexion-loop Bowden stops on the ring legs
+FLEX_STOP_Z = W.r_pulley + 0.25      # strand height (= groove radius)
+
+
 def wrist_ring() -> cq.Workplane:
-    r = cyl_x(W.ring_od / 2, -5.0, 5.0).cut(cyl_x(W.ring_id / 2, -6, 6))
+    """Cardan ring: deviation pins (z) run in the forearm fork, flexion pins (y) in the palm fork.
+
+    Carries (a) the Bowden stops of the flexion tendon loop on the -y side, so the loop does not
+    change length when the wrist deviates, and (b) the ball-stud ear of the deviation pushrod (+y).
+    The legs and the ear stay behind the ring (x < -4) and below the forearm lugs (|z| < FA_LUG[0]).
+    """
+    R = W.ring_od / 2
+    r = cyl_x(R, -5.0, 5.0).cut(cyl_x(W.ring_id / 2, -6, 6))
     r = r.edges().fillet(1.0)
+    x0, x1 = FLEX_STOP_X
+    zt = FA_LUG[0] - 0.4
+    for s in (1, -1):
+        za, zb = sorted((s * 7.5, s * zt))
+        arm = box(x0, -3.5, -PALM_LUG[0] + 0.5, -7.0, za, zb)          # behind the ring, inside the palm lug
+        # keep the arm in the rear sector (or close to the axis) so its flexion sweep stays out of the palm
+        arm = arm.intersect(sector_y(0.0, 120.0, 240.0, R=60.0).union(cyl_y(11.5, -BIG, BIG)))
+        zc, zd = sorted((s * 12.4, s * zt))
+        leg = box(x0, x1, FLEX_LOOP_Y - 3.6, -PALM_LUG[0] + 0.5, zc, zd)  # out past the palm lug, at the rear
+        r = r.union(arm.union(leg).edges("|Z").fillet(1.0))
+    ex, ey, ez = DEV_EAR
+    ear = box(ex - 3.5, -3.5, ey - 3.0, ey + 2.8, 2.0, ez).edges("|Z").fillet(1.0)
+    ear = ear.union(box(-8.0, -3.5, W.ring_id / 2 - 1.0, ey + 2.8, 2.0, ez))      # web onto the ring
+    r = r.union(ear)
+    r = r.cut(cyl_x(W.ring_id / 2, -20, 6))                       # keep the sheath bore clear
+    for s in (1, -1):
+        z = s * FLEX_STOP_Z
+        r = r.cut(cyl_x(P.SHEATH_OD / 2 + 0.03, x0 - 1, x0 + 4.0, y=FLEX_LOOP_Y, z=z))   # sheath pocket
+        r = r.cut(cyl_x(P.TENDON_HOLE / 2, x0 - 1, x1 + 1, y=FLEX_LOOP_Y, z=z))          # strand exit
+    r = r.cut(cyl_z(1.25, 2.5, ez + 1, x=ex, y=ey))               # M3 ball stud, tapped 2.5
     r = r.cut(cyl_y((W.pin_d - 0.1) / 2, -BIG, BIG))       # flexion pins (press in ring)
     r = r.cut(cyl_z((W.pin_d - 0.1) / 2, -BIG, BIG))       # deviation pins (press in ring)
     return r
 
 
 def forearm_wrist_fork() -> cq.Workplane:
-    lug_in = W.ring_od / 2 + 0.6
-    lug_out = lug_in + 6.5
+    lug_in, lug_out = FA_LUG
+    lr = W.lug_r
     flange = box(FRONT_X - 6.0, FRONT_X, -40.0, 40.0, -30.0, 30.0).edges("|X").fillet(8.0)
     out = flange
     for s in (1, -1):
         z0, z1 = sorted((s * lug_in, s * lug_out))
-        lug = box(FRONT_X - 1.0, 0.0, -9.0, 9.0, z0, z1).union(cyl_z(9.0, z0, z1))
+        # behind the boss the lug narrows to |y| <= 5 so the deviated lug clears the palm at full extension
+        lug = box(FRONT_X - 1.0, -16.0, -lr, lr, z0, z1).union(box(-16.5, 0.0, -5.0, 5.0, z0, z1)) \
+            .union(cyl_z(lr, z0, z1))
+        # flare into the flange (gusset) for stiffness
+        g0, g1 = sorted((s * lug_in, s * 30.0))
+        lug = lug.union(box(FRONT_X - 1.0, FRONT_X + 6.0, -lr - 4, lr + 4, g0, g1))
         out = out.union(lug)
-    out = out.cut(cyl_x(12.5, FRONT_X - 8, FRONT_X + 1))                      # sheath bundle
+    out = out.cut(cyl_x(W.ring_id / 2 + 0.5, FRONT_X - 8, FRONT_X + 1))      # sheath bundle
     out = out.cut(cyl_z((W.pin_d + 0.25) / 2, -BIG, BIG))                      # running fit on dev pins
-    for s in (1, -1):                                                            # pushrod windows
-        out = out.cut(box(FRONT_X - 8, FRONT_X + 1, s * 26.0 - 10.0, s * 26.0 + 10.0, 2.0, 24.0)
-                      .edges("|X").fillet(3.0))
+    for w in wrist_windows(FRONT_X - 8, FRONT_X + 7):                         # pushrod / flex-stop windows
+        out = out.cut(w)
     for y in (-32.0, 32.0):
         for z in (-22.0, 22.0):
             out = out.cut(cyl_x(1.7, FRONT_X - 7, FRONT_X + 1, y=y, z=z))       # M3 into front tray inserts
             out = out.cut(cyl_x(3.0, FRONT_X - 7, FRONT_X - 3.5, y=y, z=z))
     return out
+
+
+def wrist_windows(x0: float, x1: float) -> List[cq.Workplane]:
+    """Openings in the wrist fork flange / tray front: +y deviation pushrod, -y flexion stops + sheaths
+    (the ring bracket swings into the flange plane at full deviation)."""
+    return [box(x0, x1, 12.0, 37.0, -8.0, 24.0).edges("|X").fillet(3.0),
+            box(x0, x1, -38.0, -12.0, -18.6, 18.6).edges("|X").fillet(3.0)]
 
 
 # ----------------------------------------------------------------------------- forearm trays
@@ -89,8 +126,7 @@ def forearm_cavity() -> List[cq.Workplane]:
     floor = box(-BIG, BIG, -BIG, BIG, -BIG, FA.floor_z + 2.4)
     cuts.append(inner.cut(floor))
     cuts.append(cyl_x(12.5, FRONT_X - 1, FRONT_X + wall + 1))                  # bundle exit
-    for s in (1, -1):
-        cuts.append(box(FRONT_X - 1, FRONT_X + wall + 1, s * 26 - 10, s * 26 + 10, 2.0, 24.0))
+    cuts += wrist_windows(FRONT_X - 1, FRONT_X + wall + 1)
     cuts.append(cyl_x(4.0, REAR_X - 1, REAR_X + wall + 1, y=0.0, z=-8.0))     # power / bus cable gland
     return cuts
 
@@ -138,6 +174,12 @@ def forearm_body() -> cq.Workplane:
         for y in (-22.0, 22.0):
             body = body.union(cyl_z(5.5, FA.floor_z + 1, FA.floor_z + 9, x=x, y=y).intersect(forearm_outer()))
             body = body.cut(cyl_z(2.8, -BIG, FA.floor_z + 8.0, x=x, y=y))
+    # left-shoulder interface on the dorsal cover (the holding arm is semi-supinated): 4 x M4 heat-set
+    # (OD 5.6, 5.7 long) in short bosses hanging from the cover roof, same pattern as the tray
+    for x in (-205.0, -245.0):
+        for y in (-22.0, 22.0):
+            body = body.union(cyl_z(5.0, 24.0, BIG, x=x, y=y).intersect(forearm_outer()))
+            body = body.cut(cyl_z(2.8, 25.0, BIG, x=x, y=y))
     # tray <-> cover screw columns (M3) in the four corners of each tray half
     for x in (FRONT_X - 12.0, FA.split_x + 12.0, FA.split_x - 12.0, REAR_X + 12.0):
         for y in (-38.0, 38.0):
@@ -247,7 +289,6 @@ def stand_base() -> cq.Workplane:
 TILT_R = 14.0                      # radius of the tilt index holes around the hinge axis
 
 
-BALL_D = 40.0
 BALL_Z_ABOVE_COLUMN = 22.0          # ball centre above the column top (left, manual stand)
 
 
@@ -255,31 +296,6 @@ def stand_column(height: float = STAND_H) -> cq.Workplane:
     """Tube column; spigot fits the base socket.  Left stand: ball-head cup on top."""
     c = cyl_z(25.0, 0, height).cut(cyl_z(19.0, 3.0, height + 1))
     return c
-
-
-def ball_head_cup() -> cq.Workplane:
-    """Lockable 40 mm ball-head socket (M6 clamp screw + TPU friction liner), sits on the column."""
-    zc = BALL_Z_ABOVE_COLUMN
-    c = cyl_z(28.0, 0, zc + 8.0).union(cyl_z(18.9, -15.0, 0.0))           # spigot into the column
-    c = c.cut(cq.Workplane().add(cq.Solid.makeSphere(BALL_D / 2 + 1.0, pnt=cq.Vector(0, 0, zc))))
-    c = c.cut(cyl_z(BALL_D / 2 - 2.0, zc, BIG))                         # opening (neck up to 70 deg)
-    c = c.cut(box(-8.0, 8.0, 0, BIG, zc - 4.0, BIG))                     # tilt slot for the neck
-    c = c.cut(cyl_y(3.1, -BIG, 0, z=zc - 4.0))                          # M6 clamp screw (brass insert)
-    return c
-
-
-def stand_saddle(face: str = "ventral", with_ball: bool = True) -> cq.Workplane:
-    """Forearm saddle: 4 x M4 into the forearm inserts, neck and 40 mm ball (left stand)."""
-    z0 = FA.floor_z
-    xa = -225.0
-    s = box(-253, -197, -30, 30, z0 - 6, z0).edges("|Z").fillet(5)
-    if with_ball:
-        s = s.union(cyl_z(8.0, z0 - 26, z0 - 5, x=xa))
-        s = s.union(cq.Workplane().add(cq.Solid.makeSphere(BALL_D / 2, pnt=cq.Vector(xa, 0, z0 - 26))))
-    for x in (-205.0, -245.0):
-        for y in (-22.0, 22.0):
-            s = s.cut(cyl_z(2.2, z0 - 7, z0 + 1, x=x, y=y)).cut(cyl_z(4.0, z0 - 7, z0 - 3.5, x=x, y=y))
-    return s
 
 
 # ----------------------------------------------------------------------------- right powered shoulder
@@ -326,6 +342,12 @@ def shoulder_turret() -> cq.Workplane:
     # pitch servo plate on the +y cheek, shaft along y, pinion meshing the saddle sector
     t = t.union(box(-30.0 - SL, -10.0, 27.0, 31.0, 20.0, TURRET_AXIS_H + 20.0))
     t = t.cut(cyl_y(12.0, 16.0, 32.0, x=-CENTRE_D, z=TURRET_AXIS_H))       # pinion window through the cheek
+    # gravity-compensation spring anchor: clevis + 3 mm pin at spring_A
+    ax, az = P.SHOULDER.spring_A
+    for s in (1, -1):
+        y0, y1 = sorted((s * 5.5, s * 8.5))
+        t = t.union(box(ax - 6, ax + 6, y0, y1, 19.0, TURRET_AXIS_H + az + 5.0).edges("|Y").fillet(2.0))
+    t = t.cut(cyl_y(1.55, -9.5, 9.5, x=ax, z=TURRET_AXIS_H + az))
     return t
 
 
@@ -339,7 +361,15 @@ def shoulder_saddle() -> cq.Workplane:
 
     Modelled in the shoulder pitch frame: pitch axis = y through the origin, forearm attaches above.
     """
-    lug = box(-25, 25, -9.0, 9.0, 0, 30).union(cyl_y(25.0, -9.0, 9.0))
+    lug = box(-14, 25, -9.0, 9.0, 0, 30).union(cyl_y(14.0, -9.0, 9.0))
+    # gravity-compensation spring arm: clevis plates reaching back to spring_B (pin 3 mm)
+    bx, bz = P.SHOULDER.spring_B
+    for sgn in (1, -1):
+        y0, y1 = sorted((sgn * 5.5, sgn * 9.0))
+        arm = (cq.Workplane("XZ").polyline([(-12.0, 0.0), (-12.0, 24.0), (bx - 5.0, bz + 6.0), (bx - 5.0, bz - 6.0),
+                                             (-14.0, -8.0)]).close().extrude(y1 - y0).translate((0, y1, 0)))
+        lug = lug.union(arm)
+    lug = lug.cut(cyl_y(1.55, -10, 10, x=bx, z=bz))
     sector = involute_gear(GEAR_M, GEAR_T, 7.0).translate((0, 0, -0.2))
     sector = place(sector, _rx90()).translate((0, 9.0, 0))
     sector = sector.intersect(box(-BIG, BIG, -BIG, BIG, -BIG, 18.0))
@@ -347,7 +377,7 @@ def shoulder_saddle() -> cq.Workplane:
     lug = lug.cut(cyl_y(4.05, -BIG, BIG))
     plate = box(-40, 40, -30, 30, 30, 36).edges("|Z").fillet(6)
     s = lug.union(plate)
-    for x in (-20.0, 20.0):
+    for x in (-32.0, -20.0, 20.0, 32.0):         # +-20: right wedge through-bolts, +-32: left wedge bolts
         for y in (-22.0, 22.0):
             s = s.cut(cyl_z(2.2, 25, 37, x=x, y=y))
     return s
@@ -380,6 +410,34 @@ def roll_wedge(roll_deg: float) -> cq.Workplane:
     for x in (-20.0, 20.0):
         for y in (-22.0, 22.0):
             w = w.cut(cyl_z(2.2, -1, 60, x=x, y=y))
+    return w
+
+
+def roll_wedge_left(roll_deg: float, face_z: float) -> cq.Workplane:
+    """Left (holding) arm roll wedge: saddle plate below, conformal seat for the dorsal cover above.
+
+    Built in the saddle frame (z = 0 on the saddle plate top).  The forearm sits on the plane
+    z = mid + y tan(roll) (plate frame tr(0,0,mid) rx(roll)); the cover's curved roof is subtracted so
+    it seats over its whole footprint.  Assembly: 4 x M4 along the seat normal (x = +-20) from below up
+    into the cover inserts (heads in counterbores that open on the wedge's bottom / +y side), then the
+    wedge + forearm onto the saddle with 4 x M4 from under the saddle plate into heat-set inserts in the
+    wedge bottom (x = +-32).
+    """
+    from ..model.kinematics import rx, tr as _tr
+    from ..model.scene import FLIP_X, wedge_mid
+    mid = wedge_mid(roll_deg)
+    Pl = _tr(0, 0, mid) @ rx(roll_deg)
+    w = place(box(-40, 40, -40, 40, -80, 3.0), Pl).intersect(box(-40, 40, -30, 30, 0, BIG))
+    w = w.edges("|Z").fillet(4.0)
+    w = w.cut(place(forearm_outer(), Pl @ _tr(225.0, 0, face_z) @ FLIP_X))
+    for x in (-32.0, 32.0):
+        for y in (-22.0, 22.0):
+            w = w.cut(cyl_z(2.8, -1, 8.0, x=x, y=y))            # M4 heat-set insert, 8 deep
+    for x in (-20.0, 20.0):
+        for y in (-22.0, 22.0):
+            # seat-normal screw: clearance hole through, head counterbore from the bottom up to 8 mm under the seat
+            w = w.cut(place(cyl_z(2.2, -80, 5.0, x=x, y=y), Pl))
+            w = w.cut(place(cyl_z(4.2, -80, -8.0, x=x, y=y), Pl))
     return w
 
 
@@ -454,7 +512,8 @@ def phone_bumper() -> cq.Workplane:
     """TPU bumper with four ArUco 'ears' beyond the phone ends (fingers keep the long sides)."""
     Wp, Hp, Tp = P.PHONE.body
     r = P.PHONE.corner_r
-    outer = cq.Workplane("XY").rect(Wp + 2.4, Hp + 2.4).extrude(Tp + 1.2).edges("|Z").fillet(r + 1.2).translate((0, 0, -Tp - 0.6))
+    bw = P.BUMPER_WALL
+    outer = cq.Workplane("XY").rect(Wp + 2 * bw, Hp + 2 * bw).extrude(Tp + 2.0).edges("|Z").fillet(r + bw).translate((0, 0, -Tp - 1.0))
     inner = cq.Workplane("XY").rect(Wp, Hp).extrude(Tp).edges("|Z").fillet(r).translate((0, 0, -Tp))
     lip = cq.Workplane("XY").rect(Wp - 3.0, Hp - 3.0).extrude(5).edges("|Z").fillet(r - 1.5).translate((0, 0, -1))
     b = outer.cut(inner).cut(lip)
@@ -465,4 +524,65 @@ def phone_bumper() -> cq.Workplane:
             x0, x1 = sorted((sx * (Wp / 2 - 2.0), sx * (Wp / 2 - 2.0 - tag)))
             y0, y1 = sorted((sy * (Hp / 2 + 0.6), sy * (Hp / 2 + 0.6 + tag)))
             b = b.union(box(x0, x1, y0, y1, -2.2, 0.6))
+    # USB-C port window at the bottom edge centre: the magnetic charging head (9 mm round) seats on the
+    # magnetic tip through it (window 13 x 7.4 mm, centred on mid-thickness)
+    b = b.cut(box(-6.5, 6.5, -Hp / 2 - 5.0, -Hp / 2 + 1.0, -Tp / 2 - 3.7, -Tp / 2 + 3.7))
     return b
+
+
+# ----------------------------------------------------------------------------- charging cable
+def charger_sleeve() -> cq.Workplane:
+    """Grip flag for the round magnetic USB-C head (TPU 95A, printed flat on the flag face).
+
+    Modelled in the head frame (z = head axis toward the magnet face, origin at the face): a tube that
+    clamps the head body (split, M2 pinch screw), and a flag PINCH_GAP thick whose mid-plane holds the
+    thumb-index pinch point (model.charger.grip_point_in_head).  The cable leaves the head's back through
+    a hole in the flag, clear of the pad contact zone.
+    """
+    from ..model import charger as CH
+    import numpy as _np
+    g = CH.grip_point_in_head()                    # pinch point, head frame
+    H0 = CH.head_in_palm(0.0)
+    a_h = H0[:3, :3].T @ CH._PINCH[1]              # pinch axis (flag normal) in the head frame
+    w_h = (_np.array([0, 0, 1.0]) - _np.sin(_np.radians(CH.SLEEVE_TILT)) * a_h) / _np.cos(_np.radians(CH.SLEEVE_TILT))
+    w_h /= _np.linalg.norm(w_h)
+    v_h = _np.cross(a_h, w_h)
+    # flag: plate in the (w, v) plane through g, from 9 mm behind the pinch point to the tube
+    F = _np.eye(4)
+    F[:3, 0], F[:3, 1], F[:3, 2], F[:3, 3] = w_h, v_h, a_h, g
+    t = CH.PINCH_GAP / 2
+    flag = place(box(-9.0, CH.FLAG_REACH, -7.0, 7.0, -t, t).edges("|Z").fillet(3.0), F)
+    tube_len = 18.0
+    tube = cyl_z(CH.HEAD_D / 2 + 2.2, -CH.HEAD_FWD - tube_len / 2 - 2.0, -2.0)
+    body = flag.union(tube)
+    body = body.cut(cyl_z(CH.HEAD_D / 2 + 0.15, -CH.HEAD_L - 1.0, 1.0))          # head body, snug fit
+    body = body.cut(cyl_z(2.6, -60.0, -CH.HEAD_L + 2.0))                           # cable + strain relief
+    body = body.cut(box(-0.6, 0.6, 0.0, 10.0, -CH.HEAD_FWD - tube_len, -1.0))      # clamp split
+    body = body.cut(cyl_x(1.1, -20, 20, y=CH.HEAD_D / 2 + 1.2, z=-CH.HEAD_FWD - 4.0))   # M2 pinch screw
+    return body
+
+
+def charger_dock() -> cq.Workplane:
+    """Cable dock: base plate (4 x M4 into the board), post and an angled cup with a steel disc at the
+    bottom (holds the head by its magnet).  Modelled in the workcell frame, origin moved to the base
+    centre under the cup."""
+    from ..model import charger as CH
+    H = CH.DOCK_HEAD
+    bx, by = float(H[0, 3]), float(H[1, 3])
+    L = np.eye(4)
+    L[:3, 3] = (-bx, -by, 0.0)
+    Hl = L @ H                                     # head pose relative to the base centre
+    cup = place(cyl_z(CH.HEAD_D / 2 + 3.0, -4.0, 9.0), Hl)                    # around the face end
+    cup = cup.cut(place(cyl_z(CH.HEAD_D / 2 + 0.6, -20.0, 0.0), Hl))         # head pocket (face at 0)
+    cup = cup.cut(place(cyl_z(5.1, 0.0, 1.2), Hl))                            # 10 x 1 mm steel disc
+    cup = cup.cut(place(cyl_z(CH.HEAD_D / 2 + 2.0, -12.0, -3.0), Hl).cut(place(cyl_z(CH.HEAD_D / 2 + 0.6, -12.0, -3.0), Hl)))
+    zc = float(Hl[2, 3])
+    post = cyl_z(7.0, 4.0, zc - 2.0)
+    base = box(-30, 30, -30, 30, 0, 6.0).edges("|Z").fillet(6.0)
+    for x in (-21.0, 21.0):
+        for y in (-21.0, 21.0):
+            base = base.cut(cyl_z(2.2, -1, 7, x=x, y=y)).cut(cyl_z(4.0, 3.5, 7, x=x, y=y))
+    d = base.union(post).union(cup)
+    # keep the pocket open where the post meets the cup
+    d = d.cut(place(cyl_z(CH.HEAD_D / 2 + 0.6, -20.0, 0.0), Hl))
+    return d

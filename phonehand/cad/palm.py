@@ -22,10 +22,15 @@ PALM_X0 = 12.0          # back face (wrist fork flange bolts here)
 
 # SCS0009 envelope (L x W x H) with the output shaft along +x when lying in the palm
 SERVO_POCKET = (25.8, 23.8, 12.7)
-ABD_SERVOS = {           # centre of the servo body in the palm frame (right hand)
-    "index": (42.0, 21.0, 6.6),
-    "little": (30.0, -21.5, 6.6),
+# centre of the servo body in the palm frame (right hand), yaw about z (deg), and the side (+/-1, local y)
+# of the output shaft.  The shaft points along local +x; the 8 mm horn arm hangs down (-z) so its ball
+# moves along local y, and a 1.5 mm pushrod runs (mostly along y) up to the 12 mm lever on the yoke.
+ABD_SERVOS = {
+    "index": (42.0, 21.0, 6.6, 0.0, -1.0),
+    "little": (38.0, -8.5, 6.6, -30.0, 1.0),
 }
+HORN_ARM = 8.0
+LEVER_ARM = 12.0
 
 
 def outer_shape() -> cq.Workplane:
@@ -57,12 +62,16 @@ def finger_pockets(name: str) -> List[cq.Workplane]:
     s = fk.s
     jm = s.joints[0]
     a = s.abd_offset
-    wy = s.segments[0].w0
-    rear = a + (16.5 if s.abd_actuated else 7.0)
-    env = box(-rear, jm.R + 3.0, -(wy / 2 + 0.8), wy / 2 + 0.8, -(YOKE_HZ / 2 + 0.7), YOKE_HZ / 2 + 0.7)
-    sweep = flex_sweep(jm.R, s.segments[0].h0, wy, jm.lo, jm.hi)
+    wy = s.yoke_w + 1.0
+    env = box(-(a + 7.0), jm.R + 3.0, -(wy / 2 + 0.8), wy / 2 + 0.8, -(YOKE_HZ / 2 + 0.7), YOKE_HZ / 2 + 0.7)
+    if s.abd_actuated:
+        # pushrod lever on the dorsal top of the yoke (see hand_parts.mcp_yoke), + pushrod end clearance
+        side = 1.0 if name == "index" else -1.0
+        yl = side * (s.yoke_w / 2 - 5.0)
+        env = env.union(box(-(a + 16.0), -(a + 3.0), yl - 3.4, yl + 3.4, 6.0, YOKE_HZ / 2 + 0.7))
+    sweep = flex_sweep(jm.R, s.segments[0].h0, s.segments[0].w0 + 1.0, jm.lo, jm.hi)
     out = []
-    samples = np.linspace(s.abd_lo, s.abd_hi, 3) if s.abd_actuated else [0.0]
+    samples = np.linspace(s.abd_lo, s.abd_hi, 6) if s.abd_actuated else [0.0]
     for ab in samples:
         T = fk.base() @ rz(ab) @ tr(a)
         out.append(place(env, T))
@@ -72,8 +81,7 @@ def finger_pockets(name: str) -> List[cq.Workplane]:
     c, ax = B[:3, 3], B[:3, 2]
     out.append(rod(c - ax * 40, c + ax * 40, P.PIN_HOLE_PRESS / 2))
     if not s.abd_actuated:
-        lock = (B @ np.array([-4.0 + 0.0, wy / 2 - 3.0, 0, 1]))[:3]
-        lock = (B @ tr(a) @ np.array([-(a + 4.0), wy / 2 - 3.0, 0, 1]))[:3]
+        lock = (B @ tr(a) @ np.array([-(a + 4.0), s.yoke_w / 2 - 3.0, 0, 1]))[:3]
         out.append(rod(lock - ax * 40, lock + ax * 40, 1.05))
     # tendon tunnel from the sheath bar to the yoke slot (behind the hinge)
     slot_rear = (B @ np.array([-8.0, 0, 0, 1]))[:3]
@@ -81,19 +89,28 @@ def finger_pockets(name: str) -> List[cq.Workplane]:
     return out
 
 
-def thumb_pockets() -> List[cq.Workplane]:
+def thumb_pockets(yoke_only: bool = False) -> List[cq.Workplane]:
     tk = ThumbKin()
     T_ = P.THUMB
     j = cmc_joint_spec()
     a = T_.abd_offset
     wy = T_.segments[0].w0 + 2.0
-    env = box(-(a + 7.0), j.R + 3.0, -(wy / 2 + 0.8), wy / 2 + 0.8, -13.8, 13.8)
+    from .hand_parts import CMC_BOSS_R, CMC_STEP_X, CMC_TOP_REAR
+    c_ = 0.8
+    env = box(-a - c_, j.R + 3.0, -(wy / 2 + c_), wy / 2 + c_, -13.8, 13.8)
+    env = env.cut(box(-a - 12, -a + CMC_STEP_X - c_, -wy, wy, CMC_TOP_REAR + c_, 20))
+    env = env.union(cyl_z(CMC_BOSS_R + c_, -13.8, CMC_TOP_REAR + c_, x=-a))
+    # abduction pulley sector under the yoke (r = abd_r_pulley + 0.9, z -13..-9.8): turns about this axis
+    env = env.union(cyl_z(T_.abd_r_pulley + 0.9 + c_, -13.8, -13.0 + 3.2 + c_, x=-a))
     sweep = flex_sweep(j.R, T_.segments[0].h0, wy, T_.cmc_flex[0], T_.cmc_flex[1])
     out = []
-    for ab in np.linspace(T_.cmc_abd[0], T_.cmc_abd[1], 6):
+    for ab in np.linspace(T_.cmc_abd[0], T_.cmc_abd[1], 11):
         T = tk.base() @ rz(ab) @ tr(a)
         out.append(place(env, T))
-        out.append(place(sweep, T))
+        if not yoke_only:
+            out.append(place(sweep, T))
+    if yoke_only:
+        return out
     B = tk.base()
     c, ax = B[:3, 3], B[:3, 2]
     out.append(rod(c - ax * 45, c + ax * 45, P.PIN_HOLE_PRESS / 2))
@@ -106,26 +123,45 @@ def sheath_fan() -> List[cq.Workplane]:
     fan = (cq.Workplane("XY").polyline([(PALM_X0 - 1, -10.0), (PALM_X0 - 1, 10.0), (44.0, 30.0), (52.0, 30.0),
                                          (52.0, -30.0), (44.0, -30.0)]).close()
            .extrude(7.0).translate((0, 0, -11.5)))
-    bar_slot = box(44.0, 51.0, -31.0, 31.0, -13.5, -3.0)        # sheath-stop bar seat
+    bar_slot = box(44.0, 51.0, -32.0, 32.0, -13.5, -3.0)        # sheath-stop bar seat
     wrist_hole = cyl_x(11.0, PALM_X0 - 2, PALM_X0 + 10, z=-4.0)
     return [fan, bar_slot, wrist_hole]
+
+
+def _servo_T(name: str) -> np.ndarray:
+    from ..model.kinematics import rz as _rz
+    x, y, z, yaw, _ = ABD_SERVOS[name]
+    return tr(x, y, z) @ _rz(yaw)
+
+
+def horn_ball(name: str) -> np.ndarray:
+    L, W, H = SERVO_POCKET
+    side = ABD_SERVOS[name][4]
+    return (_servo_T(name) @ np.array([L / 2 + 3.0, side * 6.0, -HORN_ARM, 1.0]))[:3]
+
+
+def lever_ball(name: str, abd: float = 0.0) -> np.ndarray:
+    fk = FingerKin(P.FINGERS[name])
+    s = fk.s
+    a = s.abd_offset
+    side = 1.0 if name == "index" else -1.0
+    T = fk.base() @ rz(abd) @ tr(a)
+    return (T @ np.array([-(a + LEVER_ARM), side * (s.yoke_w / 2 - 5.0), 8.65, 1.0]))[:3]
 
 
 def servo_bays() -> List[cq.Workplane]:
     out = []
     L, W, H = SERVO_POCKET
-    for name, (x, y, z) in ABD_SERVOS.items():
-        out.append(box(x - L / 2, x + L / 2, y - W / 2, y + W / 2, z - H / 2, z + H / 2))
-        out.append(cyl_x(11.5, x + L / 2 - 0.5, x + L / 2 + 5.0, y=y + 6.0, z=z))    # horn sweep (shaft offset)
-        out.append(cyl_x(2.3, x - L / 2 - 6, x - L / 2 + 0.5, y=y, z=z - 2))          # cable exit
-    return out
-
-
-def wrist_mount_holes() -> List[cq.Workplane]:
-    out = []
-    for y in (-17.0, 17.0):
-        for z in (-9.0, 9.0):
-            out.append(cyl_x(1.8, PALM_X0 - 1, PALM_X0 + 6.0, y=y, z=z))   # M2.5 heat-set insert, OD 3.6
+    for name, (x, y, z, yaw, side) in ABD_SERVOS.items():
+        T = _servo_T(name)
+        loc = [box(-L / 2, L / 2, -W / 2, W / 2, -H / 2, H / 2),
+               cyl_x(5.5, L / 2 - 0.5, L / 2 + 5.5, y=side * 6.0),                                   # horn hub
+               box(L / 2 - 0.5, L / 2 + 5.5, side * 6.0 - 7.0, side * 6.0 + 7.0, -(HORN_ARM + 3.5), 0.0),  # arm swing
+               cyl_x(2.3, -L / 2 - 6, -L / 2 + 0.5, z=-2.0)]                                         # cable exit
+        out += [place(c, T) for c in loc]
+        lb = [lever_ball(name, ab) for ab in (P.FINGERS[name].abd_lo, P.FINGERS[name].abd_hi)]
+        for p in lb:
+            out.append(rod(horn_ball(name), p, 3.0, ext=1.0))                                         # pushrod channel
     return out
 
 
@@ -179,7 +215,8 @@ def palm_body() -> cq.Workplane:
     cuts += thumb_pockets()
     cuts += sheath_fan()
     cuts += servo_bays()
-    cuts += wrist_mount_holes()
+    cuts += wrist_keepout()
+    cuts += lug_pockets()
     for c in cuts:
         body = body.cut(c)
     return keep_largest(body, "palm_body", FRAGMENT_LOG)
@@ -194,19 +231,31 @@ def split(body: cq.Workplane) -> Tuple[cq.Workplane, cq.Workplane]:
         # M2x8 from the palm (palmar side) into M2 heat-set inserts (OD 3.2, L 3) in the dorsal body
         up = up.cut(cyl_z(1.6, SPLIT_Z - 1, SPLIT_Z + 4.5, x=x, y=y))
         dn = dn.cut(cyl_z(1.1, SPLIT_Z - 3.5, SPLIT_Z + 1, x=x, y=y)).cut(cyl_z(2.1, -BIG, SPLIT_Z - 3.0, x=x, y=y))
+    for h in lug_screw_holes("dorsal"):
+        up = up.cut(h)
+    for h in lug_screw_holes("palmar"):
+        dn = dn.cut(h)
+    for y in BAR_SCREWS_Y:
+        # sheath-stop bar: M2x16 from the palm side, through the bar, self-tapping into the dorsal body
+        up = up.cut(cyl_z(0.8, -4.0, 3.0, x=BAR_SCREW_X, y=y))
+        dn = dn.cut(cyl_z(1.1, -BIG, SPLIT_Z + 1, x=BAR_SCREW_X, y=y)).cut(cyl_z(2.1, -BIG, -15.0, x=BAR_SCREW_X, y=y))
     return keep_largest(up, "palm_dorsal", FRAGMENT_LOG), keep_largest(dn, "palm_palmar", FRAGMENT_LOG)
+
+
+BAR_SCREW_X = 47.5
+BAR_SCREWS_Y = (-29.6, 29.6)
 
 
 def sheath_stop_bar(n_holes: Dict[str, int] = None) -> cq.Workplane:
     """Removable bar with Bowden sheath stops: 2.05 mm pockets 6 mm deep + 1.2 mm tendon holes."""
-    bar = box(44.3, 50.7, -30.6, 30.6, -13.2, -3.3).edges("|X").fillet(1.5)
-    ys = np.linspace(-27.5, 27.5, 12)
+    bar = box(44.3, 50.7, -31.6, 31.6, -13.2, -3.3).edges("|X").fillet(1.5)
+    ys = np.linspace(-26.0, 26.0, 12)
     for i, y in enumerate(ys):
         for z in (-10.6, -6.0):
             bar = bar.cut(cyl_x(P.SHEATH_OD / 2 + 0.03, 44.0, 44.3 + 6.0, y=float(y), z=z))
             bar = bar.cut(cyl_x(P.TENDON_HOLE / 2, 44.0, 51.5, y=float(y), z=z))
-    for y in (-29.3, 29.3):
-        bar = bar.cut(cyl_z(0.9, -14, -2, x=47.5, y=y))
+    for y in BAR_SCREWS_Y:
+        bar = bar.cut(cyl_z(1.1, -14, -2, x=BAR_SCREW_X, y=y))
     return bar
 
 
@@ -218,33 +267,90 @@ def abd_servo_strap() -> cq.Workplane:
     return s
 
 
-def wrist_palm_fork() -> cq.Workplane:
-    """Palm side of the wrist cardan: lugs on the flexion axis (y) + flange + pushrod ball-stud ears."""
+# ----------------------------------------------------------------------------- wrist (palm side)
+# Palm-side "carpal" concavity: the forearm lugs and the cardan ring sweep this volume relative to the
+# palm over the full wrist ROM (flex -70..75 x dev -20..30).  Radii = swept maximum + 1 mm; the sweep is
+# recomputed and checked against the printed parts by analysis/interference.wrist_check.
+KEEP_R = 27.2            # |y| <= KEEP_Y: forearm lug bosses at full flexion / extension
+KEEP_Y = 17.5
+KEEP2_R = 23.5           # ulnar side, outside the palm lug: flexion-stop legs of the ring (dorsal/palmar only)
+KEEP2_Y = (-25.5, -17.5)
+LUG_ARM_X1 = 27.0        # palm lug arm length (x) — clamped between the palm halves
+LUG_SCREW_X = (16.5, 23.5)
+
+
+def wrist_keepout() -> List[cq.Workplane]:
+    from .lib import cyl_y
+    k = [cyl_y(KEEP_R, -KEEP_Y, KEEP_Y)]
+    yc, yh = 0.5 * (KEEP2_Y[0] + KEEP2_Y[1]), 0.5 * (KEEP2_Y[1] - KEEP2_Y[0])
+    for p0, p1 in ((35.0, 90.0), (-90.0, -35.0)):
+        k.append(sector_y(0.0, p0, p1, R=KEEP2_R, y_half=yh).translate((0, yc, 0)))
+    return k
+
+
+def lug_span(side: int) -> Tuple[float, float]:
+    from .arm_parts import PALM_LUG
+    return tuple(sorted((side * PALM_LUG[0], side * PALM_LUG[1])))
+
+
+def lug_pockets() -> List[cq.Workplane]:
+    """Seats for the two palm lugs (+0.2 mm) and the flexion pulley (cable clearance)."""
+    from .arm_parts import FLEX_DISC_T, PALM_LUG
+    from .lib import cyl_y
     W = P.WRIST
-    lug_in = W.ring_od / 2 + 0.6
-    lug_out = lug_in + 6.5
-    flange = box(PALM_X0 - 6.0, PALM_X0, -27.0, 27.0, -17.0, 15.0).edges("|X").fillet(5.0)
-    lugs = []
-    for s in (1, -1):
-        y0, y1 = sorted((s * lug_in, s * lug_out))
-        lug = box(-9.0, PALM_X0 - 5.0, y0, y1, -9.0, 9.0).union(cyl_y_local(9.0, y0, y1))
-        lugs.append(lug)
-    out = flange.union(union_all(lugs))
-    ears = []
-    for s in (1, -1):
-        ear = box(PALM_X0 - 6.0, PALM_X0, s * 18.0 - 5.0, s * 18.0 + 5.0, 13.0, 21.0).edges("|X").fillet(2.0)
-        ears.append(ear)
-    out = out.union(union_all(ears))
-    out = out.cut(cyl_x(11.0, PALM_X0 - 8, PALM_X0 + 1, z=-4.0))                 # sheath bundle
-    out = out.cut(cq.Workplane().add(cq.Solid.makeCylinder(W.pin_d / 2 - 0.05, 80, pnt=cq.Vector(0, -40, 0),
-                                                            dir=cq.Vector(0, 1, 0))))
-    for y in (-17.0, 17.0):
-        for z in (-9.0, 9.0):
-            out = out.cut(cyl_x(1.4, PALM_X0 - 7, PALM_X0 + 1, y=y, z=z))
-            out = out.cut(cyl_x(2.6, PALM_X0 - 7, PALM_X0 - 3.5, y=y, z=z))
-    for s in (1, -1):
-        out = out.cut(cyl_z(1.25, 12.0, 22.0, x=PALM_X0 - 3.0, y=s * 18.0))       # M3 ball stud (tapped 2.5)
+    lr = W.lug_r
+    out = []
+    for side in (1, -1):
+        ya, yb = lug_span(side)
+        out.append(box(-lr, LUG_ARM_X1 + 0.2, ya - 0.2, yb + 0.2, -lr - 0.2, lr + 0.2))
+        out.append(cyl_y(lr + 0.4, ya - 0.2, yb + 0.2))
+    out.append(cyl_y(W.r_pulley + 3.0, -PALM_LUG[1] - FLEX_DISC_T - 0.6, -PALM_LUG[1] + 0.2))
     return out
+
+
+def lug_screw_holes(part: str) -> List[cq.Workplane]:
+    """2 x M2.5x25 per lug, from the palmar face through the lug into the dorsal half (self-tapping)."""
+    out = []
+    for side in (1, -1):
+        ya, yb = lug_span(side)
+        y = 0.5 * (ya + yb)
+        for x in LUG_SCREW_X:
+            if part == "lug":
+                out.append(cyl_z(1.4, -BIG, BIG, x=x, y=y))
+            elif part == "dorsal":
+                out.append(cyl_z(1.05, -BIG, 13.0, x=x, y=y))
+            else:
+                out.append(cyl_z(1.4, -BIG, BIG, x=x, y=y))
+                out.append(cyl_z(2.6, -BIG, -12.0, x=x, y=y))
+    return out
+
+
+def wrist_palm_lug(side: int) -> cq.Workplane:
+    """Palm half of the wrist cardan (one per side): boss on the flexion pin + arm clamped in the palm.
+
+    The ulnar (-y) lug also carries the flexion pulley (groove radius W.r_pulley) of the wrist tendon loop.
+    """
+    from .arm_parts import FLEX_DISC_T, FLEX_LOOP_Y, PALM_LUG
+    from .lib import cyl_y
+    W = P.WRIST
+    lr = W.lug_r
+    ya, yb = lug_span(side)
+    lug = cyl_y(lr, ya, yb).union(box(0.0, LUG_ARM_X1, ya, yb, -lr, lr))
+    if side < 0:
+        y0 = -PALM_LUG[1] - FLEX_DISC_T
+        disc = cyl_y(W.r_pulley + 1.25, y0, -PALM_LUG[1] + 0.01)
+        gw = 1.6
+        disc = disc.cut(cyl_y(W.r_pulley + 3.0, FLEX_LOOP_Y - gw / 2, FLEX_LOOP_Y + gw / 2).cut(
+            cyl_y(W.r_pulley - 0.6, FLEX_LOOP_Y - gw, FLEX_LOOP_Y + gw)))
+        # anchor: the loop is one cable wrapped over the front; a crimp sits in a radial pocket at +x
+        disc = disc.cut(cyl_x(1.25, W.r_pulley - 4.0, W.r_pulley + 3.0, y=FLEX_LOOP_Y, z=0.0))
+        lug = lug.union(disc)
+    lug = lug.cut(cyl_y_local((W.pin_d + 0.25) / 2, -BIG, BIG))                 # running fit on the flex pin
+    for h in lug_screw_holes("lug"):
+        lug = lug.cut(h)
+    for env in thumb_pockets(yoke_only=True):                                     # CMC yoke swing clearance
+        lug = lug.cut(env)
+    return keep_largest(lug)
 
 
 def cyl_y_local(r, y0, y1, x=0.0, z=0.0):

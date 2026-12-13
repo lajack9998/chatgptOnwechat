@@ -20,7 +20,7 @@
    "right": "stl/right/index_proximal.stl",
    "left": "stl/left/index_proximal.stl"
   },
-  "build_s": 1.4
+  "build_s": 1.3
  },
  "index_middle": {
   "material": "PETG",
@@ -43,7 +43,7 @@
    "right": "stl/right/index_middle.stl",
    "left": "stl/left/index_middle.stl"
   },
-  "build_s": 1.2
+  "build_s": 0.8
  },
  "index_distal": {
   "material": "PETG",
@@ -53,20 +53,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 1845.1,
+  "volume_mm3": 1437.1,
   "bbox_mm": [
    24.0,
    16.1,
    12.7
   ],
-  "mass_g_est": 1.3,
+  "mass_g_est": 1.0,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "on its side (lateral face down), tree supports under the fork discs",
   "files": {
    "right": "stl/right/index_distal.stl",
    "left": "stl/left/index_distal.stl"
   },
-  "build_s": 1.9
+  "build_s": 2.8
  },
  "index_yoke": {
   "material": "PA12-CF",
@@ -76,13 +76,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 5865.4,
+  "volume_mm3": 4403.0,
   "bbox_mm": [
    34.7,
-   20.0,
+   16.5,
    21.0
   ],
-  "mass_g_est": 3.7,
+  "mass_g_est": 2.8,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flat side down (y), no supports",
   "files": {
@@ -99,20 +99,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 129.9,
+  "volume_mm3": 324.8,
   "bbox_mm": [
-   10.8,
-   12.9,
-   2.5
+   12.6,
+   15.9,
+   5.1
   ],
-  "mass_g_est": 0.2,
+  "mass_g_est": 0.4,
   "settings": "0.12 mm, 100% infill",
   "orient": "contact face up",
   "files": {
    "right": "stl/right/index_pad.stl",
    "left": "stl/left/index_pad.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "index_nail": {
   "material": "PLA",
@@ -122,20 +122,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 15.5,
+  "volume_mm3": 173.5,
   "bbox_mm": [
-   5.9,
-   8.5,
-   1.0
+   9.4,
+   11.4,
+   2.7
   ],
-  "mass_g_est": 0.0,
+  "mass_g_est": 0.2,
   "settings": "0.08 mm, 100%",
   "orient": "flat face down",
   "files": {
    "right": "stl/right/index_nail.stl",
    "left": "stl/left/index_nail.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "middle_proximal": {
   "material": "PETG",
@@ -158,7 +158,7 @@
    "right": "stl/right/middle_proximal.stl",
    "left": "stl/left/middle_proximal.stl"
   },
-  "build_s": 1.9
+  "build_s": 1.2
  },
  "middle_middle": {
   "material": "PETG",
@@ -181,7 +181,7 @@
    "right": "stl/right/middle_middle.stl",
    "left": "stl/left/middle_middle.stl"
   },
-  "build_s": 0.9
+  "build_s": 0.7
  },
  "middle_distal": {
   "material": "PETG",
@@ -191,20 +191,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 2254.0,
+  "volume_mm3": 1771.4,
   "bbox_mm": [
    26.3,
    17.0,
    13.4
   ],
-  "mass_g_est": 1.6,
+  "mass_g_est": 1.2,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "on its side (lateral face down), tree supports under the fork discs",
   "files": {
    "right": "stl/right/middle_distal.stl",
    "left": "stl/left/middle_distal.stl"
   },
-  "build_s": 2.1
+  "build_s": 2.9
  },
  "middle_yoke": {
   "material": "PA12-CF",
@@ -214,20 +214,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 6350.7,
+  "volume_mm3": 4812.7,
   "bbox_mm": [
    26.5,
-   21.0,
+   17.5,
    21.0
   ],
-  "mass_g_est": 4.0,
+  "mass_g_est": 3.0,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flat side down (y), no supports",
   "files": {
    "right": "stl/right/middle_yoke.stl",
    "left": "stl/left/middle_yoke.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.1
  },
  "middle_pad": {
   "material": "TPU-85A",
@@ -237,20 +237,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 147.1,
+  "volume_mm3": 377.8,
   "bbox_mm": [
-   11.9,
-   13.4,
-   2.5
+   14.0,
+   16.7,
+   5.3
   ],
-  "mass_g_est": 0.2,
+  "mass_g_est": 0.5,
   "settings": "0.12 mm, 100% infill",
   "orient": "contact face up",
   "files": {
    "right": "stl/right/middle_pad.stl",
    "left": "stl/left/middle_pad.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "middle_nail": {
   "material": "PLA",
@@ -260,20 +260,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 17.4,
+  "volume_mm3": 204.2,
   "bbox_mm": [
-   6.5,
-   8.7,
-   1.0
+   10.4,
+   11.8,
+   2.8
   ],
-  "mass_g_est": 0.0,
+  "mass_g_est": 0.3,
   "settings": "0.08 mm, 100%",
   "orient": "flat face down",
   "files": {
    "right": "stl/right/middle_nail.stl",
    "left": "stl/left/middle_nail.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.3
  },
  "ring_proximal": {
   "material": "PETG",
@@ -296,7 +296,7 @@
    "right": "stl/right/ring_proximal.stl",
    "left": "stl/left/ring_proximal.stl"
   },
-  "build_s": 1.9
+  "build_s": 1.4
  },
  "ring_middle": {
   "material": "PETG",
@@ -319,7 +319,7 @@
    "right": "stl/right/ring_middle.stl",
    "left": "stl/left/ring_middle.stl"
   },
-  "build_s": 1.2
+  "build_s": 0.8
  },
  "ring_distal": {
   "material": "PETG",
@@ -329,20 +329,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 1992.7,
+  "volume_mm3": 1557.1,
   "bbox_mm": [
    25.7,
    15.7,
    12.8
   ],
-  "mass_g_est": 1.4,
+  "mass_g_est": 1.1,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "on its side (lateral face down), tree supports under the fork discs",
   "files": {
    "right": "stl/right/ring_distal.stl",
    "left": "stl/left/ring_distal.stl"
   },
-  "build_s": 2.0
+  "build_s": 2.8
  },
  "ring_yoke": {
   "material": "PA12-CF",
@@ -352,13 +352,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 5463.3,
+  "volume_mm3": 4001.0,
   "bbox_mm": [
    25.7,
-   19.5,
+   16.0,
    21.0
   ],
-  "mass_g_est": 3.5,
+  "mass_g_est": 2.5,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flat side down (y), no supports",
   "files": {
@@ -375,20 +375,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 134.4,
+  "volume_mm3": 342.9,
   "bbox_mm": [
-   11.9,
-   12.3,
-   2.4
+   13.9,
+   15.4,
+   4.9
   ],
-  "mass_g_est": 0.2,
+  "mass_g_est": 0.4,
   "settings": "0.12 mm, 100% infill",
   "orient": "contact face up",
   "files": {
    "right": "stl/right/ring_pad.stl",
    "left": "stl/left/ring_pad.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "ring_nail": {
   "material": "PLA",
@@ -398,20 +398,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 16.1,
+  "volume_mm3": 183.9,
   "bbox_mm": [
-   6.5,
-   8.1,
-   0.9
+   10.3,
+   11.0,
+   2.7
   ],
-  "mass_g_est": 0.0,
+  "mass_g_est": 0.2,
   "settings": "0.08 mm, 100%",
   "orient": "flat face down",
   "files": {
    "right": "stl/right/ring_nail.stl",
    "left": "stl/left/ring_nail.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "little_proximal": {
   "material": "PETG",
@@ -434,7 +434,7 @@
    "right": "stl/right/little_proximal.stl",
    "left": "stl/left/little_proximal.stl"
   },
-  "build_s": 1.8
+  "build_s": 1.5
  },
  "little_middle": {
   "material": "PETG",
@@ -467,20 +467,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 1387.8,
+  "volume_mm3": 1064.5,
   "bbox_mm": [
    22.5,
    13.9,
    11.3
   ],
-  "mass_g_est": 1.0,
+  "mass_g_est": 0.7,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "on its side (lateral face down), tree supports under the fork discs",
   "files": {
    "right": "stl/right/little_distal.stl",
    "left": "stl/left/little_distal.stl"
   },
-  "build_s": 1.9
+  "build_s": 2.7
  },
  "little_yoke": {
   "material": "PA12-CF",
@@ -490,13 +490,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 4189.8,
+  "volume_mm3": 2906.1,
   "bbox_mm": [
    32.7,
-   17.0,
+   13.5,
    21.0
   ],
-  "mass_g_est": 2.7,
+  "mass_g_est": 1.8,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flat side down (y), no supports",
   "files": {
@@ -513,20 +513,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 106.6,
+  "volume_mm3": 259.9,
   "bbox_mm": [
-   10.5,
-   11.0,
-   2.2
+   12.1,
+   13.6,
+   4.4
   ],
-  "mass_g_est": 0.1,
+  "mass_g_est": 0.3,
   "settings": "0.12 mm, 100% infill",
   "orient": "contact face up",
   "files": {
    "right": "stl/right/little_pad.stl",
    "left": "stl/left/little_pad.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "little_nail": {
   "material": "PLA",
@@ -536,20 +536,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 13.0,
+  "volume_mm3": 135.2,
   "bbox_mm": [
-   5.8,
-   7.3,
-   0.9
+   9.0,
+   9.9,
+   2.3
   ],
-  "mass_g_est": 0.0,
+  "mass_g_est": 0.2,
   "settings": "0.08 mm, 100%",
   "orient": "flat face down",
   "files": {
    "right": "stl/right/little_nail.stl",
    "left": "stl/left/little_nail.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "thumb_metacarpal": {
   "material": "PETG",
@@ -572,7 +572,7 @@
    "right": "stl/right/thumb_metacarpal.stl",
    "left": "stl/left/thumb_metacarpal.stl"
   },
-  "build_s": 1.3
+  "build_s": 1.0
  },
  "thumb_proximal": {
   "material": "PETG",
@@ -595,7 +595,7 @@
    "right": "stl/right/thumb_proximal.stl",
    "left": "stl/left/thumb_proximal.stl"
   },
-  "build_s": 1.0
+  "build_s": 0.8
  },
  "thumb_distal": {
   "material": "PETG",
@@ -605,20 +605,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 4564.4,
+  "volume_mm3": 3765.0,
   "bbox_mm": [
    36.5,
    20.4,
    15.8
   ],
-  "mass_g_est": 3.2,
+  "mass_g_est": 2.6,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "on its side, tree supports under the fork discs",
   "files": {
    "right": "stl/right/thumb_distal.stl",
    "left": "stl/left/thumb_distal.stl"
   },
-  "build_s": 1.4
+  "build_s": 2.3
  },
  "thumb_cmc_yoke": {
   "material": "PA12-CF",
@@ -628,13 +628,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 12542.8,
+  "volume_mm3": 9914.2,
   "bbox_mm": [
    34.4,
    26.0,
    26.0
   ],
-  "mass_g_est": 7.9,
+  "mass_g_est": 6.3,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flat side down (y)",
   "files": {
@@ -651,20 +651,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 274.6,
+  "volume_mm3": 638.7,
   "bbox_mm": [
-   17.3,
-   16.2,
-   3.0
+   20.6,
+   19.7,
+   5.9
   ],
-  "mass_g_est": 0.3,
+  "mass_g_est": 0.8,
   "settings": "0.12 mm, 100% infill",
   "orient": "as modelled",
   "files": {
    "right": "stl/right/thumb_pad.stl",
    "left": "stl/left/thumb_pad.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "thumb_nail": {
   "material": "PLA",
@@ -674,20 +674,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 32.0,
+  "volume_mm3": 344.4,
   "bbox_mm": [
-   9.4,
-   10.8,
-   1.1
+   15.3,
+   14.1,
+   3.0
   ],
-  "mass_g_est": 0.0,
+  "mass_g_est": 0.4,
   "settings": "0.08 mm, 100%",
   "orient": "as modelled",
   "files": {
    "right": "stl/right/thumb_nail.stl",
    "left": "stl/left/thumb_nail.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "thenar_cover": {
   "material": "TPU-85A",
@@ -710,7 +710,7 @@
    "right": "stl/right/thenar_cover.stl",
    "left": "stl/left/thenar_cover.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.1
  },
  "palm_dorsal": {
   "material": "PETG",
@@ -720,20 +720,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 47284.4,
+  "volume_mm3": 42847.7,
   "bbox_mm": [
-   80.0,
-   85.0,
-   21.5
+   80.1,
+   84.9,
+   21.1
   ],
-  "mass_g_est": 21.0,
+  "mass_g_est": 19.0,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "split face down, tree supports in pockets",
   "files": {
    "right": "stl/right/palm_dorsal.stl",
    "left": "stl/left/palm_dorsal.stl"
   },
-  "build_s": 48.0
+  "build_s": 118.8
  },
  "palm_palmar": {
   "material": "PETG",
@@ -743,20 +743,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 22861.2,
+  "volume_mm3": 22324.6,
   "bbox_mm": [
-   69.1,
-   81.5,
+   68.0,
+   84.4,
    12.6
   ],
-  "mass_g_est": 11.6,
+  "mass_g_est": 11.3,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "split face down",
   "files": {
    "right": "stl/right/palm_palmar.stl",
    "left": "stl/left/palm_palmar.stl"
   },
-  "build_s": 0.5
+  "build_s": 0.8
  },
  "sheath_stop_bar": {
   "material": "PETG",
@@ -766,19 +766,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 3325.0,
+  "volume_mm3": 3426.0,
   "bbox_mm": [
    6.4,
-   61.2,
+   63.2,
    9.9
   ],
-  "mass_g_est": 3.4,
+  "mass_g_est": 3.5,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flat (x) face down",
   "files": {
    "common": "stl/common/sheath_stop_bar.stl"
   },
-  "build_s": 1.1
+  "build_s": 0.9
  },
  "abd_servo_strap": {
   "material": "PETG",
@@ -802,25 +802,49 @@
   },
   "build_s": 0.0
  },
- "wrist_palm_fork": {
+ "wrist_lug_radial": {
   "material": "PA12-CF",
   "qty": 1,
   "group": "hand",
-  "chiral": false,
+  "chiral": true,
   "solids": 1,
   "valid": true,
-  "watertight": false,
-  "volume_mm3": 11118.5,
+  "watertight": true,
+  "volume_mm3": 2645.0,
   "bbox_mm": [
-   21.0,
-   58.2,
-   36.0
+   34.0,
+   6.5,
+   14.0
   ],
-  "mass_g_est": 9.0,
+  "mass_g_est": 2.4,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
-  "orient": "flange face down",
+  "orient": "arm side face down (y)",
   "files": {
-   "common": "stl/common/wrist_palm_fork.stl"
+   "right": "stl/right/wrist_lug_radial.stl",
+   "left": "stl/left/wrist_lug_radial.stl"
+  },
+  "build_s": 0.3
+ },
+ "wrist_lug_ulnar": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "hand",
+  "chiral": true,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 5635.8,
+  "bbox_mm": [
+   42.2,
+   11.0,
+   30.5
+  ],
+  "mass_g_est": 5.2,
+  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "orient": "pulley face down (y)",
+  "files": {
+   "right": "stl/right/wrist_lug_ulnar.stl",
+   "left": "stl/left/wrist_lug_ulnar.stl"
   },
   "build_s": 0.4
  },
@@ -832,19 +856,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 10788.2,
+  "volume_mm3": 6818.5,
   "bbox_mm": [
-   10.0,
-   44.0,
-   44.0
+   21.0,
+   45.1,
+   33.4
   ],
-  "mass_g_est": 11.2,
+  "mass_g_est": 7.1,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flat face down",
   "files": {
    "common": "stl/common/wrist_ring.stl"
   },
-  "build_s": 0.3
+  "build_s": 0.7
  },
  "forearm_wrist_fork": {
   "material": "PA12-CF",
@@ -854,13 +878,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 27670.3,
+  "volume_mm3": 22771.7,
   "bbox_mm": [
-   41.0,
+   39.0,
    80.0,
    60.0
   ],
-  "mass_g_est": 19.1,
+  "mass_g_est": 15.7,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "flange face down",
   "files": {
@@ -876,7 +900,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 65080.5,
+  "volume_mm3": 65015.3,
   "bbox_mm": [
    140.0,
    90.2,
@@ -888,7 +912,7 @@
   "files": {
    "common": "stl/common/forearm_tray_front.stl"
   },
-  "build_s": 75.4
+  "build_s": 72.1
  },
  "forearm_tray_rear": {
   "material": "PETG",
@@ -898,7 +922,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 56323.7,
+  "volume_mm3": 56324.2,
   "bbox_mm": [
    99.0,
    90.2,
@@ -920,7 +944,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 43738.5,
+  "volume_mm3": 43728.5,
   "bbox_mm": [
    140.0,
    90.1,
@@ -942,7 +966,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 36648.7,
+  "volume_mm3": 36652.9,
   "bbox_mm": [
    99.0,
    90.0,
@@ -1002,7 +1026,7 @@
  },
  "capstan": {
   "material": "PA12-CF",
-  "qty": 12,
+  "qty": 13,
   "group": "arm",
   "chiral": false,
   "solids": 1,
@@ -1024,7 +1048,7 @@
  },
  "tensioner_block": {
   "material": "PETG",
-  "qty": 12,
+  "qty": 13,
   "group": "arm",
   "chiral": false,
   "solids": 1,
@@ -1046,19 +1070,19 @@
  },
  "pushrod_horn": {
   "material": "PA12-CF",
-  "qty": 2,
+  "qty": 1,
   "group": "arm",
   "chiral": false,
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 1816.3,
+  "volume_mm3": 1569.1,
   "bbox_mm": [
-   32.0,
+   26.0,
    26.0,
    4.0
   ],
-  "mass_g_est": 2.1,
+  "mass_g_est": 1.8,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "as modelled",
   "files": {
@@ -1218,7 +1242,7 @@
   "files": {
    "common": "stl/common/shoulder_yaw_housing.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.1
  },
  "shoulder_turret": {
   "material": "PA12-CF",
@@ -1228,19 +1252,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 135021.2,
+  "volume_mm3": 135756.6,
   "bbox_mm": [
    111.2,
    80.0,
    87.0
   ],
-  "mass_g_est": 93.2,
+  "mass_g_est": 93.7,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "as modelled",
   "files": {
    "common": "stl/common/shoulder_turret.stl"
   },
-  "build_s": 1.8
+  "build_s": 2.3
  },
  "shoulder_saddle": {
   "material": "PA12-CF",
@@ -1250,19 +1274,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 85360.2,
+  "volume_mm3": 74437.2,
   "bbox_mm": [
-   80.0,
+   100.0,
    60.0,
    64.5
   ],
-  "mass_g_est": 68.7,
+  "mass_g_est": 59.9,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "as modelled",
   "files": {
    "common": "stl/common/shoulder_saddle.stl"
   },
-  "build_s": 2.4
+  "build_s": 2.8
  },
  "roll_wedge": {
   "material": "PETG",
@@ -1350,7 +1374,7 @@
   "files": {
    "common": "stl/common/eye_housing_front.stl"
   },
-  "build_s": 1.8
+  "build_s": 1.7
  },
  "eye_housing_back": {
   "material": "PETG",
@@ -1448,13 +1472,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 8360.2,
+  "volume_mm3": 10228.5,
   "bbox_mm": [
    74.0,
    172.8,
-   9.0
+   9.8
   ],
-  "mass_g_est": 10.1,
+  "mass_g_est": 12.4,
   "settings": "0.16 mm, 100%",
   "orient": "as modelled",
   "files": {

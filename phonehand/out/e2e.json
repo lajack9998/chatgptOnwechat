@@ -1,0 +1,603 @@
+{
+ "seed": 0,
+ "phone_err": [
+  1.5,
+  -1.0,
+  0.5,
+  0.6,
+  -0.6,
+  1.0
+ ],
+ "calib_err_steps": 5,
+ "tasks_ok": 0,
+ "tasks": 3,
+ "tap_err_mean_mm": 75.17104086692801,
+ "tap_err_p95_mm": 75.17104086692801,
+ "tap_err_max_mm": 75.17104086692801,
+ "results": [
+  {
+   "task": "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
+   "success": false,
+   "agent_done": false,
+   "steps": 2,
+   "tap_err_mm": [],
+   "phone_log": [],
+   "steps_detail": [
+    {
+     "action": {
+      "action": "tap",
+      "x": 185.0,
+      "y": 415.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Calculator",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 24.888059616088867
+    },
+    {
+     "action": {
+      "action": "fail",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "'C' not visible",
+      "battery": null,
+      "charging": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [],
+     "t_s": 1.813030481338501
+    }
+   ]
+  },
+  {
+   "task": "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
+   "success": false,
+   "agent_done": false,
+   "steps": 2,
+   "tap_err_mm": [],
+   "phone_log": [],
+   "steps_detail": [
+    {
+     "action": {
+      "action": "tap",
+      "x": 455.0,
+      "y": 415.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Messages",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 5.62246298789978
+    },
+    {
+     "action": {
+      "action": "fail",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "'Bob' not visible",
+      "battery": null,
+      "charging": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [],
+     "t_s": 1.0193686485290527
+    }
+   ]
+  },
+  {
+   "task": "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings",
+   "success": false,
+   "agent_done": false,
+   "steps": 25,
+   "tap_err_mm": [
+    75.171
+   ],
+   "phone_log": [
+    "tap miss 571,1789",
+    "tap miss 595,1793",
+    "tap miss 601,1793"
+   ],
+   "steps_detail": [
+    {
+     "action": {
+      "action": "tap",
+      "x": 725.0,
+      "y": 415.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Settings",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 5.927566289901733
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.8874471475938397,
+      0.42864537405445297,
+      12.80501205093167
+     ],
+     "t_s": 10.711225032806396
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.6891984450364204,
+      0.7895015563168061,
+      13.426010916306348
+     ],
+     "t_s": 10.59000539779663
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.8845653793723591,
+      0.17926243894039656
+     ],
+     "t_s": 6.5247273445129395
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.1522392857896007,
+      0.1883509476672481
+     ],
+     "t_s": 6.5854246616363525
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.8175480541592721,
+      0.3952845750519836,
+      0.583548490713917
+     ],
+     "t_s": 8.167794466018677
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.610824010288215,
+      0.6735763012582293,
+      0.5003329242728529
+     ],
+     "t_s": 8.188662052154541
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.689318368873974,
+      0.7392617199858248,
+      0.9037624933924082
+     ],
+     "t_s": 8.369192123413086
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.0833560806413827,
+      0.21950958144720228
+     ],
+     "t_s": 6.632123708724976
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.2153963353327693,
+      1.1366825346279825,
+      0.5971542990523159
+     ],
+     "t_s": 7.8753557205200195
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.0562880550229448,
+      0.6483496267515578,
+      0.37892709385113216
+     ],
+     "t_s": 8.472814321517944
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.0839493230184956,
+      0.7831120048488244,
+      0.33827463738819913
+     ],
+     "t_s": 9.453988790512085
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      3.3464247405335072,
+      0.6868861446585655,
+      0.4492545855782389
+     ],
+     "t_s": 9.979242086410522
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      2.435736258288116,
+      0.7257265925687164,
+      1.1376687376045227
+     ],
+     "t_s": 7.973086833953857
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.8927197942305403,
+      0.448405949949142,
+      0.19114279519813582
+     ],
+     "t_s": 8.04331374168396
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.3553675841293122,
+      1.3117336813655438,
+      1.2057472897759107
+     ],
+     "t_s": 7.2477898597717285
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.954252872510354,
+      1.000045180959667,
+      0.811387247580078
+     ],
+     "t_s": 7.495394706726074
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      9.430836141657002,
+      11.331635656221284,
+      11.888060039484678
+     ],
+     "t_s": 17.00571846961975
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "stroke unreachable",
+     "hover_err_mm": [
+      2.1399045964392194,
+      1.0637849862869027,
+      0.8723557317228667
+     ],
+     "t_s": 21.22898840904236
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "stroke unreachable",
+     "hover_err_mm": [],
+     "t_s": 16.915257692337036
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "stroke unreachable",
+     "hover_err_mm": [],
+     "t_s": 24.257026433944702
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.462995572861816,
+      0.6465611957079542,
+      11.85354319631927
+     ],
+     "t_s": 16.424285650253296
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      10.73573377789559,
+      12.589551386561265,
+      0.5434925112990099
+     ],
+     "t_s": 11.810983896255493
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.9722885072015552,
+      0.7766195835201278,
+      0.6680002544787534
+     ],
+     "t_s": 7.898068189620972
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null
+     },
+     "ok": false,
+     "note": "",
+     "hover_err_mm": [
+      1.9006774222089118,
+      0.2387924826115722
+     ],
+     "t_s": 6.253026008605957
+    }
+   ]
+  }
+ ]
+}

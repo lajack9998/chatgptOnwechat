@@ -1,0 +1,103 @@
+"""Acceptance checks for "used like a person": the mid-air hold as the phone's IMU feels it, and the
+charging cable (reach, clearance, sleeve fit)."""
+from __future__ import annotations
+
+import json
+import os
+import tempfile
+from typing import List
+
+import numpy as np
+
+
+def _item(name, ok, value, limit, detail="", warn=False):
+    return {"name": name, "status": "PASS" if ok else ("WARN" if warn else "FAIL"),
+            "value": value, "limit": limit, "detail": detail}
+
+
+def hold_checks(seeds=(0, 1, 2), duration: float = 30.0) -> List[dict]:
+    from ..motion import hold as H
+    out = []
+    per = {k: [] for k in H.HUMAN_REF}
+    sat = 0.0
+    for sd in seeds:
+        s = H.simulate_hold(duration=duration, seed=sd)
+        m = H.imu_metrics(s)
+        sat = max(sat, s["traj"].piezo_saturation)
+        for k in per:
+            per[k].append(m[k])
+    for k, (lo, hi) in H.HUMAN_REF.items():
+        v = per[k]
+        out.append(_item(f"hold/{k}", all(lo <= x <= hi for x in v), [round(x, 4) for x in v], [lo, hi],
+                         f"phone IMU (200 Hz MEMS model), {len(seeds)} seeds x {duration:.0f} s"))
+    out.append(_item("hold/piezo_saturation", sat <= 0.01, round(sat, 4), "<= 1 % of samples at the stroke limit"))
+    rigid = H.imu_metrics(H.simulate_hold(duration=duration, seed=0, human_like=False))
+    n_out = sum(not (lo <= rigid[k] <= hi) for k, (lo, hi) in H.HUMAN_REF.items())
+    out.append(_item("hold/rigid_stand_is_distinguishable", n_out >= 3, n_out, ">= 3 metrics outside the human bands",
+                     "a phone in a clamp, for comparison: " + json.dumps({k: round(rigid[k], 4) for k in H.HUMAN_REF})))
+    taps = [(5.0, 0.1, 1.0), (9.0, 0.08, 0.8)]
+    tr = H.tap_response(H.simulate_hold(duration=12.0, seed=0, taps=taps), taps)
+    out.append(_item("hold/tap_dip", 0.2 <= tr["tap_dip_mm"] <= 2.0, round(tr["tap_dip_mm"], 3), [0.2, 2.0],
+                     "phone pushed away by a 0.8-1 N tap through the holding arm's compliance"))
+    out.append(_item("hold/tap_settle", tr["tap_settle_s"] <= 0.3, round(tr["tap_settle_s"], 3), "<= 0.3 s"))
+    return out
+
+
+def _to_manifold(wp):
+    import cadquery as cq
+    import manifold3d as mf
+    import trimesh
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "s.stl")
+    cq.exporters.export(wp, p, tolerance=0.05, angularTolerance=0.1)
+    m = trimesh.load(p)
+    return mf.Manifold(mf.Mesh(vert_properties=np.asarray(m.vertices, np.float32),
+                               tri_verts=np.asarray(m.faces, np.uint32)))
+
+
+def charging_checks() -> List[dict]:
+    from ..model import charger as CH
+    from ..model import scene as SC
+    from ..model.kinematics import FingerKin, HandKin, ThumbKin
+    from ..model.params import FINGERS
+    out = []
+    sc = SC.build_scene()
+    L = CH.left_hand_points(sc)
+    ok_pinch = ThumbKin().feasible(CH.PINCH_THUMB) and FingerKin(FINGERS["index"]).feasible(CH.PINCH_INDEX)
+    out.append(_item("charging/pinch_within_joint_limits", ok_pinch, {"thumb": CH.PINCH_THUMB, "index": CH.PINCH_INDEX},
+                     "thumb CMC cone, index abduction vs MCP flexion"))
+    pre, seat, ax = CH.plug_approach(sc)
+    for nm, p in (("port_seated", seat), ("port_pre_insert", pre)):
+        r = CH.solve_head(sc, p, ax, phi=CH.DOCK_PHI, left_pts=L)
+        out.append(_item(f"charging/reach_{nm}", r.ok, {"pos_err_mm": round(r.pos_err, 3), "axis_err_deg": round(r.axis_err_deg, 1),
+                         "clearance_pen_mm": round(r.clear_pen, 2), "q": np.round(r.q4, 1).tolist()},
+                         f"<= 0.5 mm, <= 10 deg (magnet captures <= {CH.CAPTURE_DEG:.0f} deg), hands/phone clear"))
+    dpre, dseat, dax = CH.dock_targets()
+    for nm, p in (("dock_seated", dseat), ("dock_pre", dpre)):
+        r = CH.solve_head(sc, p, dax, phi=CH.DOCK_PHI, left_pts=L)
+        out.append(_item(f"charging/reach_{nm}", r.ok, {"pos_err_mm": round(r.pos_err, 3), "axis_err_deg": round(r.axis_err_deg, 1),
+                         "clearance_pen_mm": round(r.clear_pen, 2)}, "<= 0.5 mm, <= 10 deg, hands/phone clear"))
+    # sleeve vs the pinching thumb / index / palm (meshes of the printed parts)
+    try:
+        from ..cad import arm_parts as A
+        from . import interference as IF
+        S = _to_manifold(A.charger_sleeve())
+        hk = HandKin("right")
+        pose = CH.pinch_pose()
+        Pm = hk.palm_world(pose)
+        Ts = Pm @ CH.head_in_palm(CH.DOCK_PHI)
+        Sp = S.transform(np.asarray(Ts[:3, :4], np.float64))
+        hits = []
+        for d in ("thumb", "index", "middle"):
+            for n, T in IF.digit_parts(d, hk.digit_frames(d, pose.get(d), Pm)).items():
+                v = IF.overlap(IF.placed(n, T), Sp)
+                if v > IF.VOL_TOL:
+                    hits.append((n, round(v, 2)))
+        for n in IF.PALM_PARTS:
+            v = IF.overlap(IF.placed(n, Pm), Sp)
+            if v > IF.VOL_TOL:
+                hits.append((n, round(v, 2)))
+        out.append(_item("charging/sleeve_vs_pinching_hand", not hits, len(hits), 0, json.dumps(hits)))
+    except (OSError, ValueError) as e:
+        out.append(_item("charging/sleeve_vs_pinching_hand", False, "not run", 0, f"needs the built STL: {e}"))
+    return out

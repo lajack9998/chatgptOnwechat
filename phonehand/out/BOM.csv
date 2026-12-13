@@ -1,51 +1,52 @@
 type,item,material/spec,qty (system),mass_g_each / unit,settings / supplier,notes,files
 printed,index_proximal,PETG,2,7.8,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/index_proximal.stl / stl/left/index_proximal.stl
 printed,index_middle,PETG,2,3.3,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/index_middle.stl / stl/left/index_middle.stl
-printed,index_distal,PETG,2,1.3,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/index_distal.stl / stl/left/index_distal.stl
-printed,index_yoke,PA12-CF,2,3.7,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/index_yoke.stl / stl/left/index_yoke.stl
-printed,index_pad,TPU-85A,2,0.2,"0.12 mm, 100% infill",contact face up,stl/right/index_pad.stl / stl/left/index_pad.stl
-printed,index_nail,PLA,2,0.0,"0.08 mm, 100%",flat face down,stl/right/index_nail.stl / stl/left/index_nail.stl
+printed,index_distal,PETG,2,1.0,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/index_distal.stl / stl/left/index_distal.stl
+printed,index_yoke,PA12-CF,2,2.8,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/index_yoke.stl / stl/left/index_yoke.stl
+printed,index_pad,TPU-85A,2,0.4,"0.12 mm, 100% infill",contact face up,stl/right/index_pad.stl / stl/left/index_pad.stl
+printed,index_nail,PLA,2,0.2,"0.08 mm, 100%",flat face down,stl/right/index_nail.stl / stl/left/index_nail.stl
 printed,middle_proximal,PETG,2,9.1,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/middle_proximal.stl / stl/left/middle_proximal.stl
 printed,middle_middle,PETG,2,4.4,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/middle_middle.stl / stl/left/middle_middle.stl
-printed,middle_distal,PETG,2,1.6,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/middle_distal.stl / stl/left/middle_distal.stl
-printed,middle_yoke,PA12-CF,2,4.0,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/middle_yoke.stl / stl/left/middle_yoke.stl
-printed,middle_pad,TPU-85A,2,0.2,"0.12 mm, 100% infill",contact face up,stl/right/middle_pad.stl / stl/left/middle_pad.stl
-printed,middle_nail,PLA,2,0.0,"0.08 mm, 100%",flat face down,stl/right/middle_nail.stl / stl/left/middle_nail.stl
+printed,middle_distal,PETG,2,1.2,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/middle_distal.stl / stl/left/middle_distal.stl
+printed,middle_yoke,PA12-CF,2,3.0,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/middle_yoke.stl / stl/left/middle_yoke.stl
+printed,middle_pad,TPU-85A,2,0.5,"0.12 mm, 100% infill",contact face up,stl/right/middle_pad.stl / stl/left/middle_pad.stl
+printed,middle_nail,PLA,2,0.3,"0.08 mm, 100%",flat face down,stl/right/middle_nail.stl / stl/left/middle_nail.stl
 printed,ring_proximal,PETG,2,7.3,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_proximal.stl / stl/left/ring_proximal.stl
 printed,ring_middle,PETG,2,3.6,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_middle.stl / stl/left/ring_middle.stl
-printed,ring_distal,PETG,2,1.4,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_distal.stl / stl/left/ring_distal.stl
-printed,ring_yoke,PA12-CF,2,3.5,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/ring_yoke.stl / stl/left/ring_yoke.stl
-printed,ring_pad,TPU-85A,2,0.2,"0.12 mm, 100% infill",contact face up,stl/right/ring_pad.stl / stl/left/ring_pad.stl
-printed,ring_nail,PLA,2,0.0,"0.08 mm, 100%",flat face down,stl/right/ring_nail.stl / stl/left/ring_nail.stl
+printed,ring_distal,PETG,2,1.1,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_distal.stl / stl/left/ring_distal.stl
+printed,ring_yoke,PA12-CF,2,2.5,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/ring_yoke.stl / stl/left/ring_yoke.stl
+printed,ring_pad,TPU-85A,2,0.4,"0.12 mm, 100% infill",contact face up,stl/right/ring_pad.stl / stl/left/ring_pad.stl
+printed,ring_nail,PLA,2,0.2,"0.08 mm, 100%",flat face down,stl/right/ring_nail.stl / stl/left/ring_nail.stl
 printed,little_proximal,PETG,2,4.3,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/little_proximal.stl / stl/left/little_proximal.stl
 printed,little_middle,PETG,2,1.9,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/little_middle.stl / stl/left/little_middle.stl
-printed,little_distal,PETG,2,1.0,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/little_distal.stl / stl/left/little_distal.stl
-printed,little_yoke,PA12-CF,2,2.7,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/little_yoke.stl / stl/left/little_yoke.stl
-printed,little_pad,TPU-85A,2,0.1,"0.12 mm, 100% infill",contact face up,stl/right/little_pad.stl / stl/left/little_pad.stl
-printed,little_nail,PLA,2,0.0,"0.08 mm, 100%",flat face down,stl/right/little_nail.stl / stl/left/little_nail.stl
+printed,little_distal,PETG,2,0.7,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/little_distal.stl / stl/left/little_distal.stl
+printed,little_yoke,PA12-CF,2,1.8,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/little_yoke.stl / stl/left/little_yoke.stl
+printed,little_pad,TPU-85A,2,0.3,"0.12 mm, 100% infill",contact face up,stl/right/little_pad.stl / stl/left/little_pad.stl
+printed,little_nail,PLA,2,0.2,"0.08 mm, 100%",flat face down,stl/right/little_nail.stl / stl/left/little_nail.stl
 printed,thumb_metacarpal,PETG,2,10.7,"0.16 mm layers, 4 walls, 30% gyroid","on its side, tree supports under the fork discs",stl/right/thumb_metacarpal.stl / stl/left/thumb_metacarpal.stl
 printed,thumb_proximal,PETG,2,6.6,"0.16 mm layers, 4 walls, 30% gyroid","on its side, tree supports under the fork discs",stl/right/thumb_proximal.stl / stl/left/thumb_proximal.stl
-printed,thumb_distal,PETG,2,3.2,"0.16 mm layers, 4 walls, 30% gyroid","on its side, tree supports under the fork discs",stl/right/thumb_distal.stl / stl/left/thumb_distal.stl
-printed,thumb_cmc_yoke,PA12-CF,2,7.9,"0.16 mm layers, 4 walls, 30% gyroid",flat side down (y),stl/right/thumb_cmc_yoke.stl / stl/left/thumb_cmc_yoke.stl
-printed,thumb_pad,TPU-85A,2,0.3,"0.12 mm, 100% infill",as modelled,stl/right/thumb_pad.stl / stl/left/thumb_pad.stl
-printed,thumb_nail,PLA,2,0.0,"0.08 mm, 100%",as modelled,stl/right/thumb_nail.stl / stl/left/thumb_nail.stl
+printed,thumb_distal,PETG,2,2.6,"0.16 mm layers, 4 walls, 30% gyroid","on its side, tree supports under the fork discs",stl/right/thumb_distal.stl / stl/left/thumb_distal.stl
+printed,thumb_cmc_yoke,PA12-CF,2,6.3,"0.16 mm layers, 4 walls, 30% gyroid",flat side down (y),stl/right/thumb_cmc_yoke.stl / stl/left/thumb_cmc_yoke.stl
+printed,thumb_pad,TPU-85A,2,0.8,"0.12 mm, 100% infill",as modelled,stl/right/thumb_pad.stl / stl/left/thumb_pad.stl
+printed,thumb_nail,PLA,2,0.4,"0.08 mm, 100%",as modelled,stl/right/thumb_nail.stl / stl/left/thumb_nail.stl
 printed,thenar_cover,TPU-85A,2,2.4,"0.2 mm, 15% gyroid (soft)",as modelled,stl/right/thenar_cover.stl / stl/left/thenar_cover.stl
-printed,palm_dorsal,PETG,2,21.0,"0.16 mm layers, 4 walls, 30% gyroid","split face down, tree supports in pockets",stl/right/palm_dorsal.stl / stl/left/palm_dorsal.stl
-printed,palm_palmar,PETG,2,11.6,"0.16 mm layers, 4 walls, 30% gyroid",split face down,stl/right/palm_palmar.stl / stl/left/palm_palmar.stl
-printed,sheath_stop_bar,PETG,2,3.4,"0.16 mm layers, 4 walls, 30% gyroid",flat (x) face down,stl/common/sheath_stop_bar.stl
+printed,palm_dorsal,PETG,2,19.0,"0.16 mm layers, 4 walls, 30% gyroid","split face down, tree supports in pockets",stl/right/palm_dorsal.stl / stl/left/palm_dorsal.stl
+printed,palm_palmar,PETG,2,11.3,"0.16 mm layers, 4 walls, 30% gyroid",split face down,stl/right/palm_palmar.stl / stl/left/palm_palmar.stl
+printed,sheath_stop_bar,PETG,2,3.5,"0.16 mm layers, 4 walls, 30% gyroid",flat (x) face down,stl/common/sheath_stop_bar.stl
 printed,abd_servo_strap,PETG,4,0.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/abd_servo_strap.stl
-printed,wrist_palm_fork,PA12-CF,2,9.0,"0.16 mm layers, 4 walls, 30% gyroid",flange face down,stl/common/wrist_palm_fork.stl
-printed,wrist_ring,PA12-CF,2,11.2,"0.16 mm layers, 4 walls, 30% gyroid",flat face down,stl/common/wrist_ring.stl
-printed,forearm_wrist_fork,PA12-CF,2,19.1,"0.16 mm layers, 4 walls, 30% gyroid",flange face down,stl/common/forearm_wrist_fork.stl
+printed,wrist_lug_radial,PA12-CF,2,2.4,"0.16 mm layers, 4 walls, 30% gyroid",arm side face down (y),stl/right/wrist_lug_radial.stl / stl/left/wrist_lug_radial.stl
+printed,wrist_lug_ulnar,PA12-CF,2,5.2,"0.16 mm layers, 4 walls, 30% gyroid",pulley face down (y),stl/right/wrist_lug_ulnar.stl / stl/left/wrist_lug_ulnar.stl
+printed,wrist_ring,PA12-CF,2,7.1,"0.16 mm layers, 4 walls, 30% gyroid",flat face down,stl/common/wrist_ring.stl
+printed,forearm_wrist_fork,PA12-CF,2,15.7,"0.16 mm layers, 4 walls, 30% gyroid",flange face down,stl/common/forearm_wrist_fork.stl
 printed,forearm_tray_front,PETG,2,28.9,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_front.stl
 printed,forearm_tray_rear,PETG,2,25.0,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_rear.stl
 printed,forearm_cover_front,PETG,2,19.4,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_front.stl
 printed,forearm_cover_rear,PETG,2,16.3,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_rear.stl
 printed,tray_joint_plate,PETG,2,4.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/tray_joint_plate.stl
 printed,servo_strap,PETG,10,3.3,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/servo_strap.stl
-printed,capstan,PA12-CF,24,4.0,"0.16 mm layers, 4 walls, 30% gyroid",horn recess down,stl/common/capstan.stl
-printed,tensioner_block,PETG,24,5.2,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/tensioner_block.stl
-printed,pushrod_horn,PA12-CF,4,2.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pushrod_horn.stl
+printed,capstan,PA12-CF,26,4.0,"0.16 mm layers, 4 walls, 30% gyroid",horn recess down,stl/common/capstan.stl
+printed,tensioner_block,PETG,26,5.2,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/tensioner_block.stl
+printed,pushrod_horn,PA12-CF,2,1.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pushrod_horn.stl
 printed,stand_base,PETG,1,135.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_base.stl
 printed,stand_column_150,PETG,1,81.2,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_150.stl
 printed,ball_head_cup,PETG,1,68.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/ball_head_cup.stl
@@ -53,8 +54,8 @@ printed,stand_saddle_ball,PA12-CF,1,29.2,"0.16 mm layers, 4 walls, 30% gyroid",p
 printed,stand_base_r,PETG,1,135.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_base_r.stl
 printed,stand_column_r,PETG,1,40.0,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_r.stl
 printed,shoulder_yaw_housing,PETG,1,62.0,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_yaw_housing.stl
-printed,shoulder_turret,PA12-CF,1,93.2,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_turret.stl
-printed,shoulder_saddle,PA12-CF,1,68.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_saddle.stl
+printed,shoulder_turret,PA12-CF,1,93.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_turret.stl
+printed,shoulder_saddle,PA12-CF,1,59.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_saddle.stl
 printed,roll_wedge,PETG,1,24.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/roll_wedge.stl
 printed,pinion_12t,PA12-CF,2,3.3,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pinion_12t.stl
 printed,bearing_insert_608,PETG,2,2.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/bearing_insert_608.stl
@@ -63,7 +64,7 @@ printed,eye_housing_back,PETG,1,8.1,"0.16 mm layers, 4 walls, 30% gyroid",as mod
 printed,neck_yoke,PETG,1,18.4,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_yoke.stl
 printed,neck_base,PETG,1,34.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_base.stl
 printed,mast_base,PETG,1,70.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/mast_base.stl
-printed,phone_bumper,TPU-95A,1,10.1,"0.16 mm, 100%",as modelled,stl/common/phone_bumper.stl
+printed,phone_bumper,TPU-95A,1,12.4,"0.16 mm, 100%",as modelled,stl/common/phone_bumper.stl
 purchased,"Feetech STS3215 smart servo (7.4 V, 19.5 kg.cm, 12-bit magnetic encoder)","45.2x24.7x35 mm, TTL bus",31,~95,14 per forearm + 2 shoulder + 1 spare,
 purchased,Feetech SCS0009 smart servo,"23.2x12.1x25.25 mm, 2.3 kg.cm @6 V",6,~45,palm abduction x2 per hand + neck pan/tilt,
 purchased,Feetech FE-URT-1 USB-TTL bus adapter,1 Mbps half duplex,3,~45,left arm / right arm+shoulder / neck,
@@ -75,18 +76,21 @@ purchased,Panasonic AQY212EH PhotoMOS,"60 V 0.5 A, 1 Form A",10,~8,fingertip ele
 purchased,"Conductive fabric (silver-plated nylon, touchscreen glove grade)",<1 ohm/sq,1,~20,wrap over TPU pads,
 purchased,"Silicone wire AWG32, 3 colours",10 m each,3,~15,fingertip sensors,
 purchased,"UHMWPE braided line 0.50 mm (PE #4, ~265 N)",100 m spool,1,~40,all tendons (~24 m per arm incl. spare),
-purchased,PTFE tube 1.0 ID / 2.0 OD,10 m,1,~30,"Bowden sheaths (24 per arm, 0.35-0.45 m each)",
+purchased,PTFE tube 1.0 ID / 2.0 OD,10 m,1,~30,"Bowden sheaths (26 per arm, 0.06-0.45 m each)",
 purchased,Copper crimp sleeves 1.0 mm (double barrel),100 pcs,1,~10,tendon anchors in counterbores,
-purchased,Hollow barrel adjuster M5 (bicycle brake type),,48,~2,"2 per capstan, 12 capstans per arm",
-purchased,M5 brass heat-set insert OD 6.4 x 6,,48,~0.5,tensioner blocks,
-purchased,Compression spring 0.4x3.2x10 mm (k~6 N/mm),,48,~0.3,sprung sheath ferrules (creep/loop-length take-up),
+purchased,Hollow barrel adjuster M5 (bicycle brake type),,52,~2,"2 per capstan, 13 capstans per arm",
+purchased,M5 brass heat-set insert OD 6.4 x 6,,52,~0.5,tensioner blocks,
+purchased,Compression spring 0.4x3.2x10 mm (k~6 N/mm),,52,~0.3,sprung sheath ferrules (creep/loop-length take-up),
 purchased,ISO 2338 dowel pin 3m6 x 20 (cut/ground to length per joint),stainless,40,~0.6,finger/thumb pin joints (length = finger width - 0.2) + yoke hinges,
 purchased,Dowel pin 4m6 x 14,stainless,8,~1,wrist cardan (4 per wrist),
 purchased,Dowel pin 2 x 12,stainless,4,~0.5,passive yoke locks (middle/ring),
+purchased,Gravity-compensation extension spring (see ShoulderSpec.spring_desc),"OD 10, wire 1.2, ~1.1 N/mm",1,~3,right shoulder pitch,
+purchased,Dowel pin 3 x 20,stainless,2,~0.5,shoulder spring anchors,
+purchased,M2 x 16 socket head (self-tapping into PETG),,4,~0.3,sheath-stop bar (2 per hand),
 purchased,"M2 x 8 socket head + M2 heat-set insert (OD 3.2, L 3)",,30,~0.3,"palm halves, servo straps, cameras",
 purchased,M2.5 x 10 + M2.5 insert,,8,~0.3,palm <-> wrist fork,
 purchased,M3 x 10/16 socket head + M3 inserts (OD 4.0),,80,~0.3,"forearm trays/covers, straps, wrist flange",
-purchased,"M3 ball link + ball stud, M3 threaded rod 70 mm",RC car type,4,~6,wrist pushrods (2 per arm),
+purchased,"M3 ball link + ball stud, M3 threaded rod 40 mm",RC car type,2,~6,wrist deviation pushrod (1 per arm),
 purchased,M3 grub screw 4 mm,,30,~0.2,capstan cable clamps,
 purchased,M4 x 12 + M4 heat-set insert (OD 5.6),,16,~0.4,forearm <-> saddle,
 purchased,M5 x 16 + nut,,8,~0.5,stand bases to the workcell board,

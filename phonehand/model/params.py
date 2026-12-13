@@ -117,6 +117,12 @@ class FingerSpec:
         return round(self.joints[0].R + 4.5, 1)
 
     @property
+    def yoke_w(self) -> float:
+        """MCP yoke (fork) width: narrower than the proximal phalanx so neighbouring yokes,
+        which converge toward the palm, keep >= 1 mm clearance at rest splay."""
+        return round(self.segments[0].w0 - 3.5, 1)
+
+    @property
     def dip_coupling(self) -> Tuple[float, float]:
         """(r at PIP fork disc, r at DIP tongue): figure-free twin cables, theta_dip = r_p/r_d * theta_pip."""
         r_d = self.joints[2].r_tendon
@@ -153,7 +159,7 @@ def _finger(name, mcp_pos, splay, roll, dims, abd, abd_act, ratio=0.77):
 FINGERS: Dict[str, FingerSpec] = {
     "index": _finger("index", (86.0, 28.0, 0.0), 5.0, 6.0,
                      ((20.0, 18.5, 19.0, 16.5), (18.5, 16.5, 16.5, 14.0), (16.5, 15.0, 14.0, 11.0)),
-                     (-15, 20), True),
+                     (-4, 20), True),        # adduction stops at contact with the middle finger (mesh check)
     "middle": _finger("middle", (88.0, 7.0, 1.0), 0.0, 2.0,
                       ((21.0, 19.5, 20.0, 17.0), (19.5, 17.5, 17.0, 14.5), (17.5, 15.5, 14.5, 11.5)),
                       (0, 0), False),
@@ -162,7 +168,7 @@ FINGERS: Dict[str, FingerSpec] = {
                     (0, 0), False),
     "little": _finger("little", (72.5, -31.0, -5.0), -10.0, -10.0,
                       ((17.0, 15.5, 16.5, 14.0), (15.5, 14.0, 14.0, 12.0), (14.0, 13.0, 12.0, 10.0)),
-                      (-20, 15), True, ratio=0.80),
+                      (-20, 4), True, ratio=0.80),  # adduction stops at contact with the ring finger
 }
 
 
@@ -179,6 +185,14 @@ class ThumbSpec:
     cmc_r_pulley: float = 8.2              # CMC flexion loop groove radius (moment arm)
     abd_r_pulley: float = 9.0              # CMC abduction sector radius on the yoke
     abd_offset: float = 14.5               # abduction axis sits this far behind the flexion axis
+    # CMC circumduction boundary (like the human trapeziometacarpal joint the gimbal is not a full
+    # box): past `abd_knee` palmar abduction the flexion limit falls by `slope` deg/deg, which keeps
+    # the thenar cover out of the palmar shell in deep opposition (mesh-checked, 1 deg margin)
+    cmc_cone: Tuple[float, float, float] = (47.0, 44.0, 0.85)   # (abd_knee, flex at the knee, slope)
+
+    def cmc_flex_max(self, abd: float) -> float:
+        a0, f0, k = self.cmc_cone
+        return float(min(self.cmc_flex[1], f0 - k * (abd - a0)))
 
 
 def _thumb():
@@ -194,7 +208,7 @@ def _thumb():
         JointSpec("thumb_ip", R=6.6, t=8.0, lo=-15, hi=80, c_parent=45, c_child=45,
                   d_parent=10, d_child=10, r_tendon=5.0, human_lo=-20, human_hi=80),
     ]
-    return ThumbSpec(cmc_pos=(20.0, 34.0, -24.0), base_rpy=(-126.0, 56.0, 55.0), segments=segs,
+    return ThumbSpec(cmc_pos=(30.0, 34.0, -24.0), base_rpy=(-126.0, 56.0, 55.0), segments=segs,
                      joints=joints, cmc_abd=(-10.0, 60.0), cmc_flex=(-20.0, 45.0))
 
 
@@ -219,14 +233,18 @@ PALM = PalmSpec()
 
 @dataclass
 class WristSpec:
-    dev_lo: float = -20.0              # radial deviation
+    dev_lo: float = -17.5              # radial deviation (thumb base meets the forearm past this in flexion)
     dev_hi: float = 30.0               # ulnar deviation
     flex_lo: float = -70.0             # extension
-    flex_hi: float = 75.0              # flexion
-    ring_od: float = 44.0
-    ring_id: float = 22.0              # hollow cardan: sheath bundle passes through
+    flex_hi: float = 60.0              # flexion (thumb CMC yoke / thenar meets the forearm tray beyond)
+    ring_od: float = 32.0
+    ring_id: float = 20.0              # hollow cardan: sheath bundle (30 x 2 mm PTFE) passes through
+    lug_t: float = 6.5                 # fork lug thickness
+    lug_r: float = 7.0                 # fork lug boss radius around the 4 mm pin
+    fa_gap: float = 1.1                # ring -> forearm lug clearance (the flex stop legs pass under it)
+    palm_gap: float = 0.6              # ring -> palm lug clearance
     pin_d: float = 4.0                 # 4 mm dowel pins, 4 places
-    r_pulley: float = 15.0             # wrist tendon pulley sectors
+    r_pulley: float = 14.0             # wrist flexion pulley groove radius (palm fork)
 
 
 WRIST = WristSpec()
@@ -246,6 +264,9 @@ class ServoSpec:
 
 STS3215 = ServoSpec("Feetech STS3215 (7.4 V)", (45.2, 24.7, 35.0), 55.0, 19.5, 7.4, 6.5, 4096, "little")
 SCS0009 = ServoSpec("Feetech SCS0009", (23.2, 12.1, 25.25), 13.0, 2.3, 6.0, 0.8, 1024, "big")
+# 12 V high-torque STS3215 (the variant the LeRobot SO-101 follower arm uses): same case, bus and
+# protocol, ~30 kg.cm stall; both shoulders run it from a separate 12 V rail
+STS3215_HV = ServoSpec("Feetech STS3215 (12 V, 30 kg.cm)", (45.2, 24.7, 35.0), 55.0, 30.0, 12.0, 10.0, 4096, "little")
 
 
 @dataclass
@@ -265,7 +286,7 @@ class ForearmSpec:
     servo_shaft_offset: float = 10.5  # STS3215 output shaft is offset from the body centre along L
     horn_d: float = 22.0              # stock round horn; capstan recess
     horn_pcd: float = 14.0            # 4 x M2 on the stock horn (verify on your servos)
-    pushrod_horn_r: float = 15.0
+    pushrod_horn_r: float = 8.0        # wrist deviation pushrod horn (virtual-work ratio 1.8-1.9 over the range)
 
 
 FOREARM = ForearmSpec()
@@ -279,7 +300,7 @@ CAPSTANS: Dict[str, Tuple[int, int]] = {
     "middle_pip": (3, 0), "ring_mcp": (3, 1), "ring_pip": (3, 2),
     "little_mcp": (4, 0), "little_pip": (4, 2),
 }
-# wrist_a / wrist_b are the two pushrod servos of the parallel wrist (not capstans).
+# wrist_a drives the wrist flexion tendon loop (capstan); wrist_b drives deviation by a pushrod to the ring.
 # slot (4,1) holds the electronics board (fingertip MCU + bus hub + PhotoMOS switches)
 
 
@@ -298,6 +319,7 @@ PHONES = {
     "6.7in": PhoneSpec("6.7in reference", (77.6, 160.9, 7.8), (70.0, 152.0), 10.0, 221.0, (1290, 2796)),
 }
 PHONE = PHONES["6.1in"]
+BUMPER_WALL = 1.2           # TPU bumper wall beyond the phone edge (fingers grip the bumper)
 
 
 @dataclass
@@ -309,7 +331,7 @@ class GripSpec:
     (the phone rests on the curled middle phalanges, the thumb works over the screen).
     """
     cx: float = 100.0
-    cy: float = 30.0
+    cy: float = 22.0                   # little finger lands on the straight edge, index near mid-length
     palm_half: float = 15.5
     skin: float = 1.5
     gap: float = 12.0
@@ -346,3 +368,25 @@ FSR_MODEL = "Interlink FSR 400 Short (5.6 mm active, 7.6 mm head)"
 FSR_HEAD_D = 7.6
 TOUCH_SWITCH = "Panasonic AQY212EH PhotoMOS (fingertip <-> ground, isolates/enables capacitive touch)"
 FIDUCIAL_NAIL = (7.0, 7.0)   # ArUco DICT_4X4_50 sticker (1.17 mm modules) on thumb & index nails
+
+
+@dataclass
+class ShoulderSpec:
+    """Powered 2-DOF shoulder (both arms): 12 V STS3215 + one spur stage per axis."""
+    servo: ServoSpec = field(default_factory=lambda: STS3215_HV)
+    ratio: float = 3.0                  # 12T pinion -> 36T gear, module 1.5
+    gear_eff: float = 0.90
+    # gravity-compensation extension spring (one, in the y=0 plane behind/below the pitch axis);
+    # anchor points in the pitch frame (x forward, z up, mm, origin on the pitch axis)
+    spring_A: Tuple[float, float] = (-16.0, -26.0)      # on the turret (fixed)
+    spring_B: Tuple[float, float] = (-55.0, 15.0)       # on the saddle (moves with pitch)
+    spring_k: float = 1.10              # N/mm
+    spring_L0: float = 39.5             # free length between hook centres (mm)
+    spring_Fi: float = 10.0             # initial tension (N)
+    spring_max_ext: float = 36.0        # allowed extension (mm)
+    spring_max_F: float = 50.0          # max working load (N)
+    spring_desc: str = ("extension spring, music wire 1.2 mm, OD 10 mm, ~25 active coils, rate ~1.1 N/mm, "
+                        "initial tension ~10 N, 39.5 mm between hook centres, max extension 36 mm")
+
+
+SHOULDER = ShoulderSpec()

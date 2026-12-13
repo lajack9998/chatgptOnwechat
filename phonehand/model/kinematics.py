@@ -68,6 +68,30 @@ class FingerKin:
         j = self.s.joints
         return (np.array([self.s.abd_lo, j[0].lo, j[1].lo]), np.array([self.s.abd_hi, j[0].hi, j[1].hi]))
 
+    # MCP collateral ligaments: like a human finger, the ab/adduction range shrinks as the MCP flexes
+    # (full at extension, 25 % at 90 deg flexion)
+    ABD_FLEX_KEEP = 0.25
+
+    def abd_range(self, mcp: float) -> Tuple[float, float]:
+        k = 1.0 - (1.0 - self.ABD_FLEX_KEEP) * float(np.clip(mcp / 90.0, 0.0, 1.0))
+        return self.s.abd_lo * k, self.s.abd_hi * k
+
+    def feasible(self, q: Sequence[float], tol: float = 1e-6) -> bool:
+        lo, hi = self.limits
+        q = np.asarray(q, float)
+        a0, a1 = self.abd_range(q[1])
+        return bool(np.all(q >= lo - tol) and np.all(q <= hi + tol) and a0 - tol <= q[0] <= a1 + tol)
+
+    def clamp(self, q: Sequence[float]) -> np.ndarray:
+        lo, hi = self.limits
+        q = np.clip(np.asarray(q, float), lo, hi)
+        q[0] = float(np.clip(q[0], *self.abd_range(q[1])))
+        return q
+
+    def abd_excess(self, q: Sequence[float]) -> float:
+        a0, a1 = self.abd_range(q[1])
+        return max(0.0, q[0] - a1, a0 - q[0])
+
     def dip(self, pip: float) -> float:
         return self.ratio * pip
 
@@ -107,6 +131,17 @@ class ThumbKin:
         j = self.s.joints
         return (np.array([self.s.cmc_abd[0], self.s.cmc_flex[0], j[0].lo, j[1].lo]),
                 np.array([self.s.cmc_abd[1], self.s.cmc_flex[1], j[0].hi, j[1].hi]))
+
+    def feasible(self, q: Sequence[float], tol: float = 1e-6) -> bool:
+        lo, hi = self.limits
+        q = np.asarray(q, float)
+        return bool(np.all(q >= lo - tol) and np.all(q <= hi + tol) and q[1] <= self.s.cmc_flex_max(q[0]) + tol)
+
+    def clamp(self, q: Sequence[float]) -> np.ndarray:
+        lo, hi = self.limits
+        q = np.clip(np.asarray(q, float), lo, hi)
+        q[1] = min(q[1], self.s.cmc_flex_max(q[0]))
+        return q
 
     def base(self) -> np.ndarray:
         x, y, z = self.s.cmc_pos
@@ -197,7 +232,8 @@ class IKResult:
 def solve_pad_ik(fk, q0: np.ndarray, lo: np.ndarray, hi: np.ndarray, target: np.ndarray,
                  target_normal: Optional[np.ndarray] = None, max_normal_deg: float = 65.0,
                  w_normal: float = 6.0, seeds: Sequence[np.ndarray] = (), tol_mm: float = 0.5,
-                 extra=None, extra_tol: float = 0.5) -> IKResult:
+                 extra=None, extra_tol: float = 0.5, q_ref: Optional[np.ndarray] = None,
+                 w_ref: float = 0.0) -> IKResult:
     """Bounded least-squares IK for a fingertip pad.
 
     fk(q) -> (p, n).  The pad normal should oppose the surface normal (pad pressing onto the
@@ -215,6 +251,8 @@ def solve_pad_ik(fk, q0: np.ndarray, lo: np.ndarray, hi: np.ndarray, target: np.
         q[free] = qf
         return q
 
+    use_ref = [q_ref is not None and w_ref > 0]
+
     def resid(qf):
         p, n = fk(full(qf))
         r = list(p - target)
@@ -223,12 +261,21 @@ def solve_pad_ik(fk, q0: np.ndarray, lo: np.ndarray, hi: np.ndarray, target: np.
             r.append(w_normal * max(0.0, ang - max_normal_deg) / 10.0)
         if extra is not None:
             r.extend(list(extra(full(qf))))
+        if use_ref[0]:
+            # pull toward a comfortable posture: resolves the redundancy (not part of "ok"); the result
+            # is then polished without it, so the posture is kept but the position is exact
+            r.extend(list(w_ref * (qf - np.asarray(q_ref, float)[free])))
         return np.array(r)
 
     best = None
     for s in [q0, *seeds]:
         s = np.clip(np.asarray(s, float)[free], lo[free] + 1e-6, hi[free] - 1e-6)
         sol = least_squares(resid, s, bounds=(lo[free], hi[free]), xtol=1e-9, ftol=1e-9, max_nfev=400)
+        if use_ref[0]:
+            use_ref[0] = False
+            sol = least_squares(resid, np.clip(sol.x, lo[free], hi[free]), bounds=(lo[free], hi[free]),
+                                xtol=1e-9, ftol=1e-9, max_nfev=200)
+            use_ref[0] = True
         qx = full(sol.x)
         p, n = fk(qx)
         err = float(np.linalg.norm(p - target))

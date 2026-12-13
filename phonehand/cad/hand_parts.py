@@ -212,37 +212,57 @@ def finger_segment(f: FingerSpec, k: int) -> SegmentBuild:
 
 
 # ----------------------------------------------------------------------------- fingertip
+from ..cad_geometry import NAIL_FLAT, NAIL_T, PAD_T  # noqa: E402  (shared with the vision code)
+
+
+def _core(seg: SegmentSpec, t: float) -> cq.Workplane:
+    """Distal phalanx body offset inward by ~t (elliptic sections shrunk by 2t)."""
+    c = SegmentSpec(seg.name, seg.L - t, seg.w0 - 2 * t, seg.w1 - 2 * t, seg.h0 - 2 * t, seg.h1 - 2 * t)
+    return body_tip(c)
+
+
 def _pad_region(seg: SegmentSpec) -> cq.Workplane:
     L = seg.L
-    zc = -(0.5 * seg.h1) + 1.6
-    return box(0.30 * L, 1.02 * L, -0.40 * seg.w0, 0.40 * seg.w0, -BIG, zc)
+    return box(0.30 * L, 1.10 * L, -BIG, BIG, -BIG, -0.12 * seg.h1)
 
 
 def _nail_region(seg: SegmentSpec) -> cq.Workplane:
     L = seg.L
-    zc = 0.5 * seg.h1 - 0.6
-    return box(0.47 * L, 0.985 * L, -0.38 * seg.w1, 0.38 * seg.w1, zc, BIG)
+    return box(0.47 * L, 0.985 * L, -0.38 * seg.w1, 0.38 * seg.w1, 0.15 * seg.h1, BIG)
+
+
+def _pad_shell(seg: SegmentSpec) -> cq.Workplane:
+    return body_tip(seg).intersect(_pad_region(seg)).cut(_core(seg, PAD_T))
+
+
+def _nail_shell(seg: SegmentSpec) -> cq.Workplane:
+    return body_tip(seg).intersect(_nail_region(seg)).cut(_core(seg, NAIL_T))
+
+
+def fsr_z(seg: SegmentSpec) -> float:
+    """Pad/core interface under the pulp centre (FSR seat)."""
+    return -(seg.h1 - 2 * PAD_T) / 2
 
 
 def fingertip_features(out: cq.Workplane, seg: SegmentSpec) -> cq.Workplane:
     L = seg.L
-    out = out.cut(_pad_region(seg)).cut(_nail_region(seg))
-    # FSR 400 head pocket under the pad + tail slot towards the wire groove
-    zc = -(0.5 * seg.h1) + 1.6
-    out = out.cut(cyl_z(P.FSR_HEAD_D / 2 + 0.2, zc - 0.5, zc + 0.01, x=0.62 * L))
-    out = out.cut(box(0.30 * L - 0.5, 0.62 * L, -0.40 * seg.w0, -1.0, zc - 0.5, zc + 0.01))
+    out = out.cut(_pad_shell(seg)).cut(_nail_shell(seg))
+    # FSR 400 head pocket in the core under the pad + a 0.5 mm tail tunnel toward the wire groove side
+    zc = fsr_z(seg)
+    out = out.cut(cyl_z(P.FSR_HEAD_D / 2 + 0.2, zc - 1.0, zc + 0.5, x=0.62 * L))
+    out = out.cut(box(0.30 * L - 0.5, 0.62 * L, -BIG, -1.0, zc - 1.0, zc + 0.5))
     return out
 
 
 def fingertip_pad(seg: SegmentSpec) -> cq.Workplane:
-    """TPU 85A pad = exactly the material removed from the pulp (outer surface stays continuous)."""
-    body = body_tip(seg)
-    return body.intersect(_pad_region(seg))
+    """TPU 85A pad: a constant-thickness shell over the pulp (outer surface continuous with the finger)."""
+    return _pad_shell(seg)
 
 
 def nail_plate(seg: SegmentSpec) -> cq.Workplane:
-    body = body_tip(seg)
-    return body.intersect(_nail_region(seg))
+    """Nail: constant-thickness shell with a flat seat for the 7 mm ArUco fiducial."""
+    n = _nail_shell(seg)
+    return n.cut(box(-BIG, BIG, -BIG, BIG, seg.h1 / 2 - NAIL_FLAT, BIG))
 
 
 # ----------------------------------------------------------------------------- yokes
@@ -250,7 +270,7 @@ def mcp_yoke(f: FingerSpec) -> cq.Workplane:
     """Parent of the MCP flexion joint; rotates about the abduction hinge (local z at x=-a)."""
     jm = f.joints[0]
     a = f.abd_offset
-    wy = f.segments[0].w0
+    wy = f.yoke_w
     hz = 21.0
     body = box(-(a + 6.0), jm.R + 2, -wy / 2, wy / 2, -hz / 2, hz / 2)
     # round the rear corners for the palm cavity
@@ -273,6 +293,11 @@ def mcp_yoke(f: FingerSpec) -> cq.Workplane:
     return y
 
 
+CMC_BOSS_R = 7.0       # round boss about the CMC abduction hinge
+CMC_TOP_REAR = 9.0     # proximal end of the hinge boss (local z), clears the wrist fork
+CMC_STEP_X = 4.5       # step from the full-height fork section down to the hinge boss
+
+
 def cmc_yoke() -> cq.Workplane:
     """Thumb CMC gimbal yoke: abduction about local z (tendon sector), flexion fork about y."""
     T = P.THUMB
@@ -281,8 +306,13 @@ def cmc_yoke() -> cq.Workplane:
     a = T.abd_offset
     wy = T.segments[0].w0 + 2.0
     hz = 26.0
-    body = box(-(a + 6.0), j.R + 2, -wy / 2, wy / 2, -hz / 2 + 3.0, hz / 2)
+    # The hinge axis points back toward the wrist, so the yoke is kept compact around it:
+    # a round boss (radius CMC_BOSS_R) about the hinge, and the proximal (+z) end stepped
+    # down to CMC_TOP_REAR behind the flexion fork so it clears the wrist fork flange.
+    body = box(-a, j.R + 2, -wy / 2, wy / 2, -hz / 2 + 3.0, hz / 2)
     body = body.edges("|Z").fillet(2.0)
+    body = body.union(cyl_z(CMC_BOSS_R, -hz / 2 + 3.0, CMC_TOP_REAR, x=-a))
+    body = body.cut(box(-a - 10, -a + CMC_STEP_X, -wy, wy, CMC_TOP_REAR, hz))
     y = parent_joint(body, j, 0.0, wy)
     # abduction pulley sector (radius abd_r + 0.8) under the yoke, groove at abd_r_pulley
     sec = cyl_z(T.abd_r_pulley + 0.9, -hz / 2, -hz / 2 + 3.2, x=-a)
@@ -290,7 +320,7 @@ def cmc_yoke() -> cq.Workplane:
         cyl_z(T.abd_r_pulley - 0.25, -hz / 2, -hz / 2 + 3.2, x=-a)))
     y = y.union(sec)
     y = y.cut(box(-(a + 8.0), -j.R + 1, -3.4, 3.4, -6.8, 6.8))
-    y = y.cut(cyl_z(P.PIN_HOLE_RUN / 2, hz / 2 - 4.3, hz / 2 + 1, x=-a))
+    y = y.cut(cyl_z(P.PIN_HOLE_RUN / 2, CMC_TOP_REAR - 4.3, CMC_TOP_REAR + 1, x=-a))
     y = y.cut(cyl_z(P.PIN_HOLE_RUN / 2, -hz / 2 - 1, -hz / 2 + 4.3, x=-a))
     # abduction loop anchor (cross hole through the sector rim)
     y = y.cut(cyl_x(0.8, -a - 1, -a + T.abd_r_pulley + 2, y=0.0, z=-hz / 2 + 1.6))

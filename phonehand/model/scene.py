@@ -13,14 +13,12 @@ import numpy as np
 
 from .kinematics import (D2R, MIRROR, FingerKin, HandKin, HandPose, ThumbKin, apply, rx, ry, rz,
                          solve_pad_ik, tr)
-from .params import EYES, FINGERS, GRIP, PHONE, THUMB, WRIST
+from .params import BUMPER_WALL, EYES, FINGERS, GRIP, PHONE, THUMB, WRIST
 
 PHONE_TILT = 35.0          # screen tilted up from horizontal (deg), like a phone held in front of the chest
-STAND_HINGE_Z = 12.0 + 150.0 + 22.0   # base socket floor + column + ball-head centre height
-HINGE_IN_FOREARM = np.array([-225.0, 0.0, -32.0 - 26.0])   # 40 mm ball centre under the saddle (ventral face)
-HINGE_IN_FOREARM_DORSAL = np.array([-225.0, 0.0, 33.0 + 26.0])  # saddle on the cover (supinated arm)
+PHONE_H = 208.4            # screen-centre height above the table (eyes / right arm layout)
+MAX_LEFT_ROLL = 40.0       # largest fixed forearm roll wedge on the left shoulder
 FLIP_X = rx(180.0)
-MAX_NECK_TILT = 70.0                   # ball-head slot allows the saddle neck to tilt this far
 
 
 def phone_to_canon_palm() -> np.ndarray:
@@ -33,37 +31,54 @@ def phone_to_left_palm() -> np.ndarray:
     return MIRROR @ phone_to_canon_palm() @ F
 
 
-def forearm_from_hinge(hinge_w: np.ndarray, yaw: float, pitch: float, roll: float = 0.0) -> np.ndarray:
-    """Forearm frame in the world for a lockable ball-head stand centred at hinge_w (ventral saddle)."""
-    return tr(*hinge_w) @ rz(yaw) @ ry(-pitch) @ rx(roll) @ tr(*(-HINGE_IN_FOREARM))
-
-
-SHOULDER_YAW = (-45.0, 45.0)          # powered right shoulder (STS3215 + 3:1 spur stage each)
+SHOULDER_YAW = (-45.0, 45.0)          # powered shoulders (STS3215 + 3:1 spur stage each, both arms)
 SHOULDER_PITCH = (-35.0, 35.0)
+LEFT_SHOULDER_YAW = (-20.0, 20.0)     # holding arm: postural sway, re-orientation and tap bracing only
+LEFT_SHOULDER_PITCH = (-18.0, 20.0)     # lower end: gravity spring at its rated extension
 SADDLE_TOP = 36.0                      # shoulder saddle plate top above the pitch axis
-RIGHT_ROLL = 0.0                       # fixed roll adapter angle (wedge) between saddle and forearm
+RIGHT_ROLL = -28.5                      # fixed roll adapter angle (wedge) between saddle and forearm
 WEDGE_MID = 4.0 + 30.0 * np.tan(np.radians(abs(RIGHT_ROLL)))   # mid thickness of the roll wedge
 
 
 def right_forearm(pivot_w: np.ndarray, yaw: float, pitch: float, roll: float) -> np.ndarray:
     """pivot (pitch axis centre, on the yaw axis) -> saddle -> roll wedge -> forearm ventral face."""
-    return (tr(*pivot_w) @ rz(yaw) @ ry(-pitch) @ tr(0, 0, SADDLE_TOP + WEDGE_MID) @ rx(roll)
+    return (tr(*pivot_w) @ rz(yaw) @ ry(-pitch) @ tr(0, 0, SADDLE_TOP + wedge_mid(roll)) @ rx(roll)
             @ tr(225.0, 0.0, 32.0))
 
 
-def saddle_frame(F: np.ndarray, face: str) -> np.ndarray:
-    """Saddle frame in the world (saddle modelled for the ventral face; dorsal = flipped about x)."""
-    return F if face == "ventral" else F @ FLIP_X
+# ----------------------------------------------------------------------------- left (holding) arm
+# The holding arm hangs in free space like a human's: the same powered 2-DOF shoulder module as the
+# right arm (yaw about the vertical column, pitch), saddle on the dorsal cover of the semi-supinated
+# forearm through a fixed roll wedge.  The shoulder and wrist servos make the slow postural sway, the
+# palm voice-coil exciter the physiological tremor (motion/hold.py).
+LEFT_FACE_Z = 33.0                     # dorsal cover face above the forearm axis
 
 
-def ball_centre(F: np.ndarray, face: str) -> np.ndarray:
-    return apply(saddle_frame(F, face), HINGE_IN_FOREARM)
+def wedge_mid(roll: float) -> float:
+    return 4.0 + 30.0 * np.tan(np.radians(abs(roll)))
 
 
-def neck_tilt(F: np.ndarray, face: str = "ventral") -> float:
-    """Angle between the saddle neck and the world -z (deg); 0 = neck straight down to the column."""
-    S = saddle_frame(F, face)
-    return float(np.degrees(np.arccos(np.clip(S[2, 2], -1, 1))))
+def shoulder_plate(pivot_w, yaw: float, pitch: float, roll: float) -> np.ndarray:
+    """Top of the roll wedge (saddle plate frame) for a shoulder at pivot_w."""
+    return tr(*pivot_w) @ rz(yaw) @ ry(-pitch) @ tr(0, 0, SADDLE_TOP + wedge_mid(roll)) @ rx(roll)
+
+
+def left_forearm(pivot_w, yaw: float, pitch: float, roll: float) -> np.ndarray:
+    return shoulder_plate(pivot_w, yaw, pitch, roll) @ tr(225.0, 0.0, LEFT_FACE_Z) @ FLIP_X
+
+
+def left_cfg_for_forearm(F: np.ndarray) -> Tuple[float, ...]:
+    """(pivot x, y, z, yaw, pitch, roll) of the left shoulder that carries forearm F at zero joint angles."""
+    M = F @ FLIP_X @ tr(-225.0, 0.0, -LEFT_FACE_Z)
+    R = M[:3, :3]
+    yaw = float(np.degrees(np.arctan2(R[1, 0], R[0, 0])))
+    pitch = float(np.degrees(np.arcsin(np.clip(R[2, 0], -1, 1))))
+    roll = float(np.degrees(np.arctan2(R[2, 1], R[2, 2])))
+    Rzy = (rz(yaw) @ ry(-pitch))[:3, :3]
+    p = M[:3, 3] - Rzy @ np.array([0.0, 0.0, SADDLE_TOP + wedge_mid(roll)])
+    return (float(p[0]), float(p[1]), float(p[2]), yaw, pitch, roll)
+
+
 
 
 @dataclass
@@ -71,25 +86,52 @@ class Scene:
     phone_h: float = 0.0                       # screen-centre height (solved so the left stand fits)
     left_wrist: Tuple[float, float] = (0.0, 0.0)
     left_mount: np.ndarray = field(default_factory=lambda: np.eye(4))
-    left_face: str = "dorsal"            # supinated holding arm: stand saddle on the forearm cover
+    left_face: str = "dorsal"            # semi-supinated holding arm: shoulder saddle on the forearm cover
     right_face: str = "ventral"
     right_mount: np.ndarray = field(default_factory=lambda: np.eye(4))
     right_cfg: Tuple[float, ...] = (0, 0, 0, 0, 0)   # ball x, y, yaw, pitch, roll
 
     # ---------------------------------------------------------------- frames
     left_wrist_offset: Tuple[float, float] = (0.0, 0.0)   # cooperative re-orientation by the holding wrist
+    left_cfg: Tuple[float, ...] = (0, 0, 0, 0, 0, 0)      # left shoulder pivot x, y, z, yaw, pitch, roll
+    left_shoulder: Tuple[float, float] = (0.0, 0.0)       # left shoulder joint angles (yaw, pitch)
 
     def nominal_phone_world(self) -> np.ndarray:
         """Viewer sits on the +y side: screen faces +y/up, phone top points away (-y) and up."""
         return tr(0, 0, self.phone_h) @ rz(180.0) @ rx(PHONE_TILT)
 
+    phone_override: Optional[np.ndarray] = None            # measured phone pose (vision) replaces the model
+
+    def with_phone(self, T_world_phone: np.ndarray) -> "Scene":
+        import copy
+        sc = copy.copy(self)
+        sc.phone_override = np.asarray(T_world_phone, float)
+        return sc
+
     def phone_world(self) -> np.ndarray:
-        if self.left_wrist_offset == (0.0, 0.0):
+        if self.phone_override is not None:
+            return self.phone_override
+        if self.left_wrist_offset == (0.0, 0.0) and self.left_shoulder == (0.0, 0.0):
             return self.nominal_phone_world()
         fl = self.left_wrist[0] + self.left_wrist_offset[0]
         dv = self.left_wrist[1] + self.left_wrist_offset[1]
-        palm = self.left_mount @ HandKin("left").palm_in_forearm(fl, dv)
+        palm = self.left_mount_now() @ HandKin("left").palm_in_forearm(fl, dv)
         return palm @ phone_to_left_palm()
+
+    def left_mount_now(self) -> np.ndarray:
+        """Left forearm frame at the current shoulder angles."""
+        if self.left_shoulder == (0.0, 0.0):
+            return self.left_mount
+        px, py, pz, yaw, pitch, roll = self.left_cfg
+        return left_forearm((px, py, pz), yaw + self.left_shoulder[0], pitch + self.left_shoulder[1], roll)
+
+    def with_left_pose(self, shoulder: Tuple[float, float], wrist_off: Tuple[float, float]) -> "Scene":
+        """Holding-arm pose (shoulder yaw/pitch, wrist offsets): the phone moves with the hand."""
+        import copy
+        sc = copy.copy(self)
+        sc.left_shoulder = (float(shoulder[0]), float(shoulder[1]))
+        sc.left_wrist_offset = (float(wrist_off[0]), float(wrist_off[1]))
+        return sc
 
     def screen_point(self, u: float, v: float, n: float = 0.0) -> np.ndarray:
         return apply(self.phone_world(), (u, v, n))
@@ -111,7 +153,7 @@ class Scene:
         return self.screen_point(0.0, 15.0, EYES.view_dist)
 
     def left(self) -> HandKin:
-        return HandKin("left", self.left_mount)
+        return HandKin("left", self.left_mount_now())
 
     def right(self) -> HandKin:
         return HandKin("right", self.right_mount)
@@ -124,38 +166,43 @@ def _forearm_for_palm(palm_w: np.ndarray, side: str, flex: float, dev: float) ->
 
 @lru_cache(maxsize=1)
 def build_scene() -> Scene:
-    """Solve the layout: left wrist angles s.t. the forearm has no roll (stand has yaw+pitch only)
-    and the elbow is below/behind the hand; then the phone height that puts the left stand hinge at
-    the fixed stand height; then the right arm stand pose that maximises index-finger screen reach."""
-    sc = Scene(phone_h=200.0)
+    """Solve the layout: a relaxed left wrist with the elbow below/behind the hand and a modest
+    forearm roll (fixed wedge on the left shoulder; the forearm stays semi-supinated as a human's does
+    when reading a phone); the left shoulder pivot follows; then the right arm stand pose."""
+    sc = Scene(phone_h=PHONE_H)
     best = None
     for flex in np.arange(WRIST.flex_lo, WRIST.flex_hi + 0.1, 2.5):
         for dev in np.arange(WRIST.dev_lo, WRIST.dev_hi + 0.1, 2.5):
             F = _forearm_for_palm(sc.left_palm_world(), "left", flex, dev)
             down = -F[2, 0]                                  # forearm x rising towards the hand
-            if neck_tilt(F, "dorsal") > MAX_NECK_TILT or not (0.15 < down < 0.8):
+            roll = left_cfg_for_forearm(F)[5]
+            if abs(roll) > MAX_LEFT_ROLL or not (0.15 < down < 0.8):
                 continue
-            score = abs(flex) / 90 + abs(dev) / 60 + abs(down - 0.45) + neck_tilt(F, "dorsal") / 180
+            score = abs(flex) / 90 + abs(dev) / 60 + abs(down - 0.45) + abs(roll) / 180
             if best is None or score < best[0]:
                 best = (score, flex, dev, F)
     if best is None:
-        raise RuntimeError("no stand-compatible left wrist pose")
+        raise RuntimeError("no left-shoulder-compatible wrist pose")
     _, flex, dev, F = best
-    hinge = ball_centre(F, "dorsal")
-    sc.phone_h = 200.0 + (STAND_HINGE_Z - hinge[2])
     sc.left_wrist = (float(flex), float(dev))
     sc.left_mount = _forearm_for_palm(sc.left_palm_world(), "left", flex, dev)
+    sc.left_cfg = left_cfg_for_forearm(sc.left_mount)
     sc.right_cfg = RIGHT_STAND
     hx, hy, hz, yaw, pitch, roll = RIGHT_STAND
     sc.right_mount = right_forearm(np.array([hx, hy, hz]), yaw, pitch, roll)
     return sc
 
 
-# Right stand pose (hinge x, y in the table frame, yaw, pitch) found by analysis/reach.py
-RIGHT_STAND = (-267.0, 203.8, 180.9, -27.5, -5.5, RIGHT_ROLL)   # pivot x, y, z, yaw, pitch, roll
+RIGHT_STAND = (-328.0, 193.4, 170.3, -10.8, -6.9, RIGHT_ROLL)   # pivot x, y, z, yaw, pitch, roll (analysis/placement.py)
 
 FIST_POSE = {"thumb": (10.0, 20.0, 30.0, 30.0), "middle": (0.0, 85.0, 100.0),
              "ring": (0.0, 85.0, 100.0), "little": (0.0, 85.0, 100.0)}
+
+
+def nominal_phone_key() -> np.ndarray:
+    """Identifies the nominal phone placement of the workcell (cache keys of derived maps)."""
+    return np.r_[np.asarray(PHONE.body, float), np.asarray(PHONE.screen, float),
+                 build_scene().nominal_phone_world()[:3, :].ravel()]
 
 
 def right_mount_q(sc: Scene, sh_yaw: float, sh_pitch: float) -> np.ndarray:
@@ -202,7 +249,8 @@ def right_clearance(sc: Scene, q: Sequence[float]) -> np.ndarray:
         pts += [F[2][:3, 3], F[3][:3, 3], F[4][:3, 3]]
     F = hk.digit_frames("index", pose.index, Pm)
     idx = [F[1][:3, 3], F[2][:3, 3]]
-    pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM), _above_glass(sc, np.array(idx), 6.0)]
+    pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM), _above_glass(sc, np.array(idx), 6.0),
+                FingerKin(FINGERS["index"]).abd_excess((q[4], q[5], q[6]))]
     return pen
 
 
@@ -211,7 +259,8 @@ def left_thumb_clearance(sc: Scene, q: Sequence[float]) -> np.ndarray:
     pose = HandPose(wrist=sc.left_wrist, thumb=tuple(q))
     F = hk.digit_frames("thumb", q, hk.palm_world(pose))
     pts = np.array([F[1][:3, 3], F[2][:3, 3], apply(F[1], (P_MC_MID, 0, 0))])
-    return _above_glass(sc, pts, CLEAR_DIGIT + 6.0)
+    cone = max(0.0, q[1] - THUMB.cmc_flex_max(q[0]))             # CMC circumduction boundary
+    return np.r_[_above_glass(sc, pts, CLEAR_DIGIT + 6.0), cone]
 
 
 P_MC_MID = 0.5 * THUMB.segments[0].L
@@ -232,7 +281,7 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     for name in ("index", "middle", "ring", "little"):
         v = FINGERS[name].mcp_pos[1] - GRIP.cy               # canonical palm y = cy + v (mirror keeps v)
         v = float(np.clip(v, -Hp / 2 + 8, Hp / 2 - 8))
-        pt = sc.screen_point(+Wp / 2, v, -Tp / 2)           # far edge for the left hand is +u
+        pt = sc.screen_point(+Wp / 2 + BUMPER_WALL, v, -Tp / 2)   # far edge (bumper outside) is +u
         n = sc.phone_world()[:3, 0]                          # edge outward normal (+u)
         out[name] = (pt, n)
     return out
@@ -247,12 +296,20 @@ def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
 
         vhat = sc.phone_world()[:3, 1]
 
-        def f(q, name=name, pt=pt, vhat=vhat):
-            # the contact may slide along the edge (v is free): project out the v component
+        Hp = PHONE.body[1]
+        v_t = float((np.linalg.inv(sc.phone_world()) @ np.r_[pt, 1.0])[1])
+        dv_lo, dv_hi = (-Hp / 2 + 8) - v_t, (Hp / 2 - 8) - v_t
+
+        def f(q, name=name, pt=pt, vhat=vhat, dv_lo=dv_lo, dv_hi=dv_hi):
+            # the contact may slide along the straight part of the edge (not onto the rounded corners):
+            # project out the v component that stays inside that band
             p, nn = hk.pad_world(HandPose(wrist=sc.left_wrist), name, q)
-            return p - ((p - pt) @ vhat) * vhat, nn
+            return p - float(np.clip((p - pt) @ vhat, dv_lo, dv_hi)) * vhat, nn
         target = pt - n * 0.5                       # 0.5 mm pad pre-compression
-        r = solve_pad_ik(f, np.array([0.0, 40.0, 80.0]), lo, hi, target, n, max_normal_deg=50,
+        # the short little finger meets the edge with the side of its pad (as a human's does)
+        r = solve_pad_ik(f, np.array([0.0, 40.0, 80.0]), lo, hi, target, n,
+                         max_normal_deg=65 if name == "little" else 50,
+                         extra=lambda q, fk_=fk_: [fk_.abd_excess(q)], extra_tol=0.05,
                          seeds=[np.array([0, 20, 60]), np.array([0, 60, 90]), np.array([0, 10, 100])], tol_mm=2.0)
         r.contact = hk.pad_world(HandPose(wrist=sc.left_wrist), name, r.q)[0]
         res[name] = r

@@ -1,0 +1,1843 @@
+{
+ "summary": {
+  "printability": {
+   "PASS": 44,
+   "WARN": 0,
+   "FAIL": 21
+  },
+  "rom": {
+   "PASS": 24,
+   "WARN": 0,
+   "FAIL": 0
+  },
+  "tendon": {
+   "PASS": 14,
+   "WARN": 1,
+   "FAIL": 0
+  },
+  "force": {
+   "PASS": 15,
+   "WARN": 0,
+   "FAIL": 1
+  },
+  "precision": {
+   "PASS": 5,
+   "WARN": 0,
+   "FAIL": 0
+  },
+  "grip": {
+   "PASS": 4,
+   "WARN": 0,
+   "FAIL": 1
+  },
+  "workcell": {
+   "PASS": 0,
+   "WARN": 0,
+   "FAIL": 2
+  },
+  "interference": {
+   "PASS": 4,
+   "WARN": 1,
+   "FAIL": 3
+  }
+ },
+ "groups": {
+  "printability": [
+   {
+    "name": "print/index_proximal",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.027,
+     "wall_p2_mm": 0.49,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/index_middle",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.037,
+     "wall_p2_mm": 0.39,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/index_distal",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.078,
+     "wall_p2_mm": 0.14,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/index_yoke",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.018,
+     "wall_p2_mm": 1.2,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/index_pad",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.055,
+     "wall_p2_mm": 0.31,
+     "material": "TPU-85A"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/index_nail",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.063,
+     "wall_p2_mm": 0.39,
+     "material": "PLA"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/middle_proximal",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.013,
+     "wall_p2_mm": 1.02,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/middle_middle",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.027,
+     "wall_p2_mm": 0.56,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/middle_distal",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.078,
+     "wall_p2_mm": 0.2,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/middle_yoke",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.023,
+     "wall_p2_mm": 0.65,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/middle_pad",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.065,
+     "wall_p2_mm": 0.32,
+     "material": "TPU-85A"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/middle_nail",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.055,
+     "wall_p2_mm": 0.44,
+     "material": "PLA"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ring_proximal",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.013,
+     "wall_p2_mm": 1.22,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ring_middle",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.013,
+     "wall_p2_mm": 0.89,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ring_distal",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.072,
+     "wall_p2_mm": 0.19,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ring_yoke",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.02,
+     "wall_p2_mm": 0.83,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ring_pad",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.057,
+     "wall_p2_mm": 0.35,
+     "material": "TPU-85A"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ring_nail",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.077,
+     "wall_p2_mm": 0.24,
+     "material": "PLA"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/little_proximal",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.042,
+     "wall_p2_mm": 0.29,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/little_middle",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.043,
+     "wall_p2_mm": 0.61,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/little_distal",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.097,
+     "wall_p2_mm": 0.17,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/little_yoke",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.015,
+     "wall_p2_mm": 1.11,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/little_pad",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.072,
+     "wall_p2_mm": 0.22,
+     "material": "TPU-85A"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/little_nail",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.058,
+     "wall_p2_mm": 0.24,
+     "material": "PLA"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thumb_metacarpal",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.008,
+     "wall_p2_mm": 1.43,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thumb_proximal",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.015,
+     "wall_p2_mm": 1.34,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thumb_distal",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.042,
+     "wall_p2_mm": 0.39,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thumb_cmc_yoke",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.017,
+     "wall_p2_mm": 0.95,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thumb_pad",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.085,
+     "wall_p2_mm": 0.18,
+     "material": "TPU-85A"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thumb_nail",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.105,
+     "wall_p2_mm": 0.31,
+     "material": "PLA"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thenar_cover",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 3.22,
+     "material": "TPU-85A"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/palm_dorsal",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.045,
+     "wall_p2_mm": 0.31,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/palm_palmar",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.03,
+     "wall_p2_mm": 0.4,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/sheath_stop_bar",
+    "status": "FAIL",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.037,
+     "wall_p2_mm": 0.4,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/abd_servo_strap",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 1.49,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/wrist_palm_fork",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 1.45,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/wrist_ring",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.002,
+     "wall_p2_mm": 2.23,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/forearm_wrist_fork",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.003,
+     "wall_p2_mm": 2.0,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/forearm_tray_front",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.002,
+     "wall_p2_mm": 1.8,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/forearm_tray_rear",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 1.8,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/forearm_cover_front",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.002,
+     "wall_p2_mm": 1.75,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/forearm_cover_rear",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.003,
+     "wall_p2_mm": 2.27,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/tray_joint_plate",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 3.0,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/servo_strap",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 3.0,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/capstan",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 1.2,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/tensioner_block",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.013,
+     "wall_p2_mm": 1.55,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/pushrod_horn",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 1.8,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/stand_base",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 8.6,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/stand_column_150",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 3.0,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ball_head_cup",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.007,
+     "wall_p2_mm": 1.45,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/stand_saddle_ball",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 3.5,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/stand_base_r",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 8.6,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/stand_column_r",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 3.0,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/shoulder_yaw_housing",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 2.4,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/shoulder_turret",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 2.49,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/shoulder_saddle",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 2.43,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/roll_wedge",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 6.55,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/pinion_12t",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 1.8,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/bearing_insert_608",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 6.95,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/eye_housing_front",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.002,
+     "wall_p2_mm": 1.6,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/eye_housing_back",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.008,
+     "wall_p2_mm": 2.37,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/neck_yoke",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 5.5,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/neck_base",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.005,
+     "wall_p2_mm": 4.84,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/mast_base",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 7.85,
+     "material": "PETG"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/phone_bumper",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "thin_area_frac(<0.8mm)": 0.0,
+     "wall_p2_mm": 1.0,
+     "material": "TPU-95A"
+    },
+    "limit": "single valid watertight solid, fits 256 mm bed, <3% of surface thinner than 0.8 mm",
+    "detail": ""
+   }
+  ],
+  "rom": [
+   {
+    "name": "rom/index_mcp",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -20,
+      90
+     ],
+     "human_AAOS": [
+      -30,
+      90
+     ],
+     "coverage": 0.92,
+     "hard_stops": [
+      -25.0,
+      100
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/index_pip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      105
+     ],
+     "human_AAOS": [
+      0,
+      110
+     ],
+     "coverage": 0.95,
+     "hard_stops": [
+      -8,
+      110
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/index_dip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      80
+     ],
+     "human_AAOS": [
+      0,
+      80
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -8,
+      90
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/index_abd",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -15,
+      20
+     ],
+     "human_AAOS": [
+      -20.0,
+      20.0
+     ],
+     "coverage": 0.88,
+     "hard_stops": [
+      -15,
+      20
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/middle_mcp",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -20,
+      90
+     ],
+     "human_AAOS": [
+      -30,
+      90
+     ],
+     "coverage": 0.92,
+     "hard_stops": [
+      -25.0,
+      100
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/middle_pip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      105
+     ],
+     "human_AAOS": [
+      0,
+      110
+     ],
+     "coverage": 0.95,
+     "hard_stops": [
+      -8,
+      110
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/middle_dip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      80
+     ],
+     "human_AAOS": [
+      0,
+      80
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -8,
+      90
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/ring_mcp",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -20,
+      90
+     ],
+     "human_AAOS": [
+      -30,
+      90
+     ],
+     "coverage": 0.92,
+     "hard_stops": [
+      -25.0,
+      100
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/ring_pip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      105
+     ],
+     "human_AAOS": [
+      0,
+      110
+     ],
+     "coverage": 0.95,
+     "hard_stops": [
+      -8,
+      110
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/ring_dip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      80
+     ],
+     "human_AAOS": [
+      0,
+      80
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -8,
+      90
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/little_mcp",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -20,
+      90
+     ],
+     "human_AAOS": [
+      -30,
+      90
+     ],
+     "coverage": 0.92,
+     "hard_stops": [
+      -25.0,
+      100
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/little_pip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      105
+     ],
+     "human_AAOS": [
+      0,
+      110
+     ],
+     "coverage": 0.95,
+     "hard_stops": [
+      -8,
+      110
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/little_dip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      0,
+      80
+     ],
+     "human_AAOS": [
+      0,
+      80
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -8,
+      90
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/little_abd",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -20,
+      15
+     ],
+     "human_AAOS": [
+      -20.0,
+      20.0
+     ],
+     "coverage": 0.88,
+     "hard_stops": [
+      -20,
+      15
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/thumb_mcp",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -5,
+      55
+     ],
+     "human_AAOS": [
+      0,
+      55
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -10,
+      64
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/thumb_ip",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -15,
+      80
+     ],
+     "human_AAOS": [
+      -20,
+      80
+     ],
+     "coverage": 0.95,
+     "hard_stops": [
+      -20,
+      90
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/thumb_cmc_flex",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -20.0,
+      45.0
+     ],
+     "human_AAOS": [
+      -15.0,
+      45.0
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -20.0,
+      45.0
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/thumb_cmc_abd",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -10.0,
+      60.0
+     ],
+     "human_AAOS": [
+      0.0,
+      60.0
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -10.0,
+      60.0
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/wrist_flex",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -70.0,
+      75.0
+     ],
+     "human_AAOS": [
+      -70.0,
+      80.0
+     ],
+     "coverage": 0.97,
+     "hard_stops": [
+      -70.0,
+      75.0
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/wrist_dev",
+    "status": "PASS",
+    "value": {
+     "robot": [
+      -20.0,
+      30.0
+     ],
+     "human_AAOS": [
+      -20.0,
+      30.0
+     ],
+     "coverage": 1.0,
+     "hard_stops": [
+      -20.0,
+      30.0
+     ]
+    },
+    "limit": ">= 80% of the human range; mechanical stops outside the software range",
+    "detail": ""
+   },
+   {
+    "name": "rom/index_dip_coupling",
+    "status": "PASS",
+    "value": 0.77,
+    "limit": "0.60-0.90 (human 0.67-0.84)",
+    "detail": ""
+   },
+   {
+    "name": "rom/middle_dip_coupling",
+    "status": "PASS",
+    "value": 0.771,
+    "limit": "0.60-0.90 (human 0.67-0.84)",
+    "detail": ""
+   },
+   {
+    "name": "rom/ring_dip_coupling",
+    "status": "PASS",
+    "value": 0.771,
+    "limit": "0.60-0.90 (human 0.67-0.84)",
+    "detail": ""
+   },
+   {
+    "name": "rom/little_dip_coupling",
+    "status": "PASS",
+    "value": 0.8,
+    "limit": "0.60-0.90 (human 0.67-0.84)",
+    "detail": ""
+   }
+  ],
+  "tendon": [
+   {
+    "name": "tendon/strength_at_torque_limit",
+    "status": "PASS",
+    "value": 1.66,
+    "limit": ">= 1.5",
+    "detail": "tension at the firmware torque limit 96 N vs 265 N MBS x 0.6 crimp efficiency"
+   },
+   {
+    "name": "tendon/strength_at_stall",
+    "status": "WARN",
+    "value": 0.83,
+    "limit": ">= 0.9 (torque limit is the primary protection)",
+    "detail": "if the firmware limit were lost the crimp is the weak link; barrel adjusters allow re-tensioning"
+   },
+   {
+    "name": "tendon/index_mcp",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 63.8,
+     "efficiency": 0.68,
+     "joint_torque_Nm": 0.375,
+     "angle_resolution_deg": 0.152
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/index_pip",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 91.0,
+     "efficiency": 0.49,
+     "joint_torque_Nm": 0.236,
+     "angle_resolution_deg": 0.176
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/middle_mcp",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 68.2,
+     "efficiency": 0.68,
+     "joint_torque_Nm": 0.4,
+     "angle_resolution_deg": 0.142
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/middle_pip",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 93.1,
+     "efficiency": 0.49,
+     "joint_torque_Nm": 0.245,
+     "angle_resolution_deg": 0.169
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/ring_mcp",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 63.8,
+     "efficiency": 0.68,
+     "joint_torque_Nm": 0.375,
+     "angle_resolution_deg": 0.152
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/ring_pip",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 88.9,
+     "efficiency": 0.49,
+     "joint_torque_Nm": 0.226,
+     "angle_resolution_deg": 0.183
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/little_mcp",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 52.8,
+     "efficiency": 0.68,
+     "joint_torque_Nm": 0.31,
+     "angle_resolution_deg": 0.183
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/little_pip",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 79.5,
+     "efficiency": 0.49,
+     "joint_torque_Nm": 0.184,
+     "angle_resolution_deg": 0.225
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/thumb_cmc_abd",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 63.0,
+     "efficiency": 0.68,
+     "joint_torque_Nm": 0.581,
+     "angle_resolution_deg": 0.098
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/thumb_cmc_flex",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 53.3,
+     "efficiency": 0.68,
+     "joint_torque_Nm": 0.53,
+     "angle_resolution_deg": 0.107
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/thumb_mcp",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 34.8,
+     "efficiency": 0.68,
+     "joint_torque_Nm": 0.375,
+     "angle_resolution_deg": 0.152
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/thumb_ip",
+    "status": "PASS",
+    "value": {
+     "capstan_travel_deg": 68.5,
+     "efficiency": 0.56,
+     "joint_torque_Nm": 0.267,
+     "angle_resolution_deg": 0.176
+    },
+    "limit": "capstan travel <= 300 deg of the 360 deg servo range; efficiency >= 0.4",
+    "detail": ""
+   },
+   {
+    "name": "tendon/abduction_loop_take_up",
+    "status": "PASS",
+    "value": 1.39,
+    "limit": "<= half the sprung-ferrule travel (2.8 mm)",
+    "detail": "loop length change from crossing the MCP abduction hinge off-axis"
+   }
+  ],
+  "force": [
+   {
+    "name": "force/index_tip_press_q30_40",
+    "status": "PASS",
+    "value": 5.45,
+    "limit": ">= 3.0 N (2 x design tap force)",
+    "detail": ""
+   },
+   {
+    "name": "force/index_tip_press_q45_60",
+    "status": "PASS",
+    "value": 6.08,
+    "limit": ">= 3.0 N (2 x design tap force)",
+    "detail": ""
+   },
+   {
+    "name": "force/index_tip_press_q10_20",
+    "status": "PASS",
+    "value": 4.79,
+    "limit": ">= 3.0 N (2 x design tap force)",
+    "detail": ""
+   },
+   {
+    "name": "force/index_tip_press_q60_90",
+    "status": "PASS",
+    "value": 7.96,
+    "limit": ">= 3.0 N (2 x design tap force)",
+    "detail": ""
+   },
+   {
+    "name": "force/middle_grip_squeeze",
+    "status": "PASS",
+    "value": 5.94,
+    "limit": ">= 3 N per finger",
+    "detail": ""
+   },
+   {
+    "name": "torque/wrist_flex_right",
+    "status": "PASS",
+    "value": 3.89,
+    "limit": ">= 1.5 (capacity at the tendon torque limit / dynamic gravity load)",
+    "detail": "load 209 g at 75 mm x2.0: 0.31 N.m; capacity 1.19 N.m"
+   },
+   {
+    "name": "torque/wrist_dev_right",
+    "status": "PASS",
+    "value": 2.12,
+    "limit": ">= 1.5 (rated servo torque through the pushrod at its worst transmission angle)",
+    "detail": "worst transmission 50 deg; capacity 0.65 N.m"
+   },
+   {
+    "name": "torque/wrist_flex_left",
+    "status": "PASS",
+    "value": 1.63,
+    "limit": ">= 1.5 (capacity at the tendon torque limit / dynamic gravity load)",
+    "detail": "load 392 g at 95 mm x2.0: 0.73 N.m; capacity 1.19 N.m"
+   },
+   {
+    "name": "torque/wrist_dev_left",
+    "status": "FAIL",
+    "value": 0.89,
+    "limit": ">= 1.5 (rated servo torque through the pushrod at its worst transmission angle)",
+    "detail": "worst transmission 50 deg; capacity 0.65 N.m"
+   },
+   {
+    "name": "wrist/dev_servo_travel",
+    "status": "PASS",
+    "value": [
+     -31.9,
+     44.2
+    ],
+    "limit": "|horn angle| <= 90 deg over the deviation range",
+    "detail": ""
+   },
+   {
+    "name": "torque/shoulder_pitch_gravity_no_spring",
+    "status": "PASS",
+    "value": 1.817,
+    "limit": "info",
+    "detail": "peak gravity torque over pitch -40..30 deg; capacity 1.72 N.m"
+   },
+   {
+    "name": "torque/shoulder_pitch_with_spring",
+    "status": "PASS",
+    "value": 2.28,
+    "limit": ">= 1.5 (rated servo torque x gear / worst residual torque)",
+    "detail": "residual 0.57..0.76 N.m (same sign = no backlash crossing)"
+   },
+   {
+    "name": "spring/extension",
+    "status": "PASS",
+    "value": 35.4,
+    "limit": "<= 36.0 mm",
+    "detail": ""
+   },
+   {
+    "name": "spring/max_force",
+    "status": "PASS",
+    "value": 48.9,
+    "limit": "<= 50.0 N",
+    "detail": ""
+   },
+   {
+    "name": "spring/no_sign_change",
+    "status": "PASS",
+    "value": [
+     0.567,
+     0.756
+    ],
+    "limit": "residual keeps one sign",
+    "detail": ""
+   },
+   {
+    "name": "mass/hand",
+    "status": "PASS",
+    "value": 209,
+    "limit": "<= 600 g (human hand ~400-500 g)",
+    "detail": ""
+   }
+  ],
+  "precision": [
+   {
+    "name": "precision/open_loop_tip_play",
+    "status": "PASS",
+    "value": 1.86,
+    "limit": "<= 4 mm open loop",
+    "detail": "closed by visual servoing (fingertip fiducial + capacitive/FSR contact)"
+   },
+   {
+    "name": "precision/tip_resolution",
+    "status": "PASS",
+    "value": 0.195,
+    "limit": "<= 0.5 mm per servo step",
+    "detail": ""
+   },
+   {
+    "name": "speed/tap_cycle",
+    "status": "PASS",
+    "value": 0.096,
+    "limit": "<= 0.25 s (human 0.15-0.3 s)",
+    "detail": ""
+   },
+   {
+    "name": "vision/screen_sampling",
+    "status": "PASS",
+    "value": 0.0939,
+    "limit": "<= 0.12 mm/px (11 pt text >= 12 px tall)",
+    "detail": "682 px across the screen width"
+   },
+   {
+    "name": "vision/stereo_depth_res",
+    "status": "PASS",
+    "value": 0.112,
+    "limit": "<= 0.3 mm at 300 mm (0.25 px disparity)",
+    "detail": ""
+   }
+  ],
+  "grip": [
+   {
+    "name": "grip/index_contact_error",
+    "status": "PASS",
+    "value": 0.0,
+    "limit": "<= 1.0 mm",
+    "detail": ""
+   },
+   {
+    "name": "grip/middle_contact_error",
+    "status": "PASS",
+    "value": 0.0,
+    "limit": "<= 1.0 mm",
+    "detail": ""
+   },
+   {
+    "name": "grip/ring_contact_error",
+    "status": "PASS",
+    "value": 0.0,
+    "limit": "<= 1.0 mm",
+    "detail": ""
+   },
+   {
+    "name": "grip/little_contact_error",
+    "status": "FAIL",
+    "value": 1.4,
+    "limit": "<= 1.0 mm",
+    "detail": ""
+   },
+   {
+    "name": "grip/statics_max_finger_force",
+    "status": "PASS",
+    "value": 0.74,
+    "limit": "<= capacity/1.5 = 3.96 N",
+    "detail": "worst load case: tap(-25,-60); mu=0.6, 2.0g dynamic"
+   }
+  ],
+  "workcell": [
+   {
+    "name": "workcell/hand_body_into_phone",
+    "status": "FAIL",
+    "value": 1.74,
+    "limit": "<= 1 mm^3 (rigid parts never inside the phone/bumper)",
+    "detail": "little_distal"
+   },
+   {
+    "name": "workcell/pad_compression_volume",
+    "status": "FAIL",
+    "value": 57.41,
+    "limit": "<= 25 mm^3 per TPU pad (~0.5 mm pre-compression)",
+    "detail": "little_pad"
+   }
+  ],
+  "interference": [
+   {
+    "name": "interference/index_self_and_palm",
+    "status": "PASS",
+    "value": 0,
+    "limit": 0,
+    "detail": "[]"
+   },
+   {
+    "name": "interference/middle_self_and_palm",
+    "status": "PASS",
+    "value": 0,
+    "limit": 0,
+    "detail": "[]"
+   },
+   {
+    "name": "interference/ring_self_and_palm",
+    "status": "PASS",
+    "value": 0,
+    "limit": 0,
+    "detail": "[]"
+   },
+   {
+    "name": "interference/little_self_and_palm",
+    "status": "PASS",
+    "value": 0,
+    "limit": 0,
+    "detail": "[]"
+   },
+   {
+    "name": "interference/thumb_self_and_palm",
+    "status": "FAIL",
+    "value": 2,
+    "limit": 0,
+    "detail": "[{\"a\": \"palm_dorsal\", \"b\": \"thumb_cmc_yoke\", \"vol_mm3\": 68.56, \"q\": [-10.0, -20.0, -5.0, -15.0]}, {\"a\": \"palm_palmar\", \"b\": \"thenar_cover\", \"vol_mm3\": 180.68, \"q\": [60.0, 45.0, -5.0, -15.0]}]"
+   },
+   {
+    "name": "interference/neighbour_fingers",
+    "status": "FAIL",
+    "value": 55,
+    "limit": 0,
+    "detail": "[{\"a\": \"index_yoke\", \"b\": \"middle_yoke\", \"vol_mm3\": 3.73, \"q_a\": [-15, 0, 0], \"q_b\": [0, 0, 0]}, {\"a\": \"index_proximal\", \"b\": \"middle_yoke\", \"vol_mm3\": 48.18, \"q_a\": [-15, 0, 0], \"q_b\": [0, 0, 0]}, {\"a\": \"index_proximal\", \"b\": \"middle_proximal\", \"vol_mm3\": 1693.59, \"q_a\": [-15, 0, 0], \"q_b\": [0, 0, 0]}, {\"a\": \"index_proximal\", \"b\": \"middle_middle\", \"vol_mm3\": 153.92, \"q_a\": [-15, 0, 0], \"q_b\": [0, 0, 0]}, {\"a\": \"index_middle\", \"b\": \"middle_proximal\", \"vol_mm3\": 575.59, \"q_a\": [-15, 0, 0], \"q_b\": [0, 0, 0]}, {\"a\": \"index_middle\", \"b\": \"middle_middle\", \"vol_mm3\": 1372.45, \"q_a\": [-15, 0, 0], \"q_b\": [0, 0, 0]}]"
+   },
+   {
+    "name": "interference/wrist_rom",
+    "status": "FAIL",
+    "value": 84,
+    "limit": 0,
+    "detail": "[{\"a\": \"forearm_wrist_fork\", \"b\": \"palm_dorsal\", \"vol_mm3\": 1754.58, \"flex\": -70.0, \"dev\": -20.0}, {\"a\": \"wrist_ring\", \"b\": \"palm_dorsal\", \"vol_mm3\": 1599.51, \"flex\": -70.0, \"dev\": -20.0}, {\"a\": \"wrist_ring\", \"b\": \"wrist_palm_fork\", \"vol_mm3\": 1677.06, \"flex\": -70.0, \"dev\": -20.0}, {\"a\": \"forearm_wrist_fork\", \"b\": \"palm_dorsal\", \"vol_mm3\": 1701.89, \"flex\": -70.0, \"dev\": -7.5}, {\"a\": \"wrist_ring\", \"b\": \"palm_dorsal\", \"vol_mm3\": 1599.51, \"flex\": -70.0, \"dev\": -7.5}, {\"a\": \"wrist_ring\", \"b\": \"wrist_palm_fork\", \"vol_mm3\": 1677.06, \"flex\": -70.0, \"dev\": -7.5}]"
+   },
+   {
+    "name": "interference/thumb_vs_straight_fingers",
+    "status": "WARN",
+    "value": 23,
+    "limit": 0,
+    "detail": "thumb over its full ROM vs straight index/middle; such poses are excluded at run time by the capsule self-collision model in motion/collision.py"
+   }
+  ]
+ }
+}

@@ -25,6 +25,7 @@ from ..model.kinematics import HandKin, HandPose, MIRROR, apply, rx, ry, rz, tr
 from . import arm_parts as A
 from . import hand_parts as H
 from . import palm as PL
+from ..cad_geometry import DEV_HORN_PHASE
 from .lib import box, cyl_x, cyl_z, ellipse_loft, place
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,7 +40,7 @@ class PartDef:
     build: Callable[[], cq.Workplane]
     material: str
     qty: int                 # per instance (per arm / per hand / per system)
-    group: str               # hand | arm | stand_left | stand_right | head | phone
+    group: str               # hand | arm | shoulders | head | phone
     chiral: bool             # True: separate right/left (mirrored) files
     settings: str = "0.16 mm layers, 4 walls, 30% gyroid"
     orient: str = "as modelled"
@@ -83,7 +84,10 @@ def part_defs() -> List[PartDef]:
         PartDef("palm_palmar", lambda: _palm()[1], "PETG", 1, "hand", True, orient="split face down", fill=0.40),
         PartDef("sheath_stop_bar", PL.sheath_stop_bar, "PETG", 1, "hand", False, orient="flat (x) face down", fill=0.8),
         PartDef("abd_servo_strap", PL.abd_servo_strap, "PETG", 2, "hand", False, fill=1.0),
-        PartDef("wrist_palm_fork", PL.wrist_palm_fork, "PA12-CF", 1, "hand", False, orient="flange face down", fill=0.7),
+        PartDef("wrist_lug_radial", lambda: PL.wrist_palm_lug(1), "PA12-CF", 1, "hand", True,
+                orient="arm side face down (y)", fill=0.8),
+        PartDef("wrist_lug_ulnar", lambda: PL.wrist_palm_lug(-1), "PA12-CF", 1, "hand", True,
+                orient="pulley face down (y)", fill=0.8),
         PartDef("wrist_ring", A.wrist_ring, "PA12-CF", 1, "arm", False, orient="flat face down", fill=0.9),
         PartDef("forearm_wrist_fork", A.forearm_wrist_fork, "PA12-CF", 1, "arm", False, orient="flange face down", fill=0.6),
     ]
@@ -100,21 +104,21 @@ def part_defs() -> List[PartDef]:
     d += [
         PartDef("tray_joint_plate", A.tray_joint_plate, "PETG", 1, "arm", False, fill=1.0),
         PartDef("servo_strap", A.servo_strap, "PETG", 5, "arm", False, fill=1.0),
-        PartDef("capstan", A.capstan, "PA12-CF", 12, "arm", False, orient="horn recess down", fill=0.9),
-        PartDef("tensioner_block", A.tensioner_block, "PETG", 12, "arm", False, fill=0.7),
-        PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 2, "arm", False, fill=1.0),
-        PartDef("stand_base", A.stand_base, "PETG", 1, "stand_left", False, fill=0.35),
-        PartDef("stand_column_150", lambda: A.stand_column(150.0), "PETG", 1, "stand_left", False, fill=0.5),
-        PartDef("ball_head_cup", A.ball_head_cup, "PETG", 1, "stand_left", False, fill=0.7),
-        PartDef("stand_saddle_ball", A.stand_saddle, "PA12-CF", 1, "stand_left", False, orient="plate face down", fill=0.7),
-        PartDef("stand_base_r", A.stand_base, "PETG", 1, "stand_right", False, fill=0.35),
-        PartDef("stand_column_r", lambda: A.stand_column(RIGHT_COLUMN_H), "PETG", 1, "stand_right", False, fill=0.5),
-        PartDef("shoulder_yaw_housing", A.shoulder_yaw_housing, "PETG", 1, "stand_right", False, fill=0.5),
-        PartDef("shoulder_turret", A.shoulder_turret, "PA12-CF", 1, "stand_right", False, fill=0.6),
-        PartDef("shoulder_saddle", A.shoulder_saddle, "PA12-CF", 1, "stand_right", False, fill=0.7),
-        PartDef("roll_wedge", lambda: A.roll_wedge(SC.RIGHT_ROLL), "PETG", 1, "stand_right", False, fill=0.5),
-        PartDef("pinion_12t", A.pinion, "PA12-CF", 2, "stand_right", False, fill=1.0),
-        PartDef("bearing_insert_608", A.bearing_insert_608, "PETG", 2, "stand_right", False, fill=1.0),
+        PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn recess down", fill=0.9),
+        PartDef("tensioner_block", A.tensioner_block, "PETG", 13, "arm", False, fill=0.7),
+        PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, fill=1.0),
+        # both arms hang from identical powered 2-DOF shoulders (the holding arm is not on a fixed stand)
+        PartDef("stand_base", A.stand_base, "PETG", 2, "shoulders", False, fill=0.35),
+        PartDef("stand_column_left", lambda: A.stand_column(LEFT_COLUMN_H), "PETG", 1, "shoulders", False, fill=0.5),
+        PartDef("stand_column_r", lambda: A.stand_column(RIGHT_COLUMN_H), "PETG", 1, "shoulders", False, fill=0.5),
+        PartDef("shoulder_yaw_housing", A.shoulder_yaw_housing, "PETG", 2, "shoulders", False, fill=0.5),
+        PartDef("shoulder_turret", A.shoulder_turret, "PA12-CF", 2, "shoulders", False, fill=0.6),
+        PartDef("shoulder_saddle", A.shoulder_saddle, "PA12-CF", 2, "shoulders", False, fill=0.7),
+        PartDef("roll_wedge", lambda: A.roll_wedge(SC.RIGHT_ROLL), "PETG", 1, "shoulders", False, fill=0.5),
+        PartDef("roll_wedge_left", lambda: A.roll_wedge_left(SC.build_scene().left_cfg[5], SC.LEFT_FACE_Z), "PETG", 1,
+                "shoulders", False, orient="saddle face down", fill=0.35),
+        PartDef("pinion_12t", A.pinion, "PA12-CF", 4, "shoulders", False, fill=1.0),
+        PartDef("bearing_insert_608", A.bearing_insert_608, "PETG", 4, "shoulders", False, fill=1.0),
     ]
     eh = {}
 
@@ -129,11 +133,15 @@ def part_defs() -> List[PartDef]:
         PartDef("neck_base", A.neck_base, "PETG", 1, "head", False, fill=0.6),
         PartDef("mast_base", A.mast_base, "PETG", 1, "head", False, fill=0.4),
         PartDef("phone_bumper", A.phone_bumper, "TPU-95A", 1, "phone", False, settings="0.16 mm, 100%", fill=1.0),
+        PartDef("charger_sleeve", A.charger_sleeve, "TPU-95A", 1, "charging", False, settings="0.12 mm, 100%",
+                orient="flag face on the bed", fill=1.0),
+        PartDef("charger_dock", A.charger_dock, "PETG", 1, "charging", False, orient="base plate on the bed", fill=0.5),
     ]
     return d
 
 
 RIGHT_COLUMN_H = round(SC.RIGHT_STAND[2] - 12.0 - A.SH_HOUSING_H - A.TURRET_AXIS_H, 1)
+LEFT_COLUMN_H = round(SC.build_scene().left_cfg[2] - 12.0 - A.SH_HOUSING_H - A.TURRET_AXIS_H, 1)
 _PALM_CACHE: Dict[str, cq.Workplane] = {}
 
 
@@ -243,7 +251,11 @@ def hand_items(side: str, hk: HandKin, pose: HandPose, palm_w: np.ndarray) -> Li
         m = load(nm, side).copy()
         m.apply_transform(palm_w)
         out.append(Placed(m, PALETTE["bone"] if nm == "palm_dorsal" else PALETTE["skin"], nm, "hand"))
-    for nm, col in (("wrist_palm_fork", PALETTE["dark"]), ("sheath_stop_bar", PALETTE["accent"])):
+    for nm in ("wrist_lug_radial", "wrist_lug_ulnar"):
+        m = load(nm, side).copy()
+        m.apply_transform(palm_w)
+        out.append(Placed(m, PALETTE["dark"], nm, "hand"))
+    for nm, col in (("sheath_stop_bar", PALETTE["accent"]),):
         m = load(nm).copy()
         if side == "left":
             m = mirror_mesh(m)
@@ -294,8 +306,9 @@ def forearm_items(side: str, F: np.ndarray, wrist_dev: float) -> List[Placed]:
         x, y = A.slot_center(row, col)
         put(servo_box(), F @ tr(x, y, A.FA.floor_z + 2.4), PALETTE["servo"], f"servo_{name}", "purchased")
         sx, sy = A.shaft_xy(row, col)
-        if name.startswith("wrist"):
-            put(load("pushrod_horn"), F @ tr(sx, sy, A.CAPSTAN_Z0) @ rz(90 if sy > 0 else -90), PALETTE["dark"], "pushrod_horn")
+        if name == "wrist_b":
+            put(load("pushrod_horn"), F @ tr(sx, sy, A.CAPSTAN_Z0) @ rz(DEV_HORN_PHASE if sy > 0 else -DEV_HORN_PHASE),
+                PALETTE["dark"], "pushrod_horn")
         else:
             put(load("capstan"), F @ tr(sx, sy, A.CAPSTAN_Z0), PALETTE["accent"], "capstan")
             put(load("tensioner_block"), F @ tr(sx + 16.0, sy, A.CAPSTAN_Z0), PALETTE["orange"], "tensioner_block")
@@ -319,13 +332,25 @@ def workcell() -> List[Placed]:
     bm = load("phone_bumper").copy()
     bm.apply_transform(Ph)
     items.append(Placed(bm, PALETTE["tpu"], "phone_bumper", "phone"))
+    # charging cable: dock on the board under the phone, head + sleeve resting in it
+    from ..model import charger as CH
+    dk = load("charger_dock").copy()
+    dk.apply_translation((float(CH.DOCK_HEAD[0, 3]), float(CH.DOCK_HEAD[1, 3]), 0.0))
+    items.append(Placed(dk, PALETTE["bone"], "charger_dock", "charging"))
+    sl = load("charger_sleeve").copy()
+    sl.apply_transform(CH.DOCK_HEAD)
+    items.append(Placed(sl, PALETTE["tpu"], "charger_sleeve", "charging"))
+    head = trimesh.creation.cylinder(radius=CH.HEAD_D / 2, height=CH.HEAD_L)
+    head.apply_translation((0, 0, -CH.HEAD_L / 2))
+    head.apply_transform(CH.DOCK_HEAD)
+    items.append(Placed(head, PALETTE["metal"], "magnetic_cable_head", "charging"))
     # left (holding) arm
     grip = SC.solve_grip(sc)
     lpose = HandPose(wrist=sc.left_wrist, thumb=(20.0, 10.0, 15.0, 15.0),
                      **{k: tuple(v.q) for k, v in grip.items()})
     hl = sc.left()
     items += hand_items("left", hl, lpose, hl.palm_world(lpose))
-    items += forearm_items("left", sc.left_mount, lpose.wrist[1])
+    items += forearm_items("left", sc.left_mount_now(), lpose.wrist[1])
     # right (operating) arm: index pointing at the screen centre
     from ..model.kinematics import solve_pad_ik
     lo, hi = SC.right_index_limits()
@@ -352,26 +377,20 @@ def stand_items(sc, q) -> List[Placed]:
         m = (mesh if mesh is not None else load(nm)).copy()
         m.apply_transform(T)
         out.append(Placed(m, col, nm, "stand"))
-    # left: ball head below the dorsal face of the supinated forearm
-    S = SC.saddle_frame(sc.left_mount, "dorsal")
-    ball = apply(S, SC.HINGE_IN_FOREARM)
-    put("stand_saddle_ball", S, PALETTE["dark"])
-    base_T = tr(ball[0], ball[1], 0.0)
-    put("stand_base", base_T, PALETTE["bone"])
-    put("stand_column_150", base_T @ tr(0, 0, 12.0), PALETTE["bone"])
-    put("ball_head_cup", base_T @ tr(0, 0, 12.0 + 150.0), PALETTE["dark"])
-    # right: powered shoulder
-    hx, hy, hz, yaw, pitch, roll = sc.right_cfg
-    bT = tr(hx, hy, 0.0)
-    put("stand_base_r", bT, PALETTE["bone"])
-    put("stand_column_r", bT @ tr(0, 0, 12.0), PALETTE["bone"])
-    hT = bT @ tr(0, 0, 12.0 + RIGHT_COLUMN_H) @ rz(yaw)
-    put("shoulder_yaw_housing", hT, PALETTE["dark"])
-    tT = hT @ tr(0, 0, A.SH_HOUSING_H) @ rz(q[0])
-    put("shoulder_turret", tT, PALETTE["accent"])
-    pT = tT @ tr(0, 0, A.TURRET_AXIS_H) @ ry(-(pitch + q[1]))
-    put("shoulder_saddle", pT, PALETTE["dark"])
-    put("roll_wedge", pT @ tr(0, 0, SC.SADDLE_TOP), PALETTE["orange"])
+    def shoulder(cfg, col_name, col_h, q_yaw, q_pitch, wedge):
+        hx, hy, hz, yaw, pitch, roll = cfg
+        bT = tr(hx, hy, 0.0)
+        put("stand_base", bT, PALETTE["bone"])
+        put(col_name, bT @ tr(0, 0, 12.0), PALETTE["bone"])
+        hT = bT @ tr(0, 0, 12.0 + col_h) @ rz(yaw)
+        put("shoulder_yaw_housing", hT, PALETTE["dark"])
+        tT = hT @ tr(0, 0, A.SH_HOUSING_H) @ rz(q_yaw)
+        put("shoulder_turret", tT, PALETTE["accent"])
+        pT = tT @ tr(0, 0, A.TURRET_AXIS_H) @ ry(-(pitch + q_pitch))
+        put("shoulder_saddle", pT, PALETTE["dark"])
+        put(wedge, pT @ tr(0, 0, SC.SADDLE_TOP), PALETTE["orange"])
+    shoulder(sc.left_cfg, "stand_column_left", LEFT_COLUMN_H, sc.left_shoulder[0], sc.left_shoulder[1], "roll_wedge_left")
+    shoulder(sc.right_cfg, "stand_column_r", RIGHT_COLUMN_H, q[0], q[1], "roll_wedge")
     return out
 
 
