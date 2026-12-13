@@ -309,12 +309,31 @@ class Hands:
                 if self.planner.ik(u, v, hh, goal.q).ok:
                     h = hh
                     break
-        q = self.q
+        traj = self._plan_goto(self.q, p0, u, v, n, h, goal)
+        if traj is None:
+            # stuck where it is (e.g. the arc from a posture at the screen's far edge has no clear joint-space
+            # path): pull the hand back from the glass first, as a person does, and plan again from up there
+            for lift in (35.0, 50.0):
+                up = self.planner.cart(self.q, p0, (p0[0], p0[1], max(lift, p0[2] + 5.0)),
+                                       self.planner.cart_time(max(lift, p0[2] + 5.0) - p0[2]), partial=True)
+                if not up or self.planner.pad_unv(up[-1])[2] < p0[2] + 4.0:
+                    continue
+                rest = self._plan_goto(up[-1], self.planner.pad_unv(up[-1]), u, v, n, h, goal)
+                if rest is not None:
+                    traj = up + rest
+                    break
+        if traj is None:
+            return False
+        self._run(traj)
+        return True
+
+    def _plan_goto(self, q, p0, u: float, v: float, n: float, h: float, goal) -> Optional[List[np.ndarray]]:
+        """Up to the approach height h, across, and down to (u, v, n) from the posture q (pad at p0)."""
         traj: List[np.ndarray] = []
         if p0[2] < h - 0.5:                                         # 1. straight up
             leg = self.planner.cart(q, p0, (p0[0], p0[1], h), self.planner.cart_time(h - p0[2]))
             if leg is None:
-                return False
+                return None
             traj += leg
             q = leg[-1]
         # the posture the finger will press with: from the learned map, solved at the target itself
@@ -326,7 +345,7 @@ class Hands:
             pa = self.planner.pad_unv(q)
             transit = self.planner.cart(q, pa, (u, v, h), self.planner.cart_time(math.dist(pa, (u, v, h))))
         if transit is None:
-            return False
+            return None
         traj += transit
         q = transit[-1]
         if n < h - 0.5:                                             # 3. straight down
@@ -336,10 +355,9 @@ class Hands:
                 # if the pad stays above the target height and within 2 mm of the vertical line
                 leg = self._descend(q, goal, u, v, n)
             if leg is None:
-                return False
+                return None
             traj += leg
-        self._run(traj)
-        return True
+        return traj
 
     def _descend(self, q_high: np.ndarray, goal, u: float, v: float, n: float) -> Optional[List[np.ndarray]]:
         if goal is None or not goal.ok:

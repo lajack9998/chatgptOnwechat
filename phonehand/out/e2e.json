@@ -1,5 +1,5 @@
 {
- "seed": 5,
+ "seed": 1,
  "phone_err": [
   1.5,
   -1.0,
@@ -9,69 +9,68 @@
   1.0
  ],
  "calib_err_steps": 5,
- "tasks_ok": 3,
+ "tasks_ok": 0,
  "tasks": 3,
- "tap_err_mean_mm": 0.8705821217355201,
- "tap_err_p95_mm": 1.7105247931706884,
- "tap_err_max_mm": 1.7573636670280566,
+ "tap_err_mean_mm": 0.8717224545051425,
+ "tap_err_p95_mm": 1.3155532702475994,
+ "tap_err_max_mm": 1.4318757645826103,
  "stray_touches": 0,
  "results": [
   {
    "task": "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
-   "success": true,
-   "agent_done": true,
-   "steps": 9,
+   "success": false,
+   "agent_done": false,
+   "steps": 10,
    "tap_err_mm": [
-    0.842,
-    1.685,
-    0.127,
-    1.757,
-    0.355,
-    0.711,
-    0.526
+    0.706,
+    0.967,
+    0.634,
+    0.62,
+    1.432,
+    0.872
    ],
    "stray_touches": 0,
    "step_scores": [
     {
      "downs": 1,
-     "err_mm": 0.8421991719744477,
+     "err_mm": 0.705902319348247,
      "stray": 0,
-     "drag_px": 7.9656464949578645,
+     "drag_px": 2.3723241790317418,
      "hand_ok": true
     },
     {
      "downs": 1,
-     "err_mm": 1.6853038610936442,
+     "err_mm": 0.966585787242566,
      "stray": 0,
-     "drag_px": 10.765206919607166,
+     "drag_px": 1.5285602193981753,
      "hand_ok": true
     },
     {
      "downs": 1,
-     "err_mm": 0.12697117681979558,
+     "err_mm": 0.633849967860319,
      "stray": 0,
-     "drag_px": 0.6379634811510296,
+     "drag_px": 0.8562639090028649,
      "hand_ok": true
     },
     {
      "downs": 1,
-     "err_mm": 1.7573636670280566,
+     "err_mm": 0.6196245335671589,
      "stray": 0,
-     "drag_px": 11.87847952431372,
+     "drag_px": 2.4285036823246164,
      "hand_ok": true
     },
     {
      "downs": 1,
-     "err_mm": 0.3546649620645402,
+     "err_mm": 1.4318757645826103,
      "stray": 0,
-     "drag_px": 3.8022294807151362,
+     "drag_px": 1.234556875895803,
      "hand_ok": true
     },
     {
      "downs": 1,
-     "err_mm": 0.7111750284034031,
+     "err_mm": 0.8724963544299538,
      "stray": 0,
-     "drag_px": 1.774720846129292,
+     "drag_px": null,
      "hand_ok": true
     },
     {
@@ -82,11 +81,18 @@
      "hand_ok": false
     },
     {
-     "downs": 1,
-     "err_mm": 0.5259711673408491,
+     "downs": 0,
+     "err_mm": null,
      "stray": 0,
-     "drag_px": 0.39445127211512504,
-     "hand_ok": true
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
     },
     {
      "downs": 0,
@@ -101,9 +107,7 @@
     "calc C",
     "calc 1",
     "calc 2",
-    "calc +",
-    "calc 7",
-    "calc ="
+    "calc +"
    ],
    "steps_detail": [
     {
@@ -121,14 +125,14 @@
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      4.107851553171963,
-      0.47085835723598884,
-      0.7114955794478113,
-      0.7776950019404273,
-      0.8548504208747183,
-      1.017782048026532
+      2.718678972507697,
+      0.8580771797039257,
+      0.42442565071969546,
+      0.6497505733985164,
+      0.9464790160411913,
+      0.43600094193503386
      ],
-     "t_s": 33.86488127708435
+     "t_s": 33.66999268531799
     },
     {
      "action": {
@@ -143,12 +147,14 @@
       "dialog": null
      },
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "hover_err_mm": [
-      0.7480406860617875,
-      1.4894498320829963
+      1.5462570384081409,
+      0.22375161087577164,
+      0.7223860720769671,
+      0.1302423719482231
      ],
-     "t_s": 67.73303961753845
+     "t_s": 57.0370614528656
     },
     {
      "action": {
@@ -165,14 +171,15 @@
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      1.0198800375558428,
-      1.613410642097306,
-      1.181439538860719,
-      0.6182251443758264,
-      1.5865611035020066,
-      0.581581380432593
+      1.2790558978646331,
+      0.9834554366390817,
+      0.6257675156150303,
+      0.45695992926634693,
+      1.1182650747690828,
+      1.028608592111995,
+      0.5147969991179265
      ],
-     "t_s": 43.371243953704834
+     "t_s": 40.81894779205322
     },
     {
      "action": {
@@ -187,14 +194,13 @@
       "dialog": null
      },
      "ok": true,
-     "note": "",
+     "note": "fingertip not measured reliably",
      "hover_err_mm": [
-      0.8369409687298476,
-      0.7710672201572724,
-      0.3498947669978905,
-      0.5547773626297752
+      1.2152355132103192,
+      0.5671044606756829,
+      0.8219016061645155
      ],
-     "t_s": 37.34372353553772
+     "t_s": 30.48841643333435
     },
     {
      "action": {
@@ -211,14 +217,16 @@
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      1.984394092711754,
-      1.1208529180662568,
-      0.8066770530826183,
-      0.9703901114443616,
-      1.3972131598456414,
-      0.4336005984696944
+      1.2006172876711954,
+      1.2656756188618556,
+      1.3852065226457164,
+      1.469951516590732,
+      1.566469410331566,
+      2.497590248549346,
+      0.6387516876820041,
+      0.9860995173485236
      ],
-     "t_s": 56.61828637123108
+     "t_s": 39.267521142959595
     },
     {
      "action": {
@@ -235,10 +243,10 @@
      "ok": true,
      "note": "",
      "hover_err_mm": [
-      0.33045897915749217,
-      2.17090322848243
+      2.0057796684145583,
+      1.7932345108093357
      ],
-     "t_s": 82.27114343643188
+     "t_s": 84.28124070167542
     },
     {
      "action": {
@@ -255,7 +263,7 @@
      "ok": false,
      "note": "hover unreachable",
      "hover_err_mm": [],
-     "t_s": 12.658068895339966
+     "t_s": 41.155604124069214
     },
     {
      "action": {
@@ -269,23 +277,36 @@
       "charging": null,
       "dialog": null
      },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      0.2359667221900677,
-      1.0504586749429727,
-      0.49725934431518853
-     ],
-     "t_s": 36.81803297996521
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 43.76241135597229
     },
     {
      "action": {
-      "action": "done",
+      "action": "tap",
+      "x": 730.0,
+      "y": 2085.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap =",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 37.422039270401
+    },
+    {
+     "action": {
+      "action": "fail",
       "x": 0.0,
       "y": 0.0,
       "x2": 0.0,
       "y2": 0.0,
-      "thought": "plan complete",
+      "thought": "tap at (730, 2085) failed 3 times: tap =",
       "battery": null,
       "charging": null,
       "dialog": null
@@ -293,81 +314,195 @@
      "ok": true,
      "note": "",
      "hover_err_mm": [],
-     "t_s": 6.136656284332275
+     "t_s": 20.427991151809692
     }
    ]
   },
   {
    "task": "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
-   "success": true,
-   "agent_done": true,
-   "steps": 7,
-   "tap_err_mm": [
-    0.369,
-    1.067,
-    0.613,
-    1.175,
-    1.482
-   ],
+   "success": false,
+   "agent_done": false,
+   "steps": 25,
+   "tap_err_mm": [],
    "stray_touches": 0,
    "step_scores": [
     {
-     "downs": 1,
+     "downs": 0,
      "err_mm": null,
      "stray": 0,
      "drag_px": null,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": 0.36869837382266335,
-     "stray": 0,
-     "drag_px": 0.26672154271176096,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": 1.0669851874986123,
-     "stray": 0,
-     "drag_px": 0.5274328868466227,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": 0.6130579040064149,
-     "stray": 0,
-     "drag_px": 0.5978008329755766,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": 1.1754185639313428,
-     "stray": 0,
-     "drag_px": 1.8222115905515928,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": 1.4819278693209392,
-     "stray": 0,
-     "drag_px": 0.7005509715048195,
-     "hand_ok": true
+     "hand_ok": false
     },
     {
      "downs": 0,
      "err_mm": null,
      "stray": 0,
      "drag_px": null,
-     "hand_ok": true
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
     }
    ],
-   "phone_log": [
-    "home gesture",
-    "open Messages",
-    "type h",
-    "type i",
-    "send Bob: hi"
-   ],
+   "phone_log": [],
    "steps_detail": [
     {
      "action": {
@@ -381,206 +516,606 @@
       "charging": null,
       "dialog": null
      },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      1.3253958845680127,
-      1.5171203820185821,
-      1.3705811819761247,
-      1.3156091407687038,
-      1.3758942400758223,
-      1.5508116650333974,
-      0.18274197879407894
-     ],
-     "t_s": 21.249629735946655
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 44.20631194114685
     },
     {
      "action": {
-      "action": "tap",
-      "x": 455.0,
-      "y": 415.0,
-      "x2": 0.0,
-      "y2": 0.0,
-      "thought": "tap Messages",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      4.3658694055056575,
-      1.045075607225529,
-      0.9177922529448089,
-      0.269413685259746,
-      1.0325578260206318,
-      0.7130790370213558,
-      0.8210301402141713,
-      0.7513498778182351
-     ],
-     "t_s": 28.774152755737305
-    },
-    {
-     "action": {
-      "action": "tap",
-      "x": 589.5,
-      "y": 620.0,
-      "x2": 0.0,
-      "y2": 0.0,
-      "thought": "tap Bob",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "fingertip not measured reliably",
-     "hover_err_mm": [
-      1.6596529444085595
-     ],
-     "t_s": 10.701024770736694
-    },
-    {
-     "action": {
-      "action": "tap",
-      "x": 705.0,
-      "y": 2005.0,
-      "x2": 0.0,
-      "y2": 0.0,
-      "thought": "tap h",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "fingertip not measured reliably",
-     "hover_err_mm": [
-      1.3344861542315403,
-      0.6772448186296969,
-      0.994112706064759,
-      0.5218067028718816,
-      1.3378771214703764,
-      1.3807485928223913,
-      1.1053604078916734
-     ],
-     "t_s": 40.43974423408508
-    },
-    {
-     "action": {
-      "action": "tap",
-      "x": 883.0,
-      "y": 1795.0,
-      "x2": 0.0,
-      "y2": 0.0,
-      "thought": "tap i",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      3.443977016248086,
-      0.4603642660507937,
-      1.1714557437666064,
-      0.5542662414272381
-     ],
-     "t_s": 13.943679094314575
-    },
-    {
-     "action": {
-      "action": "tap",
-      "x": 1009.0,
-      "y": 1550.0,
-      "x2": 0.0,
-      "y2": 0.0,
-      "thought": "tap Send",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      1.6943944547129324,
-      0.4882508788939941,
-      1.541070949978441,
-      2.226336601978775,
-      0.810663481933215,
-      1.1329607517056992
-     ],
-     "t_s": 14.495588779449463
-    },
-    {
-     "action": {
-      "action": "done",
+      "action": "home",
       "x": 0.0,
       "y": 0.0,
       "x2": 0.0,
       "y2": 0.0,
-      "thought": "plan complete",
+      "thought": "go home first",
       "battery": null,
       "charging": null,
       "dialog": null
      },
-     "ok": true,
-     "note": "",
+     "ok": false,
+     "note": "hover unreachable",
      "hover_err_mm": [],
-     "t_s": 6.245337247848511
+     "t_s": 41.06313633918762
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 29.74089789390564
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 28.89565682411194
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 27.38861918449402
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.412551403045654
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 20.12594223022461
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.228367805480957
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 26.43763041496277
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.638596773147583
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 28.703928470611572
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 37.315643072128296
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 20.123971700668335
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 24.033714532852173
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 21.934418439865112
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 18.904705047607422
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 24.850754499435425
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 27.429364442825317
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 35.087504386901855
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 28.541894912719727
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 27.017582893371582
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 26.61772394180298
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.827163457870483
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 28.5348219871521
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 31.98028039932251
     }
    ]
   },
   {
    "task": "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings",
-   "success": true,
-   "agent_done": true,
-   "steps": 5,
-   "tap_err_mm": [
-    0.823,
-    0.655
-   ],
+   "success": false,
+   "agent_done": false,
+   "steps": 25,
+   "tap_err_mm": [],
    "stray_touches": 0,
    "step_scores": [
     {
-     "downs": 1,
+     "downs": 0,
      "err_mm": null,
      "stray": 0,
      "drag_px": null,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": 0.8233356313871096,
-     "stray": 0,
-     "drag_px": 20.308002981654642,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": null,
-     "stray": 0,
-     "drag_px": null,
-     "hand_ok": true
-    },
-    {
-     "downs": 1,
-     "err_mm": 0.655077139605462,
-     "stray": 0,
-     "drag_px": 0.6663401993877214,
-     "hand_ok": true
+     "hand_ok": false
     },
     {
      "downs": 0,
      "err_mm": null,
      "stray": 0,
      "drag_px": null,
-     "hand_ok": true
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "hand_ok": false
     }
    ],
-   "phone_log": [
-    "home gesture",
-    "open Settings",
-    "toggle dark_mode"
-   ],
+   "phone_log": [],
    "steps_detail": [
     {
      "action": {
@@ -594,101 +1129,418 @@
       "charging": null,
       "dialog": null
      },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      2.3324413377992594,
-      0.987831687412342,
-      1.8640371665595374,
-      0.8785726123090796,
-      0.6367097752535091,
-      1.4934451681218583,
-      0.992613898281815,
-      0.7276081293653046
-     ],
-     "t_s": 29.68153691291809
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 33.23598575592041
     },
     {
      "action": {
-      "action": "tap",
-      "x": 725.0,
-      "y": 415.0,
-      "x2": 0.0,
-      "y2": 0.0,
-      "thought": "tap Settings",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "",
-     "hover_err_mm": [
-      1.6099882720738359,
-      1.1205053717392723,
-      0.2536815389764383,
-      1.8549051686512497,
-      2.212729988677267,
-      0.36995160152592665
-     ],
-     "t_s": 22.19825792312622
-    },
-    {
-     "action": {
-      "action": "swipe",
-      "x": 589.5,
-      "y": 1789.1999999999998,
-      "x2": 589.5,
-      "y2": 1022.4000000000001,
-      "thought": "scroll to find Dark mode",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "fingertip not measured reliably",
-     "hover_err_mm": [
-      0.602731758210955,
-      1.6940160997977916,
-      2.047225786752817
-     ],
-     "t_s": 10.623196363449097
-    },
-    {
-     "action": {
-      "action": "tap",
-      "x": 589.5,
-      "y": 2025.0,
-      "x2": 0.0,
-      "y2": 0.0,
-      "thought": "tap Dark mode",
-      "battery": null,
-      "charging": null,
-      "dialog": null
-     },
-     "ok": true,
-     "note": "fingertip not measured reliably",
-     "hover_err_mm": [
-      1.254740133797887,
-      0.14954507959362784
-     ],
-     "t_s": 13.789029836654663
-    },
-    {
-     "action": {
-      "action": "done",
+      "action": "home",
       "x": 0.0,
       "y": 0.0,
       "x2": 0.0,
       "y2": 0.0,
-      "thought": "plan complete",
+      "thought": "go home first",
       "battery": null,
       "charging": null,
       "dialog": null
      },
-     "ok": true,
-     "note": "",
+     "ok": false,
+     "note": "hover unreachable",
      "hover_err_mm": [],
-     "t_s": 2.910135269165039
+     "t_s": 32.98524284362793
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 33.42659783363342
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 29.012859582901
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 28.94530940055847
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 27.714423179626465
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 31.553828477859497
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 39.71696376800537
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 32.233952045440674
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 32.312885761260986
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 28.662994623184204
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 26.810059309005737
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 24.17907953262329
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 27.92020297050476
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 28.523255586624146
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.791458129882812
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.25186824798584
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.688887357711792
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.23727250099182
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 24.74652671813965
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.50704550743103
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 23.619113206863403
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 25.45228338241577
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 21.118916034698486
+    },
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": false,
+     "note": "hover unreachable",
+     "hover_err_mm": [],
+     "t_s": 30.475964784622192
     }
    ]
   }

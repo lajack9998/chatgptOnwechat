@@ -162,7 +162,9 @@ def forearm_outer() -> cq.Workplane:
     st = [(TRAY_FRONT_X, 90.0, 60.0, 0.0), (-90.0, 92.0, 64.0, 0.0), (-170.0, 92.0, 66.0, 0.0),
           (REAR_X, 88.0, 62.0, 0.0)]
     bay = box(REAR_X, TRAY_FRONT_X, -BAY_OUT, BAY_OUT, FA.floor_z, BAY_TOP).edges("|X").fillet(4.0)
-    return rrect_loft(st, n=6.0).union(bay)
+    # flat underside at the floor plane: the 66 mm stations would otherwise bulge 1 mm below it, into the
+    # roll wedge the floor rests on (only the stand pads go below)
+    return rrect_loft(st, n=6.0).union(bay).cut(box(-BIG, BIG, -BIG, BIG, -BIG, FA.floor_z))
 
 
 def forearm_inner() -> cq.Workplane:
