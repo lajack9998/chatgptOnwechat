@@ -18,11 +18,13 @@ class Camera:
     hfov_deg: float = P.EYES.hfov_deg
     T_world_cam: np.ndarray = field(default_factory=lambda: np.eye(4))
     dist: np.ndarray = field(default_factory=lambda: np.zeros(5))
+    # calibration error of the *believed* camera (sim): focal scale (fraction), principal point (px, x / y)
+    k_err: Tuple[float, float, float] = (0.0, 0.0, 0.0)
 
     @property
     def K(self) -> np.ndarray:
-        f = self.width / 2 / math.tan(math.radians(self.hfov_deg / 2))
-        return np.array([[f, 0, self.width / 2], [0, f, self.height / 2], [0, 0, 1.0]])
+        f = self.width / 2 / math.tan(math.radians(self.hfov_deg / 2)) * (1.0 + self.k_err[0])
+        return np.array([[f, 0, self.width / 2 + self.k_err[1]], [0, f, self.height / 2 + self.k_err[2]], [0, 0, 1.0]])
 
     @property
     def T_cam_world(self) -> np.ndarray:
@@ -38,7 +40,31 @@ class Camera:
 
     def scaled(self, s: float) -> "Camera":
         """Same optics at a lower resolution (for fast simulation)."""
-        return Camera(int(round(self.width * s)), int(round(self.height * s)), self.hfov_deg, self.T_world_cam.copy())
+        return Camera(int(round(self.width * s)), int(round(self.height * s)), self.hfov_deg, self.T_world_cam.copy(),
+                      self.dist.copy(), (self.k_err[0], self.k_err[1] * s, self.k_err[2] * s))
+
+
+def calibrated(true_cams: Tuple["Camera", "Camera"], rng: np.random.Generator,
+               f_err: float = 0.003, pp_err_px: float = 1.5, rot_err_deg: float = 0.05,
+               base_err_mm: float = 0.15) -> Tuple["Camera", "Camera"]:
+    """What the robot believes after a good ChArUco calibration (vision/calibrate.py): each eye's focal
+    length off by ~f_err, principal point by ~pp_err_px (full-resolution px), and the right eye's pose
+    relative to the left off by ~rot_err_deg and ~base_err_mm.  Values are 1-sigma, typical of a board
+    calibration with ~0.3 px RMS reprojection error."""
+    from scipy.spatial.transform import Rotation
+    out = []
+    for i, c in enumerate(true_cams):
+        s = c.width / P.EYES.sensor_px[0]
+        ke = (float(rng.normal(0, f_err)), float(rng.normal(0, pp_err_px)) * s, float(rng.normal(0, pp_err_px)) * s)
+        T = c.T_world_cam.copy()
+        if i == 1:
+            Tl = true_cams[0].T_world_cam
+            d = np.eye(4)
+            d[:3, :3] = Rotation.from_rotvec(np.radians(rng.normal(0, rot_err_deg, 3))).as_matrix()
+            d[:3, 3] = rng.normal(0, base_err_mm, 3)
+            T = Tl @ d @ np.linalg.inv(Tl) @ T          # error expressed in the left eye's frame
+        out.append(Camera(c.width, c.height, c.hfov_deg, T, c.dist.copy(), ke))
+    return out[0], out[1]
 
 
 def look_at(eye: np.ndarray, target: np.ndarray, up: np.ndarray) -> np.ndarray:

@@ -27,7 +27,7 @@ from ..model import scene as SC
 from ..motion.hands import Hands
 from ..motion.hold import LiveHold, compare_to_human, imu_metrics
 from ..vision import tracking as TR
-from ..vision.camera import stereo_rig
+from ..vision.camera import calibrated, stereo_rig
 from ..brain.agent import Agent, LLMBrain, OracleBrain, make_provider
 from .phone_ui import NX, NY, Phone
 from .charger import CableSim
@@ -65,6 +65,7 @@ class World:
     cam_scale: float = 0.5
     noise: float = 2.0
     held: bool = True                 # the left hand holds the phone in mid-air (sway, tremor, tap dip)
+    cam_calib_err: bool = True        # the robot's eye model carries a realistic calibration error
 
     def __post_init__(self):
         self.sc = SC.build_scene()
@@ -73,10 +74,13 @@ class World:
         self.cable = CableSim()
         self.arm = SimRightArm(self.sc, self.phone, phone_err=self.phone_err,
                                calib_err_steps=self.calib_err_steps, seed=self.seed, hold=hold, cable=self.cable)
-        self.cams = stereo_rig(self.sc, self.cam_scale)
+        self.cams = stereo_rig(self.sc, self.cam_scale)              # the true eyes (render with these)
         self.rng = np.random.default_rng(self.seed)
+        # what the robot believes about its eyes: a realistic calibration error, not the true cameras
+        self.cams_believed = calibrated(self.cams, np.random.default_rng(self.seed + 7)) if self.cam_calib_err \
+            else self.cams
         self.segs = P.FINGERS["index"].segments
-        self.hands = Hands(self.arm, self.sc, self.eyes, self.cams)
+        self.hands = Hands(self.arm, self.sc, self.eyes, self.cams_believed)
 
     def eyes(self):
         Tp = self.arm.true_phone_world()
@@ -88,10 +92,10 @@ class World:
     def see(self) -> Optional[np.ndarray]:
         """What the brain gets: the left eye's view of the display, rectified to the screen's own pixel grid."""
         il, _ = self.eyes()
-        pose = TR.phone_pose(TR.detect(il), self.cams[0])
+        pose = TR.phone_pose(TR.detect(il), self.cams_believed[0])
         if pose is None:
             return None
-        bgr = TR.rectify(il, pose, self.cams[0], px_per_mm=8.0)
+        bgr = TR.rectify(il, pose, self.cams_believed[0], px_per_mm=8.0)
         return bgr[:, :, ::-1].copy()
 
 
