@@ -137,6 +137,18 @@ class Bus:
     def set_torque_limit(self, sid: int, frac: float) -> None:
         self.write_u16(sid, REG_TORQUE_LIMIT, int(round(1000 * max(0.0, min(1.0, frac)))))
 
+    def configure_shoulder(self, sids: Sequence[int] = (16, 17), frac: Optional[float] = None) -> None:
+        """Cap the shoulder servos' torque at what the printed 12T pinion can take (params.ShoulderSpec):
+        the power-on limit in EEPROM (unlock, write, lock) and the running limit in RAM."""
+        from ..model.params import SHOULDER
+        frac = SHOULDER.max_torque_frac if frac is None else frac
+        v = int(round(1000 * max(0.0, min(1.0, frac))))
+        for sid in sids:
+            self.write(sid, REG_LOCK, [0])
+            self.write_u16(sid, REG_MAX_TORQUE, v)
+            self.write(sid, REG_LOCK, [1])
+            self.write_u16(sid, REG_TORQUE_LIMIT, v)
+
     def sync_goal(self, goals: Dict[int, int], speed: int = 0, acc: int = 0) -> None:
         """Goal position (+ time 0 + speed) for many servos at once (same endian family per call)."""
         by_endian: Dict[str, Dict[int, List[int]]] = {}

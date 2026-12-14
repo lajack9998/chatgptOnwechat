@@ -36,3 +36,16 @@ def test_sync_write_and_mock_slew_with_mixed_endianness():
         bus.step(0.01)
     assert abs(bus.present_position(1) - 3000) <= 6         # backlash half-band
     assert abs(bus.present_position(20) - 700) <= 2
+
+
+def test_shoulder_torque_cap_protects_the_printed_pinion():
+    from phonehand.model.params import SHOULDER as S
+    bus = F.MockBus({16: F.ServoModel(), 17: F.ServoModel()})
+    bus.configure_shoulder()
+    v = int(round(1000 * S.max_torque_frac))
+    for sid in (16, 17):
+        s = bus.servos[sid]
+        assert s.regs[F.REG_MAX_TORQUE] == v and s.torque_limit == v and s.regs[F.REG_LOCK] == 1
+    stall = S.servo.stall_kgcm * 9.80665 / 100
+    assert S.pinion_stress_mpa(S.max_torque_frac * stall) <= S.gear_allow_mpa + 1e-6
+    assert S.pinion_stress_mpa(stall) > S.gear_allow_mpa          # without the cap the teeth would be overloaded

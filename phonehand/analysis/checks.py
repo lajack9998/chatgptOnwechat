@@ -353,7 +353,16 @@ def spring_torque(phi_deg: float) -> tuple:
 
 
 def shoulder_checks(arm_g: float, hand_g: float, tau_rated: float) -> List[dict]:
-    res = _shoulder_checks("right", arm_g, hand_g, tau_rated)
+    S = P.SHOULDER
+    stall = S.servo.stall_kgcm * G / 100
+    lim = S.max_torque_frac * stall
+    res = [item("gear/shoulder_pinion_bending", S.pinion_stress_mpa(lim) <= S.gear_allow_mpa + 1e-6,
+                {"servo_torque_limit": f"{S.max_torque_frac:.0%} of stall = {lim:.2f} N.m",
+                 "stress_at_limit_mpa": round(S.pinion_stress_mpa(lim), 1),
+                 "stress_at_stall_without_limit_mpa": round(S.pinion_stress_mpa(stall), 1)},
+                f"Lewis bending <= {S.gear_allow_mpa} MPa (printed PA12-CF), 12T m{S.gear_module} x {S.pinion_face} mm",
+                "the limit is written to each shoulder servo's EEPROM by motion/feetech.Bus.configure_shoulder")]
+    res += _shoulder_checks("right", arm_g, hand_g, tau_rated)
     # the holding arm also carries the phone in its bumper (and up to 15 g of charging-cable pull)
     res += _shoulder_checks("left", arm_g, hand_g + P.PHONE.mass + 25.0 + 15.0, tau_rated)
     return res
@@ -387,12 +396,14 @@ def _shoulder_checks(side: str, arm_g: float, hand_g: float, tau_rated: float) -
         ts.append(t); Ls.append(L); Fs.append(F)
     tg, ts = np.array(tg), np.array(ts)
     resid = tg - ts
-    cap = tau_rated * S.ratio * S.gear_eff
+    stall = S.servo.stall_kgcm * G / 100
+    tau_drive = min(tau_rated, S.max_torque_frac * stall)        # the pinion-limited servo torque
+    cap = tau_drive * S.ratio * S.gear_eff
     worst = float(np.max(np.abs(resid)))
     res = [item(f"torque/{side}_shoulder_pitch_gravity_no_spring", True, round(float(tg.max()), 3), "info",
                 f"peak gravity torque over pitch {phis[0]:.0f}..{phis[-1]:.0f} deg; capacity {cap:.2f} N.m"),
            item(f"torque/{side}_shoulder_pitch_with_spring", cap >= 1.5 * worst, round(cap / worst, 2),
-                ">= 1.5 (rated servo torque x gear / worst residual torque)",
+                ">= 1.5 (servo torque, capped for the pinion, x gear / worst residual torque)",
                 f"residual {resid.min():.2f}..{resid.max():.2f} N.m (same sign = no backlash crossing)"),
            item(f"spring/{side}_extension", max(Ls) - S.spring_L0 <= S.spring_max_ext, round(max(Ls) - S.spring_L0, 1),
                 f"<= {S.spring_max_ext} mm"),

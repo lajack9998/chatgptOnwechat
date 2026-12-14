@@ -299,17 +299,31 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
     return out
 
 
-def run_seeds(seeds: List[int], **kw) -> Dict:
-    """The same tasks in several worlds (different phone pose errors, servo zero errors, noise)."""
-    runs = [run(sd, verbose=False, **kw) for sd in seeds]
+def _run_quiet(args):
+    sd, kw = args
+    return run(sd, verbose=False, **kw)
+
+
+def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
+    """The same tasks in several worlds (different phone pose errors, servo zero errors, noise).  Worlds are
+    independent, so they run in parallel processes (workers = 0: one per CPU)."""
+    import multiprocessing as mp
+    n = min(len(seeds), workers or os.cpu_count() or 1)
+    if n > 1:
+        with mp.get_context("spawn").Pool(n) as pool:
+            runs = pool.map(_run_quiet, [(sd, kw) for sd in seeds])
+    else:
+        runs = [run(sd, verbose=False, **kw) for sd in seeds]
     errs = [e for r in runs for t in r["results"] for e in t["tap_err_mm"]]
     out = {"seeds": seeds, "tasks_ok": sum(r["tasks_ok"] for r in runs), "tasks": sum(r["tasks"] for r in runs),
            "stray_touches": sum(r["stray_touches"] for r in runs),
            "tap_err_mean_mm": float(np.mean(errs)) if errs else None,
            "tap_err_p95_mm": float(np.percentile(errs, 95)) if errs else None,
            "tap_err_max_mm": float(np.max(errs)) if errs else None,
+           "contact_s": _contact_stats([t for r in runs for t in r["results"]]),
            "per_seed": [{k: r[k] for k in ("seed", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",
-                                           "tap_err_max_mm")} for r in runs]}
+                                           "tap_err_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]]}
+                        for r in runs]}
     return out
 
 

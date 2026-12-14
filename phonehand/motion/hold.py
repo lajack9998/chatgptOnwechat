@@ -60,7 +60,7 @@ class HoldProfile:
     reorient_deg: Tuple[float, float] = (0.5, 3.0)
     brace_factor: float = 0.4               # sway scale while bracing for a tap
     brace_lead_s: float = 0.35
-    hold_stiffness_n_mm: float = 1.2        # phone translation per newton of tap force (arm + grip)
+    hold_stiffness_n_mm: float = 1.2        # hold stiffness along the screen normal, arm + grip (N/mm): 1 N -> ~0.8 mm
 
     @classmethod
     def from_recording(cls, path: str, fs_hint: float = 0.0) -> "HoldProfile":

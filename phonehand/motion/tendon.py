@@ -52,7 +52,7 @@ def _loops() -> Dict[str, Tuple[str, float, List[Tuple[str, float]]]]:
 
 LOOPS = _loops()
 
-# servo ids on each arm's bus (row-major slot order), SCS0009 abduction servos 20/21, shoulder 15/16
+# servo ids on each arm's bus (row-major slot order), SCS0009 abduction servos 20/21, shoulder 16/17
 SERVO_IDS: Dict[str, int] = {}
 for _k, (_name, (_r, _c)) in enumerate(sorted(P.CAPSTANS.items(), key=lambda kv: kv[1])):
     SERVO_IDS[_name] = 1 + _r * 3 + _c

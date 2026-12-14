@@ -4,7 +4,7 @@
 
 * `out/stl/right/`、`out/stl/left/`：左右手镜像零件（左手是右手的镜像，不是简单翻转文件，孔位和腱槽方向都已镜像）。
 * `out/stl/common/`：两侧通用零件。
-* `out/step/`：同名 STEP 文件，可导入任何 CAD 软件修改。STEP 文件较大，不放进仓库，运行一次 `python -m phonehand.cad.build` 就会生成。
+* `out/step/`：STEP 文件，可导入任何 CAD 软件修改。命名规则：`<零件>.step` 是右手件或通用件，`<零件>_left.step` 是对应的左手镜像件（STL 用 `right/`、`left/` 两个文件夹区分，STEP 放在同一个文件夹里，所以用 `_left` 后缀区分）。STEP 文件较大，不放进仓库，运行一次 `python -m phonehand.cad.build` 就会生成。
 * `out/BOM.csv`：每个零件的材料、数量、层高、壁数、填充、摆放方向和支撑建议。**以 BOM.csv 为准**，下文只是概括。
 * `out/drawings.pdf`：关键零件的尺寸图。
 
