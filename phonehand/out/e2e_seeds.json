@@ -9,30 +9,30 @@
   6,
   7
  ],
- "tasks_ok": 18,
+ "tasks_ok": 24,
  "tasks": 24,
  "stray_touches": 2,
- "tap_err_mean_mm": 1.0019999999999998,
- "tap_err_p95_mm": 2.1395,
- "tap_err_max_mm": 3.41,
+ "tap_err_mean_mm": 0.9635132743362832,
+ "tap_err_p95_mm": 1.8898,
+ "tap_err_max_mm": 4.112,
  "contact_s": {
   "tap": {
-   "n": 91,
+   "n": 110,
    "median": 0.12,
    "min": 0.02,
-   "max": 0.36
+   "max": 0.24
   },
   "home": {
-   "n": 16,
+   "n": 18,
    "median": 0.32,
-   "min": 0.28,
-   "max": 0.6
+   "min": 0.08,
+   "max": 0.56
   },
   "swipe": {
-   "n": 7,
+   "n": 9,
    "median": 0.44,
-   "min": 0.42,
-   "max": 0.5
+   "min": 0.18,
+   "max": 0.66
   }
  },
  "per_seed": [
@@ -41,82 +41,80 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.8329086986848787,
-   "tap_err_max_mm": 3.4104364254358033,
-   "failed": []
+   "tap_err_mean_mm": 0.887059242763233,
+   "tap_err_max_mm": 4.111786984569699,
+   "failed": [],
+   "why": []
   },
   {
    "seed": 1,
-   "tasks_ok": 0,
+   "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.2198892519256606,
-   "tap_err_max_mm": 1.2198892519256606,
-   "failed": [
-    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
-    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
-    "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings"
-   ]
+   "tap_err_mean_mm": 0.8833845334872569,
+   "tap_err_max_mm": 1.672895877271599,
+   "failed": [],
+   "why": []
   },
   {
    "seed": 2,
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.8066769911813659,
-   "tap_err_max_mm": 1.5490668762537108,
-   "failed": []
+   "tap_err_mean_mm": 0.9031864735803897,
+   "tap_err_max_mm": 1.4511320786516138,
+   "failed": [],
+   "why": []
   },
   {
    "seed": 3,
    "tasks_ok": 3,
    "tasks": 3,
-   "stray_touches": 0,
-   "tap_err_mean_mm": 0.8326056458117748,
-   "tap_err_max_mm": 1.510247843186523,
-   "failed": []
+   "stray_touches": 1,
+   "tap_err_mean_mm": 1.1407911944433218,
+   "tap_err_max_mm": 2.3234163170565916,
+   "failed": [],
+   "why": []
   },
   {
    "seed": 4,
-   "tasks_ok": 2,
+   "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 1,
-   "tap_err_mean_mm": 1.1910004484883308,
-   "tap_err_max_mm": 2.402803542085162,
-   "failed": [
-    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob"
-   ]
+   "tap_err_mean_mm": 1.0422445086140055,
+   "tap_err_max_mm": 1.9120601196078277,
+   "failed": [],
+   "why": []
   },
   {
    "seed": 5,
    "tasks_ok": 3,
    "tasks": 3,
-   "stray_touches": 1,
-   "tap_err_mean_mm": 1.0383205106693694,
-   "tap_err_max_mm": 1.8258281852860814,
-   "failed": []
+   "stray_touches": 0,
+   "tap_err_mean_mm": 0.9935879239155454,
+   "tap_err_max_mm": 1.8913783178124277,
+   "failed": [],
+   "why": []
   },
   {
    "seed": 6,
-   "tasks_ok": 2,
+   "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.4449794805703418,
-   "tap_err_max_mm": 2.518813497689254,
-   "failed": [
-    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
-   ]
+   "tap_err_mean_mm": 0.753926165203851,
+   "tap_err_max_mm": 1.7190218218941544,
+   "failed": [],
+   "why": []
   },
   {
    "seed": 7,
-   "tasks_ok": 2,
+   "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.0679291446888073,
-   "tap_err_max_mm": 2.4902615251838633,
-   "failed": [
-    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob"
-   ]
+   "tap_err_mean_mm": 1.0946191083144237,
+   "tap_err_max_mm": 3.4237979485858476,
+   "failed": [],
+   "why": []
   }
  ]
 }

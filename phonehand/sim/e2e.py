@@ -343,7 +343,8 @@ def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
            "contact_s": _contact_stats([t for r in runs for t in r["results"]]),
            "per_seed": [{k: r[k] for k in ("seed", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",
                                            "tap_err_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]],
-                                                                  "why": [_why(t) for t in r["results"] if not t["success"]]}
+                                                                  "why": [_why(t) for t in r["results"] if not t["success"]],
+                                                                  "strays": [_why(t) for t in r["results"] if t["success"] and t["stray_touches"]]}
                         for r in runs]}
     return out
 
