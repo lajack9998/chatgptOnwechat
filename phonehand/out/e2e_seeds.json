@@ -9,29 +9,29 @@
   6,
   7
  ],
- "tasks_ok": 14,
+ "tasks_ok": 18,
  "tasks": 24,
  "stray_touches": 2,
- "tap_err_mean_mm": 0.9153411764705881,
- "tap_err_p95_mm": 1.8873999999999997,
- "tap_err_max_mm": 2.51,
+ "tap_err_mean_mm": 1.0019999999999998,
+ "tap_err_p95_mm": 2.1395,
+ "tap_err_max_mm": 3.41,
  "contact_s": {
   "tap": {
-   "n": 85,
+   "n": 91,
    "median": 0.12,
-   "min": 0.08,
-   "max": 0.24
+   "min": 0.02,
+   "max": 0.36
   },
   "home": {
-   "n": 21,
+   "n": 16,
    "median": 0.32,
-   "min": 0.08,
-   "max": 0.4
+   "min": 0.28,
+   "max": 0.6
   },
   "swipe": {
    "n": 7,
    "median": 0.44,
-   "min": 0.04,
+   "min": 0.42,
    "max": 0.5
   }
  },
@@ -40,75 +40,69 @@
    "seed": 0,
    "tasks_ok": 3,
    "tasks": 3,
-   "stray_touches": 1,
-   "tap_err_mean_mm": 0.8401417202863827,
-   "tap_err_max_mm": 2.5104661882670105,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 0.8329086986848787,
+   "tap_err_max_mm": 3.4104364254358033,
    "failed": []
   },
   {
    "seed": 1,
-   "tasks_ok": 2,
-   "tasks": 3,
-   "stray_touches": 0,
-   "tap_err_mean_mm": 0.5641241650388641,
-   "tap_err_max_mm": 1.4831198231841878,
-   "failed": [
-    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
-   ]
-  },
-  {
-   "seed": 2,
    "tasks_ok": 0,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.5049170427149765,
-   "tap_err_max_mm": 1.9776268134472599,
+   "tap_err_mean_mm": 1.2198892519256606,
+   "tap_err_max_mm": 1.2198892519256606,
    "failed": [
     "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
     "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
     "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings"
    ]
+  },
+  {
+   "seed": 2,
+   "tasks_ok": 3,
+   "tasks": 3,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 0.8066769911813659,
+   "tap_err_max_mm": 1.5490668762537108,
+   "failed": []
   },
   {
    "seed": 3,
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.7797382026878248,
-   "tap_err_max_mm": 1.456157552421936,
+   "tap_err_mean_mm": 0.8326056458117748,
+   "tap_err_max_mm": 1.510247843186523,
    "failed": []
   },
   {
    "seed": 4,
    "tasks_ok": 2,
    "tasks": 3,
-   "stray_touches": 0,
-   "tap_err_mean_mm": 0.9271392508943518,
-   "tap_err_max_mm": 1.8077307386576225,
+   "stray_touches": 1,
+   "tap_err_mean_mm": 1.1910004484883308,
+   "tap_err_max_mm": 2.402803542085162,
    "failed": [
-    "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings"
+    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob"
    ]
   },
   {
    "seed": 5,
-   "tasks_ok": 0,
+   "tasks_ok": 3,
    "tasks": 3,
-   "stray_touches": 0,
-   "tap_err_mean_mm": 1.090188611768761,
-   "tap_err_max_mm": 1.8957193824099268,
-   "failed": [
-    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
-    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
-    "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings"
-   ]
+   "stray_touches": 1,
+   "tap_err_mean_mm": 1.0383205106693694,
+   "tap_err_max_mm": 1.8258281852860814,
+   "failed": []
   },
   {
    "seed": 6,
    "tasks_ok": 2,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.8820209743568285,
-   "tap_err_max_mm": 1.9107168611844234,
+   "tap_err_mean_mm": 1.4449794805703418,
+   "tap_err_max_mm": 2.518813497689254,
    "failed": [
     "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
    ]
@@ -117,11 +111,11 @@
    "seed": 7,
    "tasks_ok": 2,
    "tasks": 3,
-   "stray_touches": 1,
-   "tap_err_mean_mm": 1.0502545190614647,
-   "tap_err_max_mm": 2.2144560723537556,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 1.0679291446888073,
+   "tap_err_max_mm": 2.4902615251838633,
    "failed": [
-    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
+    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob"
    ]
   }
  ]

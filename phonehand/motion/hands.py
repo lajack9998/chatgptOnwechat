@@ -143,6 +143,22 @@ class Hands:
             self.robot.command(q)
             self.robot.step(self.dt)
         self.q = traj[-1] if traj else self.q
+        # the way back: every posture since the hand was last safely up (pad >= HOVER - 0.5 above the glass)
+        if traj:
+            if self.planner.pad_unv(self.q)[2] >= HOVER - 0.5:
+                self._safe_path = [np.array(self.q)]
+            else:
+                self._safe_path = getattr(self, "_safe_path", [])[-4000:] + [np.array(q) for q in traj]
+
+    def _back_out(self) -> bool:
+        """Retrace, in reverse, the postures executed since the hand was last safely up: that way is known to
+        be clear (the finger came down it).  Used when no plan leads away from a pose low over the glass."""
+        path = getattr(self, "_safe_path", [])
+        if len(path) < 2 or self.planner.pad_unv(self.q)[2] >= HOVER - 0.5:
+            return False
+        back = [q for q in reversed(path[:-1])]
+        self._run(back)
+        return True
 
     CONTACT_N = 0.2         # FSR reading that means the pad is on the glass (sensor threshold ~0.1-0.2 N)
     TOUCH_N = 0.6           # fingertip FSR force that ends a guarded press (a light human tap is ~0.5-1 N)
@@ -295,10 +311,10 @@ class Hands:
             return True
         if lateral < 3.0 and min(n, p0[2]) >= 1.0:              # a small re-aim near the glass: straight
             leg = self.planner.cart(self.q, p0, (u, v, n), T or self.planner.cart_time(math.dist(p0, (u, v, n))))
-            if leg is None:
-                return False
-            self._run(leg)
-            return True
+            if leg is not None:
+                self._run(leg)
+                return True
+            # no straight re-aim from this posture: the general plan below (with its recoveries)
         # the posture the finger will press with comes first (learned map); the hover/target posture is
         # solved from it, so the final press is a small continuous move
         pq = self.planner.ik(u, v, PRESS) if n < TRAVEL else None
@@ -324,6 +340,10 @@ class Hands:
                 if rest is not None:
                     traj = up + rest
                     break
+        if traj is None and self._back_out():
+            # backed out along the way the finger came; plan again from up there
+            p0 = self.planner.pad_unv(self.q)
+            traj = self._plan_goto(self.q, p0, u, v, n, h, goal)
         if traj is None:
             return False
         self._run(traj)
