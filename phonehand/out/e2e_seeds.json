@@ -9,30 +9,30 @@
   6,
   7
  ],
- "tasks_ok": 24,
+ "tasks_ok": 23,
  "tasks": 24,
  "stray_touches": 2,
- "tap_err_mean_mm": 0.9635132743362832,
- "tap_err_p95_mm": 1.8898,
- "tap_err_max_mm": 4.112,
+ "tap_err_mean_mm": 0.9162882882882881,
+ "tap_err_p95_mm": 1.604,
+ "tap_err_max_mm": 3.858,
  "contact_s": {
   "tap": {
-   "n": 110,
+   "n": 107,
    "median": 0.12,
    "min": 0.02,
-   "max": 0.24
+   "max": 0.26
   },
   "home": {
-   "n": 18,
+   "n": 17,
    "median": 0.32,
-   "min": 0.08,
-   "max": 0.56
+   "min": 0.26,
+   "max": 0.38
   },
   "swipe": {
-   "n": 9,
-   "median": 0.44,
-   "min": 0.18,
-   "max": 0.66
+   "n": 8,
+   "median": 0.46,
+   "min": 0.42,
+   "max": 0.48
   }
  },
  "per_seed": [
@@ -41,80 +41,107 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.887059242763233,
-   "tap_err_max_mm": 4.111786984569699,
+   "tap_err_mean_mm": 0.9363071406483267,
+   "tap_err_max_mm": 3.8583777872971803,
    "failed": [],
-   "why": []
+   "why": [],
+   "strays": []
   },
   {
    "seed": 1,
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.8833845334872569,
-   "tap_err_max_mm": 1.672895877271599,
+   "tap_err_mean_mm": 0.8632921152293292,
+   "tap_err_max_mm": 1.6118521214679384,
    "failed": [],
-   "why": []
+   "why": [],
+   "strays": []
   },
   {
    "seed": 2,
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.9031864735803897,
-   "tap_err_max_mm": 1.4511320786516138,
+   "tap_err_mean_mm": 1.0507660780402341,
+   "tap_err_max_mm": 2.72376962736999,
    "failed": [],
-   "why": []
+   "why": [],
+   "strays": []
   },
   {
    "seed": 3,
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 1,
-   "tap_err_mean_mm": 1.1407911944433218,
-   "tap_err_max_mm": 2.3234163170565916,
+   "tap_err_mean_mm": 0.7549689547889582,
+   "tap_err_max_mm": 1.4522834831219962,
    "failed": [],
-   "why": []
+   "why": [],
+   "strays": [
+    {
+     "steps": 6,
+     "agent_done": true,
+     "bad_steps": [
+      "0:home(0.0,0.0) ok=True stray=1 note="
+     ]
+    }
+   ]
   },
   {
    "seed": 4,
    "tasks_ok": 3,
    "tasks": 3,
-   "stray_touches": 1,
-   "tap_err_mean_mm": 1.0422445086140055,
-   "tap_err_max_mm": 1.9120601196078277,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 1.0866475267098548,
+   "tap_err_max_mm": 1.5958714493924584,
    "failed": [],
-   "why": []
+   "why": [],
+   "strays": []
   },
   {
    "seed": 5,
-   "tasks_ok": 3,
+   "tasks_ok": 2,
    "tasks": 3,
-   "stray_touches": 0,
-   "tap_err_mean_mm": 0.9935879239155454,
-   "tap_err_max_mm": 1.8913783178124277,
-   "failed": [],
-   "why": []
+   "stray_touches": 1,
+   "tap_err_mean_mm": 0.9465408744403915,
+   "tap_err_max_mm": 1.9591382091973437,
+   "failed": [
+    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
+   ],
+   "why": [
+    {
+     "steps": 8,
+     "agent_done": false,
+     "bad_steps": [
+      "1:tap(170.0,2085.0) ok=False stray=0 note=press unreachable",
+      "6:tap(170.0,1185.0) ok=False stray=1 note=2 contacts felt (expected 1)"
+     ]
+    }
+   ],
+   "strays": []
   },
   {
    "seed": 6,
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.753926165203851,
-   "tap_err_max_mm": 1.7190218218941544,
+   "tap_err_mean_mm": 0.7681433408501877,
+   "tap_err_max_mm": 1.4920391519908813,
    "failed": [],
-   "why": []
+   "why": [],
+   "strays": []
   },
   {
    "seed": 7,
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.0946191083144237,
-   "tap_err_max_mm": 3.4237979485858476,
+   "tap_err_mean_mm": 0.9257521664275775,
+   "tap_err_max_mm": 1.504998216832231,
    "failed": [],
-   "why": []
+   "why": [],
+   "strays": []
   }
  ]
 }
