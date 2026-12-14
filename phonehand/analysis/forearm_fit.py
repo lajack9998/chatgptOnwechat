@@ -130,6 +130,8 @@ def run() -> dict:
 
 
 if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description="Forearm servo bay fit -> out/forearm_fit.json").parse_args()
     r = run()
     for c in r["collisions"]:
         print("  ", c)

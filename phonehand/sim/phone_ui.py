@@ -17,7 +17,8 @@ from ..model import params as P
 
 NX, NY = P.PHONE.px
 TAP_SLOP = 30            # px (~1.6 mm)
-LONG_PRESS_S = 0.5
+LONG_PRESS_S = 0.5      # a touch held this long without moving is a long press, not a tap (Android ~0.4-0.5 s)
+FLING_PX_S = 650.0      # release speed (~40 mm/s) below which a gesture has come to rest before lifting
 
 
 def _font(size: int):
@@ -278,7 +279,9 @@ class Phone:
         if kind == "down":
             self._down = (x, y, t)
             self._scroll0 = self.scroll
+            self._trail = [(x, y, t)]
         elif kind == "move" and self._down:
+            self._trail = (getattr(self, "_trail", []) + [(x, y, t)])[-12:]
             dy = y - self._down[1]
             if self.screen == "Settings" and abs(dy) > TAP_SLOP:
                 self.scroll = float(np.clip(self._scroll0 - dy, 0, max(0, len(self._settings_items()) * 200 - 1900)))
@@ -286,9 +289,19 @@ class Phone:
             x0, y0, t0 = self._down
             self._down = None
             d = np.hypot(x - x0, y - y0)
+            trail = [p for p in getattr(self, "_trail", []) + [(x, y, t)] if p[2] >= t - 0.06]
+            vy = (trail[0][1] - trail[-1][1]) / max(trail[-1][2] - trail[0][2], 1e-3) if len(trail) > 1 else 0.0
             if y0 > NY - 120 and y0 - y > 300:
-                self.screen = "home"
-                self.log.append("home gesture")
+                # gesture navigation: a flick up from the bottom edge goes home; a swipe that comes to rest
+                # before the finger lifts opens the app switcher instead
+                if vy >= FLING_PX_S:
+                    self.screen = "home"
+                    self.log.append("home gesture")
+                else:
+                    self.log.append("app switcher (swipe came to rest)")
+                return
+            if d <= TAP_SLOP and t - t0 >= LONG_PRESS_S:
+                self.log.append(f"long press {x0:.0f},{y0:.0f}")
                 return
             if d <= TAP_SLOP:
                 for el in self.elements():

@@ -35,9 +35,19 @@ def test_phone_home_gesture_and_scroll():
     ph.touch("move", NX / 2, NY * 0.4, 0.1)
     ph.touch("up", NX / 2, NY * 0.4, 0.2)
     assert ph.scroll > 0
+    # a flick from the bottom edge (the touch screen reports moves all along, ~120 Hz): home
     ph.touch("down", NX / 2, NY - 40, 1)
+    for k in range(1, 25):
+        ph.touch("move", NX / 2, NY - 40 - 27.5 * k, 1 + k / 120)
     ph.touch("up", NX / 2, NY - 700, 1.2)
     assert ph.screen == "home"
+    # the same swipe brought to rest before lifting: app switcher, not home
+    ph.screen = "Settings"
+    ph.touch("down", NX / 2, NY - 40, 2)
+    for k in range(1, 25):
+        ph.touch("move", NX / 2, NY - 40 - 27.5 * k, 2 + k / 120)
+    ph.touch("up", NX / 2, NY - 700, 2.4)
+    assert ph.screen == "Settings"
 
 
 def test_llm_reply_validation():

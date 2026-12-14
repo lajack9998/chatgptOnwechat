@@ -14,18 +14,23 @@
 ## 快速开始
 
 ```bash
+cd <仓库根目录>                           # 下面所有命令都在仓库根目录运行
 pip install -r phonehand/requirements.txt      # Python 3.11+；测试环境 Python 3.13，版本见文件内
-cd <仓库根目录>
 
-python -m phonehand.cad.build            # 生成全部零件：out/stl, out/step, out/BOM.csv, out/drawings.pdf, out/img
+# 按这个顺序：检查脚本会读取前面几步的输出
+python -m phonehand.cad.build            # 生成全部零件：out/stl/{right,left}, out/step, out/BOM.csv, out/drawings.pdf, out/img
 python -m phonehand.analysis.forearm_fit # 前臂装配检查：舵机、绞盘、推杆、楔块与外壳/压板逐件求交 → out/forearm_fit.json
-python -m phonehand.vision.calibrate --left 0 --right 2   # 真机：用打印的 ChArUco 板标定两只眼睛（内参 + 基线）
+python -m phonehand.analysis.shoulder_fit # 肩部装配检查：偏航/俯仰全范围逐件求交 + 齿轮啮合 → out/shoulder_fit.json
 python -m phonehand.analysis.checks      # 工程检查（打印性、关节活动度、腱、力、精度、抓握、干涉、悬空持机、充电）→ out/ANALYSIS.md
-python -m phonehand.sim.e2e              # 端到端仿真：大脑（oracle）+ 视觉 + 双手 + 手机 UI → out/e2e.json
-python -m phonehand.sim.e2e --seeds 0 1 2 3 4   # 多个随机世界的成功率、落点误差、误触数 → out/e2e_seeds.json
+python -m phonehand.sim.e2e              # 端到端仿真（seed 0）：大脑（oracle）+ 视觉 + 双手 + 手机 UI → out/e2e.json
+python -m phonehand.sim.e2e --seeds 0 1 2 3 4 5 6 7   # 8 个随机世界（舵机零位、手机在手里的位姿误差各不相同）→ out/e2e_seeds.json
 python -m phonehand.sim.e2e --charging   # 两天的使用：电池、作息、随机充电习惯 → out/e2e_charging.json
 python -m phonehand.sim.e2e --llm        # 用真实视觉大模型做大脑（需要 API Key，见下）→ out/e2e_llm.json
-pytest phonehand/tests -m "not slow"     # 快速测试
+
+# 真机：标定两只眼睛（步骤见 docs/ASSEMBLY.md §8）
+python -m phonehand.vision.calibrate --board board.png                  # 生成 ChArUco 标定板，100 % 打印
+python -m phonehand.vision.calibrate --left 0 --right 2 --square 0.030 --out eyes_calib.json   # 边长填实测值（米）
+pytest phonehand/tests -m "not slow"     # 快速测试（每个脚本都支持 --help）
 ```
 
 **大模型配置**：

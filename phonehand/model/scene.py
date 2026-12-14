@@ -50,7 +50,7 @@ def right_forearm(pivot_w: np.ndarray, yaw: float, pitch: float, roll: float) ->
 # The holding arm hangs in free space like a human's: the same powered 2-DOF shoulder module as the
 # right arm (yaw about the vertical column, pitch), saddle on the dorsal cover of the semi-supinated
 # forearm through a fixed roll wedge.  The shoulder and wrist servos make the slow postural sway, the
-# palm voice-coil exciter the physiological tremor (motion/hold.py).
+# piezo stacks in the wrist transmission the physiological tremor (motion/hold.py).
 LEFT_FACE_Z = 33.0                     # dorsal cover face above the forearm axis
 
 

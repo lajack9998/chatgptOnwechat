@@ -36,28 +36,32 @@ printed,sheath_stop_bar,PETG,2,3.5,"0.16 mm layers, 4 walls, 30% gyroid",flat (x
 printed,abd_servo_strap,PETG,4,0.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/abd_servo_strap.stl
 printed,wrist_lug_radial,PA12-CF,2,2.4,"0.16 mm layers, 4 walls, 30% gyroid",arm side face down (y),stl/right/wrist_lug_radial.stl / stl/left/wrist_lug_radial.stl
 printed,wrist_lug_ulnar,PA12-CF,2,5.2,"0.16 mm layers, 4 walls, 30% gyroid",pulley face down (y),stl/right/wrist_lug_ulnar.stl / stl/left/wrist_lug_ulnar.stl
-printed,wrist_ring,PA12-CF,2,7.1,"0.16 mm layers, 4 walls, 30% gyroid",flat face down,stl/common/wrist_ring.stl
-printed,forearm_wrist_fork,PA12-CF,2,16.5,"0.16 mm layers, 4 walls, 30% gyroid",flange face down,stl/common/forearm_wrist_fork.stl
-printed,forearm_tray_front,PETG,2,31.6,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_front.stl
-printed,forearm_tray_rear,PETG,2,30.1,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_rear.stl
-printed,forearm_cover_front,PETG,2,19.9,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_front.stl
-printed,forearm_cover_rear,PETG,2,20.0,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_rear.stl
-printed,forearm_deck,PETG,2,56.3,"0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)","plate down, sheath-stop bars up",stl/common/forearm_deck.stl
+printed,wrist_ring,PA12-CF,2,7.1,"0.16 mm layers, 4 walls, 30% gyroid",flat face down,stl/right/wrist_ring.stl / stl/left/wrist_ring.stl
+printed,forearm_wrist_fork,PA12-CF,2,16.5,"0.16 mm layers, 4 walls, 30% gyroid",flange face down,stl/right/forearm_wrist_fork.stl / stl/left/forearm_wrist_fork.stl
+printed,forearm_tray_front,PETG,2,33.4,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/right/forearm_tray_front.stl / stl/left/forearm_tray_front.stl
+printed,forearm_tray_rear,PETG,2,30.1,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/right/forearm_tray_rear.stl / stl/left/forearm_tray_rear.stl
+printed,forearm_cover_front,PETG,2,20.6,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/right/forearm_cover_front.stl / stl/left/forearm_cover_front.stl
+printed,forearm_cover_rear,PETG,2,19.9,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/right/forearm_cover_rear.stl / stl/left/forearm_cover_rear.stl
+printed,forearm_deck,PETG,2,56.3,"0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)","plate down, sheath-stop bars up",stl/right/forearm_deck.stl / stl/left/forearm_deck.stl
 printed,capstan,PA12-CF,26,4.1,"0.16 mm layers, 4 walls, 30% gyroid",horn recess up (flat top down),stl/common/capstan.stl
 printed,pushrod_horn,PA12-CF,2,1.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pushrod_horn.stl
 printed,stand_base,PETG,2,135.5,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_base.stl
-printed,stand_column_left,PETG,1,33.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_left.stl
-printed,stand_column_r,PETG,1,34.4,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_r.stl
-printed,shoulder_yaw_housing,PETG,2,62.0,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_yaw_housing.stl
-printed,shoulder_turret,PA12-CF,2,93.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_turret.stl
-printed,shoulder_saddle,PA12-CF,2,59.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_saddle.stl
+printed,stand_column_left,PETG,1,27.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_left.stl
+printed,stand_column_r,PETG,1,29.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_r.stl
+printed,shoulder_yaw_housing,PETG,2,61.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_yaw_housing.stl
+printed,shoulder_turret,PA12-CF,2,115.0,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_turret.stl
+printed,shoulder_saddle,PA12-CF,2,66.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_saddle.stl
 printed,roll_wedge,PETG,1,58.4,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/roll_wedge.stl
 printed,roll_wedge_left,PETG,1,59.7,"0.16 mm layers, 4 walls, 30% gyroid",saddle face down,stl/common/roll_wedge_left.stl
-printed,pinion_12t,PA12-CF,4,3.3,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pinion_12t.stl
+printed,pinion_yaw,PA12-CF,2,4.5,"0.16 mm layers, 4 walls, 30% gyroid",gear face down,stl/common/pinion_yaw.stl
+printed,pinion_pitch,PA12-CF,2,8.5,"0.16 mm layers, 4 walls, 30% gyroid",gear face down,stl/common/pinion_pitch.stl
+printed,yaw_retainer,PA12-CF,2,3.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/yaw_retainer.stl
+printed,pitch_spacer_sector,PA12-CF,2,0.2,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pitch_spacer_sector.stl
+printed,pitch_spacer_plain,PA12-CF,2,0.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pitch_spacer_plain.stl
 printed,eye_housing_front,PETG,1,22.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/eye_housing_front.stl
 printed,eye_housing_back,PETG,1,8.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/eye_housing_back.stl
 printed,neck_yoke,PETG,1,25.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_yoke.stl
-printed,neck_base,PETG,1,34.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_base.stl
+printed,neck_base,PETG,1,40.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_base.stl
 printed,mast_base,PETG,1,70.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/mast_base.stl
 printed,phone_bumper,TPU-95A,1,12.2,"0.16 mm, 100%",as modelled,stl/common/phone_bumper.stl
 printed,charger_sleeve,TPU-95A,1,3.8,"0.12 mm, 100%",flag face on the bed,stl/common/charger_sleeve.stl
@@ -78,11 +82,12 @@ purchased,Panasonic AQY212EH PhotoMOS,"60 V 0.5 A, 1 Form A",10,~8,fingertip ele
 purchased,"Conductive fabric (silver-plated nylon, touchscreen glove grade)",<1 ohm/sq,1,~20,wrap over TPU pads,
 purchased,"Silicone wire AWG32, 3 colours",10 m each,3,~15,fingertip sensors,
 purchased,"UHMWPE braided line 0.50 mm (PE #4, ~265 N)",100 m spool,1,~40,all tendons (~24 m per arm incl. spare),
-purchased,PTFE tube 1.0 ID / 2.0 OD,10 m,1,~30,"Bowden sheaths (26 per arm, 0.06-0.45 m each)",
+purchased,PTFE tube 1.0 ID / 2.0 OD,5 m,3,~15,"Bowden sheaths (26 per arm, 0.06-0.45 m each: ~11-13 m in all)",
 purchased,Copper crimp sleeves 1.0 mm (double barrel),100 pcs,1,~10,tendon anchors in counterbores,
 purchased,Hollow barrel adjuster M5 (bicycle brake type),,52,~2,"2 per capstan, 13 capstans per arm",
 purchased,M5 brass heat-set insert OD 6.4 x 6,,52,~0.5,sheath-stop bars on the forearm deck (one per adjuster),
-purchased,ISO 2338 dowel pin 3m6 x 20 (cut/ground to length per joint),stainless,40,~0.6,finger/thumb pin joints (length = finger width - 0.2) + yoke hinges,
+purchased,ISO 2338 dowel pin 3m6 x 30 (cut/ground to length per joint),stainless,54,~0.7,"finger/thumb pin joints + yoke hinges, 25 per hand + spares (length = fork width - 0.2; up to 25.8 mm at the thumb CMC)",
+purchased,"Music wire 1.5 mm, 300 mm",spring steel,2,~2,"palm abduction pushrods (2 per hand, bent per docs/ASSEMBLY.md)",
 purchased,Dowel pin 4m6 x 14,stainless,8,~1,wrist cardan (4 per wrist),
 purchased,Dowel pin 2 x 12,stainless,4,~0.5,passive yoke locks (middle/ring),
 purchased,Gravity-compensation extension spring (see ShoulderSpec.spring_desc),"OD 10, wire 1.2, ~1.1 N/mm",2,~3,"shoulder pitch, both arms",
@@ -92,7 +97,12 @@ purchased,"M2 x 8 socket head + M2 heat-set insert (OD 3.2, L 3)",,30,~0.3,"palm
 purchased,M2.5 x 25 socket head (self-tapping into PETG),,8,~0.3,"palm lugs: 2 per lug, 2 lugs per hand",
 purchased,M3 x 10/16 socket head + M3 inserts (OD 4.0),,80,~0.3,"forearm deck (10/arm), covers, wrist flange (4/arm)",
 purchased,"M3 ball link + ball stud, M3 threaded rod 60 mm (cut: 53.6 mm ball to ball)",RC car type,2,~6,wrist deviation pushrod (1 per arm),
-purchased,M3 grub screw 4 mm,,30,~0.2,capstan cable clamps,
+purchased,M3 grub screw 4 mm,,56,~0.2,"capstan cable clamps (2 per capstan, 26 capstans) + spares",
+purchased,M2 x 5 socket head,,130,~0.1,"capstans, pushrod horns and pinions onto the stock servo horns (4 each: 32 horns)",
+purchased,M3 x 10 socket head + M3 nyloc nut,,16,~0.2,"shoulder servo tabs (4 per servo, 4 servos)",
+purchased,M3 x 8 socket head + M3 heat-set insert (OD 4.0 x 5),,6,~0.3,yaw retainers -> turret journals (3 per shoulder),
+purchased,M4 x 55 socket head + M4 nyloc nut,,2,~0.5,column <-> shoulder housing cross bolt (anti-rotation),
+purchased,E-clip (DIN 6799) for 8 mm shaft,,4,~0.1,pitch shaft ends,
 purchased,M4 x 8 socket head,,4,~0.3,right roll wedge -> forearm stand pads,
 purchased,M4 x 12 socket head,,12,~0.3,saddle plates -> roll wedges (8); left roll wedge -> cover roof (4),
 purchased,"M4 heat-set insert, short (OD 5.6 x 4)",,4,~0.4,right forearm stand pads (4.2 mm deep holes),
@@ -108,7 +118,8 @@ purchased,M4 x 16 wood screw,,4,~0.2,charger_dock to the board,
 purchased,M5 x 16 + nut,,8,~0.5,stand bases to the workcell board,
 purchased,M5 x 25 star-knob screw + M5 heat-set insert (OD 6.4 x 6),,2,~5,column roll clamps (stand_base),
 purchased,Bearing 6807-2RS 35x47x7,,2,~15,"shoulder yaw, both arms",
-purchased,Bearing 608ZZ 8x22x7 + 8 mm steel shaft 60 mm,,4,~5,"shoulder pitch, both arms",
+purchased,Bearing 608ZZ 8x22x7,,4,~3,"shoulder pitch, both arms",
+purchased,"8 mm steel shaft (h6), 60 mm, E-clip grooves at 56 mm",,2,~5,"shoulder pitch, one per arm",
 purchased,"Aluminium tube 20 x 1.5 mm, 300 mm",,1,~15,eye mast,
 purchased,"4K UVC camera module, IMX415, 38x38 mm board, M12 mount",3840x2160@30,2,~260,stereo eyes (63 mm IPD),
 purchased,"M12 lens 4.35 mm (HFOV ~62 deg on 1/2.8"")",low distortion,2,~40,,

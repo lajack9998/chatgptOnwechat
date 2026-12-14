@@ -2,10 +2,11 @@
 
 A phone held in a human hand is never still, and its IMU shows it: Android/iOS apps read the gyroscope,
 accelerometer, gravity and rotation-vector sensors continuously.  The holding arm therefore reproduces
-the human hold as four superposed layers, each produced by the actuator that can physically make it:
+the human hold as five superposed layers, each produced by the actuator that can physically make it:
 
-1. reading posture   the nominal hold (scene) plus slow re-orientations every few seconds (1-4 deg
-                     min-jerk moves), shoulder + wrist servos.
+0. session posture   how the phone is held this time: a random offset of the holding joints per session.
+1. reading posture   the nominal hold (scene) plus slow re-orientations every few seconds (0.5-3 deg
+                     min-jerk moves of the wrist, and screen tilts).
 2. postural sway     0.1-2 Hz band-limited wander of the hand, shoulder (12 V STS3215 + 3:1) and wrist
                      servos.  Amplitudes of a few tenths of a degree are 10-100 servo steps: smooth.
 3. physiological     8-12 Hz, ~0.01-0.05 deg.  This is below one servo step (0.03-0.06 deg at the
@@ -15,6 +16,14 @@ the human hold as four superposed layers, each produced by the actuator that can
                      closes the loop (the transmission resonance sits near 20 Hz).
 4. tap interaction   anticipatory bracing (sway scaled down before the other hand's tap, as people do) and
                      the reactive dip of the hand under the tap force through the arm compliance.
+
+Axes: the holding arm has no elbow and no forearm pronation/supination, the joints with which a person
+mostly pitches a phone (tilts the screen toward or away from the eyes).  Its wrist flexion turns the phone
+about its own long axis (roll), deviation and shoulder yaw mostly about the screen normal; a pure pitch is
+possible only together with some bodily motion of the phone.  Screen tilt is therefore made through the
+joint combination that pitches the phone with the least such motion (pitch_joint_vec: ~7 mm and ~0.6 deg of
+turn per degree of tilt), with smaller amplitudes than roll and turn; the phone gyro's sway stays
+roll-dominated (out/analysis.json, hold/gyro_axis_share) where a person's would carry more pitch.
 
 The *true* phone pose follows from the kinematic chain (scene.with_left_pose), the phone IMU model then
 samples it like a smartphone MEMS IMU (noise, bias, quantisation, 200 Hz output).
@@ -63,8 +72,13 @@ class HoldProfile:
     hold_stiffness_n_mm: float = 1.2        # hold stiffness along the screen normal, arm + grip (N/mm): 1 N -> ~0.8 mm
     # how the phone is held this session (a person does not hold it the same way every time): offsets of the
     # holding joints (shoulder yaw, pitch, wrist flex, deviation; deg), drawn uniformly within +/- these per
-    # session - the wrist flex sets most of the screen tilt
+    # session - the wrist flex rolls the phone about its long axis (see the module docstring on pitch)
     session_posture_deg: Tuple[float, float, float, float] = (1.0, 1.0, 5.0, 2.0)
+    # screen tilt (pitch about the phone's x axis) through the joint combination that pitches the phone with
+    # the least bodily motion (pitch_joint_vec): sway RMS, re-orientation steps and per-session offset, deg
+    pitch_sway_rms_deg: float = 0.2
+    pitch_reorient_deg: Tuple[float, float] = (0.3, 1.2)
+    session_tilt_deg: float = 1.5
 
     @classmethod
     def from_recording(cls, path: str, fs_hint: float = 0.0) -> "HoldProfile":
@@ -110,14 +124,14 @@ def resonant_noise(n: int, fs: float, f0: float, q: float, rng: np.random.Genera
 
 
 def min_jerk_steps(n: int, fs: float, every: Tuple[float, float], amp: Tuple[float, float],
-                   rng: np.random.Generator, dur: Tuple[float, float] = (0.6, 1.2)) -> np.ndarray:
+                   rng: np.random.Generator, dur: Tuple[float, float] = (0.6, 1.2), lim: float = 4.0) -> np.ndarray:
     """Occasional slow re-orientations (sum of min-jerk steps), deg."""
     x = np.zeros(n)
     t = rng.uniform(*every)
     level = 0.0
     while t * fs < n:
         T = rng.uniform(*dur)
-        target = float(np.clip(level + rng.choice([-1, 1]) * rng.uniform(*amp), -4.0, 4.0))
+        target = float(np.clip(level + rng.choice([-1, 1]) * rng.uniform(*amp), -lim, lim))
         i0, i1 = int(t * fs), min(n, int((t + T) * fs))
         s = np.linspace(0, 1, max(2, i1 - i0))
         x[i0:i1] = level + (target - level) * (10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5)[: i1 - i0]
@@ -208,6 +222,17 @@ def _twist_jacobian(sc: SC.Scene, eps: float = 0.05) -> np.ndarray:
     return np.array(J).T
 
 
+def pitch_joint_vec(J: np.ndarray, lam: float = 0.002) -> np.ndarray:
+    """Holding-joint offsets (deg) that pitch the phone by 1 deg about its x axis: the regularised least-squares
+    combination (rotation about x, little rotation about y / z, translation weighted by lam rad/mm).  With no
+    elbow or forearm rotation a pitch costs some bodily motion: ~7 mm and ~0.6 deg of turn per degree."""
+    A = np.r_[J[:3], lam * J[3:]]
+    b = np.zeros(6)
+    b[0] = math.radians(1.0)
+    q = np.linalg.lstsq(A, b, rcond=None)[0]
+    return q / max(math.degrees(float(J[0] @ q)), 1e-6)
+
+
 def _twist_to_T(tw: np.ndarray, dip: float, xy=None) -> np.ndarray:
     w, v = tw[:3], tw[3:]
     th = float(np.linalg.norm(w))
@@ -245,13 +270,15 @@ class LiveHold:
         self.sc = sc or SC.build_scene()
         self.rng = np.random.default_rng(seed)
         self.J = _twist_jacobian(self.sc)
+        self.pitch_vec = pitch_joint_vec(self.J)
         self.T0 = self.sc.phone_world()
         gain = _sway_gain(self.sc)
         # a person steadies a phone mostly from the wrist and forearm; the shoulder's share is small because
         # its long lever turns every degree into ~7 mm of phone translation
-        share = np.array([0.12, 0.12, 0.45, 0.31])
+        share = np.array([0.12, 0.24, 0.40, 0.31])
         self.amp = profile.sway_rms_deg * share / np.maximum(gain, 1e-3) / math.sqrt(np.sum(share ** 2))
-        # re-orientations (tilting the screen toward the eyes) are wrist movements
+        # re-orientations are wrist movements: mostly roll about the phone's long axis and turn about the screen
+        # normal (this arm cannot pitch the screen without moving it bodily, see the module docstring)
         self.reo_gain = np.array([0.0, 0.0, 0.7 / max(gain[2], 1e-3), 0.5 / max(gain[3], 1e-3)])
         self.block_n, self.fade_n = int(block_s * fs), int(2.0 * fs)
         self.blocks: List[Dict[str, np.ndarray]] = []
@@ -270,8 +297,9 @@ class LiveHold:
         self.xy, self.vxy = np.zeros(2), np.zeros(2)  # in-plane displacement (u, v) under a pull (mm)
         self.q4 = np.zeros(4)
         # this session's way of holding the phone (own random stream: the other layers do not change with it)
-        self.posture = (np.random.default_rng(seed + 7919).uniform(-1.0, 1.0, 4) *
-                        np.asarray(profile.session_posture_deg, float)) if human_like else np.zeros(4)
+        rs = np.random.default_rng(seed + 7919)
+        self.posture = (rs.uniform(-1.0, 1.0, 4) * np.asarray(profile.session_posture_deg, float)
+                        + rs.uniform(-1.0, 1.0) * profile.session_tilt_deg * self.pitch_vec) if human_like else np.zeros(4)
         self.hist_q: List[np.ndarray] = []
         self.hist_dip: List[float] = []
         self.hist_xy: List[np.ndarray] = []
@@ -291,10 +319,15 @@ class LiveHold:
             rng = self.rng
             sway = np.stack([self.amp[j] * band_noise(n, self.fs, self.p.sway_band, rng, order=4)
                              for j in range(4)], 1)
+            sway += np.outer(self.p.pitch_sway_rms_deg * band_noise(n, self.fs, self.p.sway_band, rng, order=4),
+                             self.pitch_vec)
             reo = np.zeros((n, 4))
             for j in (2, 3):
                 reo[:, j] = min_jerk_steps(n, self.fs, self.p.reorient_every_s, self.p.reorient_deg, rng) \
                     * self.reo_gain[j]
+            # tilting the screen toward the eyes now and then
+            reo += np.outer(min_jerk_steps(n, self.fs, self.p.reorient_every_s, self.p.pitch_reorient_deg, rng,
+                                           lim=2.0), self.pitch_vec)
             trem = np.zeros((n, 2))
             for j in range(2):
                 th_d = self.p.tremor_rms_deg * resonant_noise(n, self.fs, self.p.tremor_f0, self.p.tremor_q, rng)
@@ -510,6 +543,11 @@ def imu_metrics(sim: Dict) -> Dict[str, float]:
         dR = R0.T @ Ri
         rv.append(np.degrees([dR[2, 1] - dR[1, 2], dR[0, 2] - dR[2, 0], dR[1, 0] - dR[0, 1]]) / 2)
     m["sway_angle_rms_deg"] = _band_rms(np.array(rv), fs, (0.1, 2.0))
+    # share of the sway-band gyro RMS about each phone axis (x: pitch / screen tilt, y: roll about the long
+    # axis, z: turn about the screen normal)
+    sos = signal.butter(2, [0.1, 2.0], btype="bandpass", fs=fs, output="sos")
+    ax = np.sqrt(np.mean(signal.sosfiltfilt(sos, g - g.mean(0), axis=0) ** 2, axis=0))
+    m["gyro_axis_share"] = [float(x) for x in ax / max(float(np.sum(ax)), 1e-12)]
     pos = sim["poses"][:: int(sim["fs"] / fs), :3, 3]
     m["sway_pos_rms_mm"] = _band_rms(pos, fs, (0.1, 2.0))
     gm = a.mean(0)

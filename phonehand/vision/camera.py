@@ -20,9 +20,12 @@ class Camera:
     dist: np.ndarray = field(default_factory=lambda: np.zeros(5))
     # calibration error of the *believed* camera (sim): focal scale (fraction), principal point (px, x / y)
     k_err: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    K_cal: Optional[np.ndarray] = None       # intrinsics from vision/calibrate.py (real eyes), else the nominal ones
 
     @property
     def K(self) -> np.ndarray:
+        if self.K_cal is not None:
+            return np.asarray(self.K_cal, float)
         f = self.width / 2 / math.tan(math.radians(self.hfov_deg / 2)) * (1.0 + self.k_err[0])
         return np.array([[f, 0, self.width / 2 + self.k_err[1]], [0, f, self.height / 2 + self.k_err[2]], [0, 0, 1.0]])
 
@@ -103,19 +106,49 @@ def stereo_rig(scene, s: float = 1.0) -> Tuple[Camera, Camera]:
     return cams[0], cams[1]
 
 
-class CvCamera:
-    """Real camera (UVC) via OpenCV; returns BGR frames.  Calibrate intrinsics with calibrate.py."""
+def stereo_from_calibration(path: str, T_world_left: np.ndarray) -> Tuple[Camera, Camera]:
+    """The two eyes as calibrated by vision/calibrate.py (eyes_calib.json): measured intrinsics and the right
+    eye's measured pose relative to the left; T_world_left is the left eye's pose in the workcell (hand-eye
+    calibration).  Frames from CvCamera(..., calib=cam) are undistorted, so the models use no distortion."""
+    import json
+    with open(path) as f:
+        c = json.load(f)
+    w, h = c["image_size"]
+    R = np.asarray(c["R_left_right"], float)
+    t = np.asarray(c["t_left_right_m"], float) * 1000.0
+    X = np.eye(4)                       # OpenCV: x_right = R x_left + t
+    X[:3, :3], X[:3, 3] = R, t
+    T_world_right = np.asarray(T_world_left, float) @ np.linalg.inv(X)
+    left = Camera(w, h, T_world_cam=np.asarray(T_world_left, float), K_cal=np.asarray(c["left"]["K"], float))
+    right = Camera(w, h, T_world_cam=T_world_right, K_cal=np.asarray(c["right"]["K"], float))
+    left.dist_cal, right.dist_cal = np.asarray(c["left"]["dist"], float), np.asarray(c["right"]["dist"], float)
+    return left, right
 
-    def __init__(self, index: int, width: int = 3840, height: int = 2160, fps: int = 30):
+
+class CvCamera:
+    """Real camera (UVC) via OpenCV; returns BGR frames.  Calibrate with vision/calibrate.py; given the
+    calibrated Camera (stereo_from_calibration), frames are undistorted so that the pinhole model holds."""
+
+    def __init__(self, index: int, width: int = 3840, height: int = 2160, fps: int = 30,
+                 calib: Optional[Camera] = None):
         import cv2
         self.cap = cv2.VideoCapture(index)
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
         self.cap.set(cv2.CAP_PROP_FPS, fps)
+        self.maps = None
+        if calib is not None and getattr(calib, "dist_cal", None) is not None:
+            K = calib.K
+            self.maps = cv2.initUndistortRectifyMap(K, calib.dist_cal, None, K, (calib.width, calib.height), cv2.CV_16SC2)
 
     def read(self) -> Optional[np.ndarray]:
         ok, frame = self.cap.read()
-        return frame if ok else None
+        if not ok:
+            return None
+        if self.maps is not None:
+            import cv2
+            frame = cv2.remap(frame, self.maps[0], self.maps[1], cv2.INTER_LINEAR)
+        return frame
 
     def close(self):
         self.cap.release()

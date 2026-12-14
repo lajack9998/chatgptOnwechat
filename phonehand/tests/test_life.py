@@ -198,3 +198,28 @@ def test_habit_never_plugs_in_only_to_pull_the_cable_straight_out():
                     quick += 1
                 charging = False
     assert quick == 0
+
+
+def test_phone_tells_tap_long_press_and_resting_swipe_apart():
+    """The simulated phone reads a held touch as a long press (no tap action) and a bottom-edge swipe that
+    comes to rest before lifting as the app switcher, not home."""
+    from phonehand.sim.phone_ui import NY, Phone
+    ph = Phone()
+    el = [e for e in ph.elements() if e.action][0]
+    x, y = (el.box[0] + el.box[2]) / 2, (el.box[1] + el.box[3]) / 2
+    ph.touch("down", x, y, 0.0)
+    ph.touch("up", x, y, 0.8)
+    assert ph.log[-1].startswith("long press") and ph.screen == "home"
+    ph.screen = "Settings"
+    ph.touch("down", 600, NY - 60, 1.0)
+    for k in range(1, 11):
+        ph.touch("move", 600, NY - 60 - 40 * k, 1.0 + 0.03 * k)
+    for k in range(5):
+        ph.touch("move", 600, NY - 460, 1.31 + 0.03 * k)           # comes to rest
+    ph.touch("up", 600, NY - 460, 1.5)
+    assert ph.screen == "Settings" and "app switcher" in ph.log[-1]
+    ph.touch("down", 600, NY - 60, 2.0)
+    for k in range(1, 9):
+        ph.touch("move", 600, NY - 60 - 60 * k, 2.0 + 0.02 * k)
+    ph.touch("up", 600, NY - 600, 2.18)
+    assert ph.screen == "home"

@@ -169,11 +169,13 @@ def forearm_outer() -> cq.Workplane:
 
 def forearm_inner() -> cq.Workplane:
     wall = FA.wall
-    inner = rrect_loft([(TRAY_FRONT_X + wall, 90.0 - 2 * wall, 60.0 - 2 * wall, 0.0),
+    # the front wall (x TRAY_FRONT_X - wall .. TRAY_FRONT_X) stays: the sheath bundle and the wrist windows are
+    # cut through it (forearm_cavity), the fork flange bolts on its front face
+    inner = rrect_loft([(TRAY_FRONT_X - wall, 90.0 - 2 * wall, 60.0 - 2 * wall, 0.0),
                         (-90.0, 92.0 - 2 * wall, 64.0 - 2 * wall, 0.0),
                         (-170.0, 92.0 - 2 * wall, 66.0 - 2 * wall, 0.0),
                         (REAR_X + wall, 88.0 - 2 * wall, 62.0 - 2 * wall, 0.0)], n=6.0)
-    bay = box(REAR_X + wall, TRAY_FRONT_X + wall, -BAY_IN, BAY_IN, FA.floor_z + 2.4, BAY_TOP - wall)
+    bay = box(REAR_X + wall, TRAY_FRONT_X - wall, -BAY_IN, BAY_IN, FA.floor_z + 2.4, BAY_TOP - wall)
     return inner.union(bay).cut(box(-BIG, BIG, -BIG, BIG, -BIG, FA.floor_z + 2.4))
 
 
@@ -183,8 +185,8 @@ TRAY_SPLIT_Z = SERVO_TOP - 2.0      # tray / cover parting plane
 def forearm_cavity() -> List[cq.Workplane]:
     wall = FA.wall
     cuts = [forearm_inner()]
-    cuts.append(bundle_opening(TRAY_FRONT_X - 1, TRAY_FRONT_X + wall + 1))
-    cuts += wrist_windows(TRAY_FRONT_X - 1, TRAY_FRONT_X + wall + 1)
+    cuts.append(bundle_opening(TRAY_FRONT_X - wall - 1, TRAY_FRONT_X + 1))
+    cuts += wrist_windows(TRAY_FRONT_X - wall - 1, TRAY_FRONT_X + 1)
     cuts.append(cyl_x(4.0, REAR_X - 1, REAR_X + wall + 1, y=0.0, z=-8.0))     # power / bus cable gland
     return cuts
 
@@ -660,10 +662,18 @@ def neck_yoke() -> cq.Workplane:
 
 
 def neck_base() -> cq.Workplane:
-    """Pan servo housing clamped on a 20 mm aluminium mast tube."""
+    """Pan servo housing clamped on a 20 mm aluminium mast tube.
+
+    The SCS0009's output shaft is TILT_SHAFT_END from the near end of its body, not at its centre: the pocket
+    is offset so that the shaft sits on the mast (pan) axis.  The mounting tabs rest on the top face, 2 x M2
+    self-tapping screws at the tab pitch (vendor drawing values, check against the servo in hand)."""
     L9, W9, H9 = S9
-    b = box(-18.0, 18.0, -14.0, 14.0, -40.0, 0.0).edges("|Z").fillet(4)
-    b = b.cut(box(-L9 / 2 - 0.3, L9 / 2 + 0.3, -W9 / 2 - 0.3, W9 / 2 + 0.3, -H9 + 0.0, 1))
+    xc = L9 / 2 - TILT_SHAFT_END                   # body centre from the shaft (5.7 mm)
+    x0, x1 = min(-18.0, xc - TILT_TAB_L / 2 - 3.0), max(18.0, xc + TILT_TAB_L / 2 + 3.0)
+    b = box(x0, x1, -14.0, 14.0, -40.0, 0.0).edges("|Z").fillet(4)
+    b = b.cut(box(xc - L9 / 2 - 0.3, xc + L9 / 2 + 0.3, -W9 / 2 - 0.3, W9 / 2 + 0.3, -H9 + 0.0, 1))
+    for dx in (-TILT_TAB_PITCH / 2, TILT_TAB_PITCH / 2):
+        b = b.cut(cyl_z(0.8, -8.0, 1.0, x=xc + dx))
     b = b.union(cyl_z(15.0, -75.0, -40.0)).cut(cyl_z(10.15, -76, -42.0))
     b = b.cut(box(-1.0, 1.0, -BIG, 0, -76, -45))                       # clamp slit
     b = b.cut(cyl_x(1.7, -BIG, BIG, y=-12.0, z=-60.0))                  # M3 clamp screw

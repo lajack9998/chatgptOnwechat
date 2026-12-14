@@ -138,7 +138,13 @@ def main(argv=None) -> int:
     ap.add_argument("--n", type=int, default=20)
     ap.add_argument("--square", type=float, default=SQUARE_M, help="measured square size after printing (m)")
     ap.add_argument("--out", default="eyes_calib.json")
+    ap.add_argument("--board", help="only write the ChArUco board image to print (PNG) and exit")
     a = ap.parse_args(argv)
+    if a.board:
+        import cv2
+        cv2.imwrite(a.board, board_image())
+        print("board ->", a.board, "(print at 100 %, then measure a square and pass --square)")
+        return 0
     pairs = _load(a.images) if a.images else _capture(a.left, a.right, a.n, a.save)
     if not pairs:
         print("no image pairs")

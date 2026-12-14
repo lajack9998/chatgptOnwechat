@@ -225,6 +225,8 @@ def run() -> dict:
 
 
 if __name__ == "__main__":
+    import argparse
+    argparse.ArgumentParser(description="Shoulder module fit over its joint range -> out/shoulder_fit.json").parse_args()
     r = run()
     for s in ("right", "left"):
         d = r[s]

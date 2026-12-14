@@ -20,9 +20,11 @@ def hold_checks(seeds=(0, 1, 2), duration: float = 30.0) -> List[dict]:
     out = []
     per = {k: [] for k in H.HUMAN_REF}
     sat = 0.0
+    shares = []
     for sd in seeds:
         s = H.simulate_hold(duration=duration, seed=sd)
         m = H.imu_metrics(s)
+        shares.append(m["gyro_axis_share"])
         sat = max(sat, s["traj"].piezo_saturation)
         for k in per:
             per[k].append(m[k])
@@ -30,6 +32,11 @@ def hold_checks(seeds=(0, 1, 2), duration: float = 30.0) -> List[dict]:
         v = per[k]
         out.append(_item(f"hold/{k}", all(lo <= x <= hi for x in v), [round(x, 4) for x in v], [lo, hi],
                          f"phone IMU (200 Hz MEMS model), {len(seeds)} seeds x {duration:.0f} s"))
+    sh = np.mean(shares, axis=0)
+    out.append(_item("hold/gyro_axis_share", bool(sh[0] >= 0.15), [round(float(x), 3) for x in sh],
+                     "pitch (x) >= 0.15 of the sway-band gyro RMS",
+                     "x pitch / y roll / z turn; a person pitches a phone with the elbow and forearm, which this arm "
+                     "does not have, so pitch is weakly actuated (motion/hold.py docstring)", warn=True))
     out.append(_item("hold/piezo_saturation", sat <= 0.01, round(sat, 4), "<= 1 % of samples at the stroke limit"))
     rigid = H.imu_metrics(H.simulate_hold(duration=duration, seed=0, human_like=False))
     n_out = sum(not (lo <= rigid[k] <= hi) for k, (lo, hi) in H.HUMAN_REF.items())

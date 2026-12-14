@@ -160,7 +160,10 @@ class SimRightArm:
         d_palm = SC.CLEAR_PALM - float(c[:npb].max())
         d_dig = SC.CLEAR_PALM - float(c[npb:g - 2].max()) - 6.5
         self.fist_glass_min_mm = min(self.fist_glass_min_mm, d_palm, d_dig)
-        self.hands_overlap_max_mm = max(self.hands_overlap_max_mm, float(c[g:-1].max()))
+        h = float(c[g:-1].max())
+        if h > self.hands_overlap_max_mm:
+            self.hands_overlap_max_mm = h
+            self.hands_overlap_at = (round(self.t, 2), int(np.argmax(c[g:-1])), np.round(self.true_q7(), 1).tolist())
 
     def present(self, offset, T: float = 0.6) -> None:
         """Ask the holding arm to bring part of the screen toward this hand (holding-joint offsets, deg)."""

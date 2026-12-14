@@ -415,14 +415,21 @@ class Hands:
         if (abs(p0[0]) > Wp / 2 + 5 or abs(p0[1]) > Hp / 2 + 5) and p0[2] < TRAVEL:
             # starting off the phone (rest / park): a joint-space move, accepted only if the swept pad
             # never comes within 5 mm of the glass over the phone's footprint
+            # (and the whole hand - fist, palm, the other fingers - clear of the glass and of the holding hand);
+            # otherwise an arc through a higher via point (planner.transit)
             r = self.planner.ik(u, v, n, self.q)
             if not r.ok:
                 return False
             traj = self.planner.move(self.q, r.q, T or self.planner.travel_time(self.q, r.q))
-            for q in traj:
+            tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q), float) + 0.05)
+            for q in traj[:-1]:
                 pu, pv, pn = self.planner.pad_unv(q)
-                if abs(pu) < Wp / 2 + 3 and abs(pv) < Hp / 2 + 3 and pn < 5.0 and not (q is traj[-1]):
-                    return False
+                if (abs(pu) < Wp / 2 + 3 and abs(pv) < Hp / 2 + 3 and pn < 5.0) \
+                        or np.any(np.asarray(SC.right_clearance(self.scene, q)) > tol):
+                    traj = self.planner.transit(self.q, (u, v, n), min_clear=5.0, prefer=r.q)
+                    break
+            if traj is None:
+                return False
             self._run(traj)
             return True
         # a small re-aim near the glass: straight (heights as the eyes measured them: believed + height bias)
@@ -780,7 +787,10 @@ class Hands:
         f = getattr(self.robot, "brace", None)
         t = getattr(self.robot, "t", None)
         if f is not None and t is not None:
-            f(t, t + dur)
+            # the touch is expected a lead time from now (the press takes that long at least): the holding hand
+            # stiffens from now, i.e. ahead of the touch, as people do
+            lead = float(getattr(getattr(getattr(self.robot, "hold", None), "p", None), "brace_lead_s", 0.35))
+            f(t + lead, t + max(dur, lead))
 
     def _presentation_delta(self, off) -> np.ndarray:
         """Phone motion (phone frame) produced by a holding-arm offset, from the workcell model."""
@@ -957,7 +967,7 @@ class Hands:
         if stroke is None:
             rep.ok, rep.note = False, "stroke unreachable"
         else:
-            self._stroke(stroke, p_c, (u1 + du, v1 + dv))
+            self._flick(p_c, (u1 + du, v1 + dv), T)
         if not self._release():                         # clear the glass for sure, whatever the height bias
             rep.ok, rep.note = False, "lift-off failed"
         return rep
@@ -994,6 +1004,48 @@ class Hands:
             elif f > hi_f:
                 dz = min(0.8, dz + 0.08)
         self.q = q
+
+    FLICK_OVER = 8.0        # mm the finger travels on past the stroke's end, in the air
+    FLICK_LIFT = (6.0, 2.0)  # the pad starts rising this many mm before the end and is this high at the end
+
+    def _flick(self, p0, p1_uv, T: float) -> None:
+        """A swipe as a person makes it: the finger speeds up along the glass and leaves it while still moving
+        (it does not stop on the glass and then lift: on a real phone a stroke that comes to rest reads as a
+        hold - at the bottom edge, the app switcher instead of home).  Path: s(tau) = L' tau^2 (2 - tau) over
+        L' = stroke + FLICK_OVER, which ends at the mean speed; the pad rises from FLICK_LIFT[0] mm before the
+        end so that it is FLICK_LIFT[1] mm up at the end, and goes on rising in the air.  While on the glass the
+        pad force is kept in F_SWIPE with the fingertip FSR (depth trimmed along the normal)."""
+        force = getattr(self.robot, "pad_force", None)
+        p0 = np.asarray(p0, float)
+        d = np.array([p1_uv[0] - p0[0], p1_uv[1] - p0[1]])
+        L = float(np.hypot(*d))
+        if L < 1e-6:
+            return
+        e = d / L
+        Lt = L + self.FLICK_OVER
+        n_end = max(2, int(round(T * Lt / L / self.dt)))
+        lo_f, hi_f = self.F_SWIPE
+        rise0, h_end = self.FLICK_LIFT
+        dz, q = 0.0, self.q
+        for i in range(1, n_end + 1):
+            tau = i / n_end
+            s_ = Lt * tau * tau * (2.0 - tau)
+            lift = 0.0 if s_ < L - rise0 else h_end * (s_ - (L - rise0)) / rise0
+            u, v = p0[:2] + e * s_
+            r = self.planner.ik_near(u, v, p0[2] + dz + lift, q)
+            if r is None:
+                break
+            q = r.q
+            self.robot.command(q)
+            self.robot.step(self.dt)
+            if force is not None and s_ < L - rise0:
+                f = force()
+                if f < lo_f:
+                    dz = max(-2.0, dz - 0.08)
+                elif f > hi_f:
+                    dz = min(0.8, dz + 0.15)
+        self.q = q
+        self._n_contact = float(p0[2] + dz)
 
     def tap_native(self, x: float, y: float) -> TapReport:
         u, v = TR.native_px_to_mm(x, y)
@@ -1251,8 +1303,9 @@ class Hands:
         q = np.asarray(self.q, float).copy()
         q[1] = min(q[1] + 10.0, 30.0)                                  # lift away first
         q[4:7] = (0.0, 40.0, 45.0)
-        traj = self.planner.move(self.q, q, self.planner.travel_time(self.q, q, 90.0))
-        self._run(traj)
+        # swept-checked against the glass and the holding hand (with a lifted via if needed); if no such
+        # move exists the index stays where it is and only the thumb folds in before park() plans the way out
+        self._joint_to(q)
         self._set_thumb(None)
         self.park()
 

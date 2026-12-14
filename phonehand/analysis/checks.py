@@ -213,10 +213,17 @@ def tendon_checks() -> List[dict]:
         for a in (f.abd_lo, f.abd_hi):
             # each tendon is offset 2 mm from the hinge axis: both strands of a loop sit on the same side
             worst = max(worst, 2 * 2.0 * math.sin(math.radians(abs(a)) / 2) * 2)
-    spring_travel = 10.0 - 4.4      # 0.4x3.2x10 spring, solid length ~4.4 mm
-    res.append(item("tendon/abduction_loop_take_up", worst <= 0.5 * spring_travel, round(worst, 2),
-                    f"<= half the sprung-ferrule travel ({spring_travel/2:.1f} mm)",
-                    "loop length change from crossing the MCP abduction hinge off-axis"))
+    # nothing in the loop is sprung: the take-up stretches the line (and compresses the sheath).  Braided UHMWPE
+    # 0.5 mm: ~25 GPa effective on 0.196 mm^2 over a ~350 mm path, the PTFE sheath in series -> ~10-15 N/mm.
+    # The extra tension at full abduction must leave the loop's working tension at the firmware cap.
+    k_loop = 15.0
+    T_lim = TORQUE_LIMIT_FRAC * S.stall_kgcm * G / 100.0 / (rc / 1000.0)
+    extra = k_loop * worst
+    res.append(item("tendon/abduction_loop_take_up", extra <= 0.25 * T_lim, round(worst, 2),
+                    f"tension rise k x take-up <= 25 % of the capped tendon tension ({0.25 * T_lim:.0f} N)",
+                    f"loop length change from crossing the MCP abduction hinge off-axis at full abduction: "
+                    f"~{extra:.0f} N extra tension with an estimated {k_loop:.0f} N/mm loop stiffness (line stretch + sheath; "
+                    "measure on the built hand) - absorbed by the line, no spring element", warn=True))
     return res
 
 
@@ -671,8 +678,11 @@ def write_report(r: dict):
 
 
 if __name__ == "__main__":
-    import sys
-    r = run_all(skip_reach="--no-reach" in sys.argv)
+    import argparse
+    ap = argparse.ArgumentParser(description="Engineering checks -> out/analysis.json, out/ANALYSIS.md")
+    ap.add_argument("--no-reach", action="store_true", help="skip the (slow) screen reach sweep")
+    a = ap.parse_args()
+    r = run_all(skip_reach=a.no_reach)
     write_report(r)
     for k, v in r["groups"].items():
         for x in v:

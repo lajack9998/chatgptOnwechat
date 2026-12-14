@@ -46,3 +46,19 @@ def test_stereo_calibration_recovers_rig():
         assert res[side]["rms_px"] < 0.5
     assert abs(res["baseline_mm"] - 63.0) < 1.0, res["baseline_mm"]
     assert res["stereo_rms_px"] < 0.5
+
+
+def test_calibration_file_loads_into_the_eye_models(tmp_path):
+    """eyes_calib.json -> two Camera models with the measured intrinsics and the measured baseline."""
+    import json
+    import numpy as np
+    from phonehand.vision.camera import stereo_from_calibration
+    K = [[3000.0, 0, 1920.0], [0, 3000.0, 1080.0], [0, 0, 1]]
+    c = {"image_size": [3840, 2160], "left": {"K": K, "dist": [0.01, 0, 0, 0, 0]},
+         "right": {"K": K, "dist": [0.02, 0, 0, 0, 0]}, "R_left_right": np.eye(3).tolist(),
+         "t_left_right_m": [-0.063, 0.0, 0.0]}
+    p = tmp_path / "eyes_calib.json"
+    p.write_text(json.dumps(c))
+    l, r = stereo_from_calibration(str(p), np.eye(4))
+    assert np.allclose(l.K, K) and np.allclose(r.K, K)
+    assert np.allclose(r.T_world_cam[:3, 3], [63.0, 0.0, 0.0])
