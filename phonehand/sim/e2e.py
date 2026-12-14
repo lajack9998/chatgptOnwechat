@@ -60,7 +60,9 @@ TASK_DARK_OFF = Task("关闭深色模式 / turn off dark mode in Settings", ["Se
 @dataclass
 class World:
     seed: int = 0
-    phone_err: Tuple[float, ...] = (1.5, -1.0, 0.5, 0.6, -0.6, 1.0)
+    # the true phone pose differs from the nominal model (where the hand happens to hold it): drawn per seed,
+    # up to +-2 mm / +-1 mm along the normal and +-1 / +-1.5 deg, unless given
+    phone_err: Optional[Tuple[float, ...]] = None
     calib_err_steps: int = 5
     cam_scale: float = 0.5
     noise: float = 2.0
@@ -68,6 +70,9 @@ class World:
     cam_calib_err: bool = True        # the robot's eye model carries a realistic calibration error
 
     def __post_init__(self):
+        if self.phone_err is None:
+            r = np.random.default_rng((self.seed, 31))
+            self.phone_err = tuple(float(x) for x in r.uniform(-1, 1, 6) * np.array([2.0, 2.0, 1.0, 1.0, 1.0, 1.5]))
         self.sc = SC.build_scene()
         self.phone = Phone()
         hold = LiveHold(sc=self.sc, seed=self.seed + 100) if self.held else None
@@ -150,7 +155,8 @@ def _contact_stats(results) -> Dict:
     by: Dict[str, list] = {}
     for r in results:
         for sc in r["step_scores"]:
-            if sc.get("contact_s") is not None:
+            # clean steps only: a stray or failed step's contact time says nothing about the gesture
+            if sc.get("contact_s") is not None and not sc.get("stray") and sc.get("hand_ok", True):
                 by.setdefault(sc["kind"], []).append(sc["contact_s"])
     return {k: {"n": len(v), "median": round(float(np.median(v)), 3), "min": round(min(v), 3), "max": round(max(v), 3)}
             for k, v in by.items()}
@@ -195,7 +201,9 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
                "tap_err_mean_mm": float(np.mean(all_err)) if all_err else None,
                "tap_err_p95_mm": float(np.percentile(all_err, 95)) if all_err else None,
                "tap_err_max_mm": float(np.max(all_err)) if all_err else None, "stray_touches": all_stray,
-               "contact_s": _contact_stats(results), "results": results}
+               "contact_s": _contact_stats(results),
+               "fist_glass_min_mm": round(float(world.arm.fist_glass_min_mm), 2),
+               "hands_overlap_max_mm": round(float(world.arm.hands_overlap_max_mm), 2), "results": results}
     return summary
 
 
@@ -341,8 +349,10 @@ def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
            "tap_err_p95_mm": float(np.percentile(errs, 95)) if errs else None,
            "tap_err_max_mm": float(np.max(errs)) if errs else None,
            "contact_s": _contact_stats([t for r in runs for t in r["results"]]),
-           "per_seed": [{k: r[k] for k in ("seed", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",
-                                           "tap_err_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]],
+           "fist_glass_min_mm": min(r["fist_glass_min_mm"] for r in runs),
+           "hands_overlap_max_mm": max(r["hands_overlap_max_mm"] for r in runs),
+           "per_seed": [{k: r[k] for k in ("seed", "phone_err", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",
+                                           "tap_err_max_mm", "fist_glass_min_mm", "hands_overlap_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]],
                                                                   "why": [_why(t) for t in r["results"] if not t["success"]],
                                                                   "strays": [_why(t) for t in r["results"] if t["success"] and t["stray_touches"]]}
                         for r in runs]}

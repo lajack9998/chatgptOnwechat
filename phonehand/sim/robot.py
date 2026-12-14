@@ -40,9 +40,16 @@ class SimRightArm:
     _anchor: Optional[np.ndarray] = None
     cable: Optional[object] = None                    # sim.charger.CableSim (magnetic charging cable)
     thumb: Optional[Tuple[float, float, float, float]] = None   # None = fist; else e.g. the cable pinch
+    # fingertip FSR as the Interlink FSR 400 behaves (datasheet): no output below its turn-on force, a part-to-
+    # part gain spread of about +-10 %, read through the MCU's 12-bit ADC with a few counts of noise
+    fsr_on_n: float = 0.15
+    fsr_gain_sd: float = 0.10
+    fsr_noise_n: float = 0.015
 
     def __post_init__(self):
         rng = np.random.default_rng(self.seed)
+        self._fsr_rng = np.random.default_rng((self.seed, 4005))
+        self._fsr_gain = float(np.clip(1.0 + self._fsr_rng.normal(0.0, self.fsr_gain_sd), 0.75, 1.25))
         models = {}
         for n, sid in SERVO_IDS.items():
             if n in ("index_abd", "little_abd"):
@@ -85,6 +92,14 @@ class SimRightArm:
         when they close on nothing.  Simulated by whether the pads actually hold the sleeve."""
         return self.cable is not None and self.cable.state == "held"
 
+    def pinch_pull_n(self) -> float:
+        """What the pinch feels pulling the cable head along its axis (N): on the hardware the thumb servo's
+        load reading (present load register) while the pads hold the sleeve.  Simulated from the cable model:
+        the magnetic joint resisting a small draw-back, 0 when the head is free in the fingers."""
+        if self.cable is None or self.cable.state != "held":
+            return 0.0
+        return float(self.cable.pull_n)
+
     def _pinch_physics(self) -> None:
         """The pads close on / open from the cable sleeve once the thumb has had 0.2 s to get there."""
         from ..model.charger import PINCH_THUMB
@@ -126,6 +141,26 @@ class SimRightArm:
         if hasattr(self.phone, "tick"):
             self.phone.tick(self.t)
         self._touch()
+        self._monitor_clearance()
+
+    # true-world clearance monitor (scored by sim/e2e): the fist's closest approach to the glass (mm, from the
+    # palm-surface probes and the curled digits' joint axes less their ~6.5 mm flesh) and the worst overlap
+    # of the tapping hand with the holding hand (mm, flesh radii as in model/scene.right_clearance)
+    fist_glass_min_mm: float = float("inf")
+    hands_overlap_max_mm: float = 0.0
+
+    def _monitor_clearance(self) -> None:
+        self._n_mon = getattr(self, "_n_mon", 0) + 1
+        if self.thumb is not None or self._n_mon % 3:
+            return                                   # the cable pinch has its own geometry (model/charger.py)
+        sc = self.true_scene.with_phone(self.true_phone_world())
+        c = SC.right_clearance(sc, self.true_q7())
+        npb = len(SC.PALM_PROBES)
+        g = SC.N_GLASS_TERMS
+        d_palm = SC.CLEAR_PALM - float(c[:npb].max())
+        d_dig = SC.CLEAR_PALM - float(c[npb:g - 2].max()) - 6.5
+        self.fist_glass_min_mm = min(self.fist_glass_min_mm, d_palm, d_dig)
+        self.hands_overlap_max_mm = max(self.hands_overlap_max_mm, float(c[g:-1].max()))
 
     def present(self, offset, T: float = 0.6) -> None:
         """Ask the holding arm to bring part of the screen toward this hand (holding-joint offsets, deg)."""
@@ -169,14 +204,21 @@ class SimRightArm:
         Tinv = np.linalg.inv(self.true_phone_world())
         return Tinv[:3, :3] @ p + Tinv[:3, 3], Tinv[:3, :3] @ n
 
-    def pad_force(self) -> float:
-        """Fingertip FSR reading (N): pad compression against the glass (the phone as it is held now)."""
+    def true_pad_force(self) -> float:
+        """Contact force of the pad on the glass (N): pad compression (the phone as it is held now)."""
         p, _ = self.pad_phone()
-        sw, sh = P.PHONE.screen
         Wp, Hp, _ = P.PHONE.body
         if abs(p[0]) > Wp / 2 or abs(p[1]) > Hp / 2:
             return 0.0
         return float(self.pad_k_n_mm * max(0.0, -p[2]))
+
+    def pad_force(self) -> float:
+        """Fingertip FSR reading (N), as the controller sees it: zero below the sensor's turn-on force, the
+        sensor's own gain error and ADC noise above it."""
+        f = self.true_pad_force()
+        if f < self.fsr_on_n:
+            return 0.0
+        return float(max(0.0, f * self._fsr_gain + self._fsr_rng.normal(0.0, self.fsr_noise_n)))
 
     def finger_frames_world(self):
         q = self.true_q7()

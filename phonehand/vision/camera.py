@@ -46,12 +46,20 @@ class Camera:
 
 def calibrated(true_cams: Tuple["Camera", "Camera"], rng: np.random.Generator,
                f_err: float = 0.003, pp_err_px: float = 1.5, rot_err_deg: float = 0.05,
-               base_err_mm: float = 0.15) -> Tuple["Camera", "Camera"]:
+               base_err_mm: float = 0.15, head_rot_deg: float = 0.3, head_mm: float = 1.0) -> Tuple["Camera", "Camera"]:
     """What the robot believes after a good ChArUco calibration (vision/calibrate.py): each eye's focal
     length off by ~f_err, principal point by ~pp_err_px (full-resolution px), and the right eye's pose
     relative to the left off by ~rot_err_deg and ~base_err_mm.  Values are 1-sigma, typical of a board
-    calibration with ~0.3 px RMS reprojection error."""
+    calibration with ~0.3 px RMS reprojection error.  On top, the head's pose relative to the arms
+    (hand-eye calibration, plus the head servos' backlash) is off by ~head_rot_deg and ~head_mm: it moves
+    both believed eyes together, so what the eyes measure relative to each other (fingertip vs. phone) is
+    hardly affected, but every open-loop move planned from a sighting is."""
     from scipy.spatial.transform import Rotation
+    H = np.eye(4)
+    H[:3, :3] = Rotation.from_rotvec(np.radians(rng.normal(0, head_rot_deg, 3))).as_matrix()
+    H[:3, 3] = rng.normal(0, head_mm, 3)
+    Tl0 = true_cams[0].T_world_cam
+    head = Tl0 @ H @ np.linalg.inv(Tl0)                  # error about the left eye
     out = []
     for i, c in enumerate(true_cams):
         s = c.width / P.EYES.sensor_px[0]
@@ -63,7 +71,7 @@ def calibrated(true_cams: Tuple["Camera", "Camera"], rng: np.random.Generator,
             d[:3, :3] = Rotation.from_rotvec(np.radians(rng.normal(0, rot_err_deg, 3))).as_matrix()
             d[:3, 3] = rng.normal(0, base_err_mm, 3)
             T = Tl @ d @ np.linalg.inv(Tl) @ T          # error expressed in the left eye's frame
-        out.append(Camera(c.width, c.height, c.hfov_deg, T, c.dist.copy(), ke))
+        out.append(Camera(c.width, c.height, c.hfov_deg, head @ T, c.dist.copy(), ke))
     return out[0], out[1]
 
 

@@ -146,7 +146,7 @@ def left_hand_points(sc: SC.Scene) -> np.ndarray:
         _GRIP_CACHE[key] = SC.solve_grip(sc)
     g = _GRIP_CACHE[key]
     hk = sc.left()
-    pose = HandPose(wrist=sc.left_wrist, thumb=(20.0, 0.0, 10.0, 10.0),
+    pose = HandPose(wrist=sc.left_wrist, thumb=SC.LEFT_THUMB_REST,
                     **{k: tuple(np.asarray(v.q, float)) for k, v in g.items() if k in ("index", "middle", "ring", "little")})
     Pm = hk.palm_world(pose)
     pts = [apply(Pm, p) for p in SC.PALM_PROBES]

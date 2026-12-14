@@ -176,3 +176,25 @@ def test_each_tap_is_one_touch_under_hold_motion():
                 assert kinds == ["down", "up"], (seed, x, y, kinds, rep.note)
             else:
                 assert kinds in ([], ["down", "up"]), (seed, x, y, kinds, rep.note)
+
+
+def test_habit_never_plugs_in_only_to_pull_the_cable_straight_out():
+    """A top-up is meant to gain charge: after a plug the person never unplugs before gaining >= 8 points
+    (unless they have to go - that rule is switched off here)."""
+    from phonehand.brain.habits import ChargingHabit
+    quick = 0
+    for seed in range(40):
+        h = ChargingHabit(seed=seed, leave_per_h=0.0)
+        level, charging, plugged_level = 0.9, False, None
+        t = 0.0
+        for _ in range(7 * 24 * 30):               # a week, a glance every 2 min
+            t += 120.0
+            level = min(1.0, level + 0.012) if charging else max(0.02, level - 0.0015)
+            d = h.decide(t, level, charging, day=int(t // 86400))
+            if d == "plug":
+                charging, plugged_level = True, level
+            elif d == "unplug":
+                if level - plugged_level < 0.08:
+                    quick += 1
+                charging = False
+    assert quick == 0

@@ -378,7 +378,7 @@ FIDUCIAL_NAIL = (7.0, 7.0)   # ArUco DICT_4X4_50 sticker (1.17 mm modules) on th
 class ShoulderSpec:
     """Powered 2-DOF shoulder (both arms): 12 V STS3215 + one spur stage per axis."""
     servo: ServoSpec = field(default_factory=lambda: STS3215_HV)
-    ratio: float = 3.0                  # 12T pinion -> 36T gear, module 1.5
+    ratio: float = 3.0                  # 12T pinion -> 36T gear, module 2
     gear_eff: float = 0.90
     # gravity-compensation extension spring (one, in the y=0 plane behind/below the pitch axis);
     # anchor points in the pitch frame (x forward, z up, mm, origin on the pitch axis)
@@ -391,12 +391,12 @@ class ShoulderSpec:
     spring_max_F: float = 50.0          # max working load (N)
     spring_desc: str = ("extension spring, music wire 1.2 mm, OD 10 mm, ~25 active coils, rate ~1.1 N/mm, "
                         "initial tension ~10 N, 39.5 mm between hook centres, max extension 36 mm")
-    # printed PA12-CF pinion (12T, module 1.5, 8 mm face): Lewis tooth bending.  At the 12 V servo's stall
-    # (2.9 N.m) the tooth root would see ~110 MPa, beyond printed PA12-CF, so the servo's own torque limit
+    # printed PA12-CF pinion (12T, module 2, 8 mm face): Lewis tooth bending.  At the 12 V servo's stall
+    # (2.9 N.m) the tooth root would see ~62 MPa, beyond printed PA12-CF, so the servo's own torque limit
     # (EEPROM Max_Torque, motion/feetech.configure_shoulder) caps the pinion torque at the gear's allowable.
-    gear_module: float = 1.5
+    gear_module: float = 2.0
     pinion_teeth: int = 12
-    pinion_face: float = 8.0            # mm
+    pinion_face: float = 7.0            # mm, engaged face (8 mm pinion over the 7 mm sector / 10 mm yaw gear)
     lewis_y_pinion: float = 0.245       # Lewis form factor, 12 teeth, 20 deg full depth
     gear_allow_mpa: float = 35.0        # printed PA12-CF tooth root, ~40 % of its XY tensile strength
 

@@ -61,10 +61,11 @@ class Planner:
         return r
 
     def _clearance(self, q: np.ndarray, glass_margin: float) -> np.ndarray:
-        """right_clearance with `glass_margin` mm given back on the glass-distance terms only; the last term
-        (index abduction vs MCP flexion, a joint coupling of the finger itself) is never relaxed."""
+        """right_clearance with `glass_margin` mm given back on the glass-distance terms only; the hand-to-hand
+        terms and the last one (index abduction vs MCP flexion, a joint coupling of the finger itself) are never relaxed."""
         c = np.array(SC.right_clearance(self.scene, q), float)
-        c[:-1] = np.maximum(c[:-1] - glass_margin, 0.0)
+        g = SC.N_GLASS_TERMS
+        c[:g] = np.maximum(c[:g] - glass_margin, 0.0)
         return c
 
     def ik_local(self, u: float, v: float, n: float, q: np.ndarray):

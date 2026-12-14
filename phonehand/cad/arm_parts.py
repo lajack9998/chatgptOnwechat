@@ -354,55 +354,117 @@ BALL_Z_ABOVE_COLUMN = 22.0          # ball centre above the column top (left, ma
 
 
 def stand_column(height: float = STAND_H) -> cq.Workplane:
-    """Tube column; spigot fits the base socket.  Left stand: ball-head cup on top."""
+    """Tube column; spigot fits the base socket; the shoulder housing's spigot is cross-bolted at the top
+    (M4 x 55 through both walls, nyloc nut)."""
     c = cyl_z(25.0, 0, height).cut(cyl_z(19.0, 3.0, height + 1))
+    c = c.cut(cyl_x(2.2, -BIG, BIG, z=height - 7.5))
     return c
 
 
-# ----------------------------------------------------------------------------- right powered shoulder
-GEAR_M = 1.5
-PINION_T = 12
-GEAR_T = 36
-CENTRE_D = GEAR_M * (PINION_T + GEAR_T) / 2        # 36 mm, 3:1 reduction
+# ----------------------------------------------------------------------------- powered shoulder (both arms)
+GEAR_M = P.SHOULDER.gear_module                     # module 2: the 48 mm centre distance puts the yaw servo
+PINION_T = P.SHOULDER.pinion_teeth                  # body clear of the bearing boss
+GEAR_T = PINION_T * int(round(P.SHOULDER.ratio))
+CENTRE_D = GEAR_M * (PINION_T + GEAR_T) / 2        # 48 mm, 3:1 reduction
 SH_HOUSING_H = 45.0
-TURRET_AXIS_H = 52.0                                # pitch axis above the housing top
+TURRET_AXIS_H = 62.0                                # pitch axis above the housing top
+SH_PIN_Z = -7.5                                     # M4 cross bolt through the column and the housing spigot
+BEARING_6807 = (35.0, 47.0, 7.0)
+RACE_IN_LAND_R = 19.6                               # turret land / retainer: on the inner race only (OD ~38.5)
+RACE_OUT_LEDGE_R = 21.6                             # housing ledge under the outer race only (ID ~43.5)
+HORN_ABOVE_CASE = 4.5                               # STS3215 stock horn top above the case top face
+PINION_HUB_R = FA.horn_d / 2 + 2.0
+SERVO_TAB_DX = SL / 2 - 3.5                         # tab screw holes from the body centre along L
+SERVO_TAB_DY = 8.0
+SECTOR_Y = (9.2, 16.2)                              # saddle sector's face (spring arm plates end at y 9)
+PITCH_GEAR_Y = (9.3, 17.3)                          # pitch pinion's teeth (engaged over the sector's 7 mm)
+PITCH_PLATE_Y = (27.0, 31.0)                        # pitch servo plate: servo case top on its +y face
+
+
+def _yaw_servo_xc() -> float:
+    """Yaw servo body centre (x, housing frame): shaft at CENTRE_D, body reaching away from the yaw axis."""
+    return CENTRE_D + FA.servo_shaft_offset
 
 
 def shoulder_yaw_housing() -> cq.Workplane:
-    """Fixed on the column: 6807 bearing seat on the yaw axis + yaw STS3215 driving a 12T pinion."""
-    h = box(-34, 34 + CENTRE_D + 14, -34, 34, 0, SH_HOUSING_H).edges("|Z").fillet(8)
-    h = h.cut(box(-31.6, 31.6 + CENTRE_D + 14, -31.6, 31.6, 2.4, SH_HOUSING_H - 4.0).edges("|Z").fillet(6))
+    """Fixed on the column: 6807 bearing seat on the yaw axis + yaw STS3215 driving a 12T pinion.
+
+    The yaw servo hangs from the lid with its shaft up at x = CENTRE_D (48 mm) and its body reaching away from
+    the yaw axis (nearest case face 36 mm from the axis, the bearing boss ends at 28 mm).  The 6807's outer race
+    sits on a ledge (r >= 21.6, clear of the inner race); below it a pocket leaves room for the turret's
+    retainer disc.  The spigot is cross-bolted (M4) to the column so the servo's reaction cannot spin it."""
+    xc = _yaw_servo_xc()
+    x1 = xc + SL / 2 + 1.5 + 2.4
+    h = box(-34, x1, -34, 34, 0, SH_HOUSING_H).edges("|Z").fillet(8)
+    h = h.cut(box(-31.6, x1 - 2.4, -31.6, 31.6, 2.4, SH_HOUSING_H - 4.0).edges("|Z").fillet(6))
     h = h.union(cyl_z(18.9, -15.0, 0.0))                                 # spigot into the column
-    h = h.union(cyl_z(28.0, SH_HOUSING_H - 10.0, SH_HOUSING_H))          # bearing boss
-    h = h.cut(cyl_z(47.05 / 2, SH_HOUSING_H - 7.0, SH_HOUSING_H + 1))   # 6807-2RS (35x47x7)
-    h = h.cut(cyl_z(19.0, SH_HOUSING_H - 12.0, SH_HOUSING_H))
-    # yaw servo hangs from the lid, shaft up at x = CENTRE_D
+    h = h.cut(cyl_x(2.2, -BIG, BIG, z=SH_PIN_Z))                         # M4 cross bolt
+    h = h.cut(cyl_z(4.5, -16.0, 3.0))                                    # cable up the column
+    h = h.union(cyl_z(28.0, SH_HOUSING_H - 12.0, SH_HOUSING_H))          # bearing boss
+    h = h.cut(cyl_z(BEARING_6807[1] / 2 + 0.025, SH_HOUSING_H - BEARING_6807[2], SH_HOUSING_H + 1))
+    h = h.cut(cyl_z(RACE_OUT_LEDGE_R, SH_HOUSING_H - 12.0, SH_HOUSING_H))   # retainer pocket under the ledge
     xs = CENTRE_D
-    h = h.cut(cyl_z(12.0, SH_HOUSING_H - 5, SH_HOUSING_H + 1, x=xs))     # horn opening
-    for dx in (-SL / 2 + 3.5 - FA.servo_shaft_offset, SL / 2 - 3.5 - FA.servo_shaft_offset):
-        for dy in (-8.0, 8.0):
-            h = h.cut(cyl_z(1.6, SH_HOUSING_H - 5, SH_HOUSING_H + 1, x=xs + dx, y=dy))
-    h = h.cut(cyl_y(4.0, -BIG, -30, x=40.0, z=12.0))                    # bus cable
+    h = h.cut(cyl_z(PINION_HUB_R + 1.0, SH_HOUSING_H - 5, SH_HOUSING_H + 1, x=xs))   # horn + pinion hub opening
+    for dx in (-SERVO_TAB_DX, SERVO_TAB_DX):
+        for dy in (-SERVO_TAB_DY, SERVO_TAB_DY):
+            h = h.cut(cyl_z(1.6, SH_HOUSING_H - 5, SH_HOUSING_H + 1, x=xc + dx, y=dy))
+    h = h.cut(cyl_y(4.0, -BIG, -30, x=xc, z=12.0))                       # bus cable
     return h
 
 
+def yaw_retainer() -> cq.Workplane:
+    """Clamps the 6807's inner race against the turret land from below: 3 x M3 x 8 into heat-set inserts in
+    the turret journal's end (the journal is 0.3 mm shorter than the race, so the race is clamped)."""
+    r = cyl_z(RACE_IN_LAND_R, 0.0, 3.0).cut(cyl_z(4.5, -1, 4))
+    for k in range(3):
+        a = math.radians(90 + 120 * k)
+        r = r.cut(cyl_z(1.7, -1, 4, x=11.0 * math.cos(a), y=11.0 * math.sin(a)))
+        r = r.cut(cyl_z(3.0, -1, 1.2, x=11.0 * math.cos(a), y=11.0 * math.sin(a)))   # head counterbore
+    return r
+
+
+def _pitch_servo_xc() -> float:
+    return -CENTRE_D - FA.servo_shaft_offset
+
+
 def shoulder_turret() -> cq.Workplane:
-    """Rotates on the 6807: 35 mm journal, 36T yaw gear, platform, pitch clevis with 2 x 608 bearings."""
-    t = cyl_z(17.45, -9.0, 0.0)                                          # journal in the bearing bore
-    t = t.union(cyl_z(30.0, 0.0, 6.0))
-    gear = involute_gear(GEAR_M, GEAR_T, 8.0).translate((0, 0, 6.0))
+    """Rotates on the 6807: 35 mm journal, 36T m2 yaw gear, platform, pitch clevis with 2 x 608 bearings.
+
+    The turret bears on the inner race only (land r 19.6), 1.5 mm above the housing; the yaw gear's face
+    (z 1.5..11.5) covers the yaw pinion's (z 2.3..10.3).  The pitch servo hangs outside the +y cheek on a plate
+    over an outrigger of the platform, shaft along -y at x = -48 on the pitch axis; its pinion reaches in on a
+    stand-off hub to the saddle sector at y 9..16.  Each 608 sits in a counterbore with a ledge (r 8) on the
+    inside, so the spacers on the shaft can bear on the inner races."""
+    jl = BEARING_6807[2] - 0.3
+    t = cyl_z(BEARING_6807[0] / 2 - 0.05, -jl, 0.0)                    # journal in the bearing bore
+    t = t.union(cyl_z(RACE_IN_LAND_R, 0.0, 1.5))                       # land on the inner race
+    gear = involute_gear(GEAR_M, GEAR_T, 10.0).translate((0, 0, 1.5))
     t = t.union(gear)
     plat = box(-36, 36, -40, 40, 14.0, 20.0).edges("|Z").fillet(6)
     t = t.union(plat)
+    t = t.union(cyl_z(30.0, 11.0, 14.0))                               # gear-to-platform web (inside the root)
+    xc = _pitch_servo_xc()
+    px0, px1 = xc - SL / 2 - 4.0, -30.0
+    t = t.union(box(px0, px1, 12.0, 40.0, 14.0, 20.0).edges("|Z").fillet(4))    # outrigger under the servo plate
     for s in (1, -1):                                                    # clevis cheeks
         y0, y1 = sorted((s * 17.0, s * 27.0))
         cheek = box(-26, 26, y0, y1, 20.0, TURRET_AXIS_H).union(cyl_y(26.0, y0, y1, z=TURRET_AXIS_H))
         t = t.union(cheek)
-    t = t.cut(cyl_y(11.0, -BIG, BIG, z=TURRET_AXIS_H))                  # 608ZZ (8x22x7) seats
+    # 608ZZ (8x22x7) seats from the outside, ledge r 8 on the inside (inner race free for the spacer)
+    t = t.cut(cyl_y(11.0, 20.0, BIG, z=TURRET_AXIS_H)).cut(cyl_y(11.0, -BIG, -20.0, z=TURRET_AXIS_H))
+    t = t.cut(cyl_y(8.0, -BIG, BIG, z=TURRET_AXIS_H))
     t = t.cut(cyl_z(4.0, -10, 21))                                       # cable pass
-    # pitch servo plate on the +y cheek, shaft along y, pinion meshing the saddle sector
-    t = t.union(box(-30.0 - SL, -10.0, 27.0, 31.0, 20.0, TURRET_AXIS_H + 20.0))
-    t = t.cut(cyl_y(12.0, 16.0, 32.0, x=-CENTRE_D, z=TURRET_AXIS_H))       # pinion window through the cheek
+    for k in range(3):                                                   # M3 heat-set inserts for the retainer
+        a = math.radians(90 + 120 * k)
+        t = t.cut(cyl_z(2.0, -jl - 1, -jl + 5.0, x=11.0 * math.cos(a), y=11.0 * math.sin(a)))
+    # pitch servo plate: case top on its +y face, horn in a window, tab screws through
+    y0, y1 = PITCH_PLATE_Y
+    t = t.union(box(px0, px1, y0, y1, 14.0, TURRET_AXIS_H + SW / 2 + 4.0))
+    t = t.union(box(px0, px1, y1, y1 + 3.0, 14.0, 20.0))                # foot along the outrigger
+    t = t.cut(cyl_y(PINION_HUB_R + 1.0, y0 - 1, y1 + 1, x=-CENTRE_D, z=TURRET_AXIS_H))
+    for dx in (-SERVO_TAB_DX, SERVO_TAB_DX):
+        for dz in (-SERVO_TAB_DY, SERVO_TAB_DY):
+            t = t.cut(cyl_y(1.6, y0 - 1, y1 + 1, x=xc + dx, z=TURRET_AXIS_H + dz))
     # gravity-compensation spring anchor: clevis + 3 mm pin at spring_A
     ax, az = P.SHOULDER.spring_A
     for s in (1, -1):
@@ -410,6 +472,15 @@ def shoulder_turret() -> cq.Workplane:
         t = t.union(box(ax - 6, ax + 6, y0, y1, 19.0, TURRET_AXIS_H + az + 5.0).edges("|Y").fillet(2.0))
     t = t.cut(cyl_y(1.55, -9.5, 9.5, x=ax, z=TURRET_AXIS_H + az))
     return t
+
+
+PITCH_SPACERS = {"pitch_spacer_sector": 20.0 - SECTOR_Y[1],     # sector face to the +y 608's inner race
+                 "pitch_spacer_plain": 20.0 - 9.0}       # lug face (y -9) to the -y 608's inner race
+
+
+def pitch_spacer(length: float) -> cq.Workplane:
+    """Tube on the 8 mm pitch shaft between the saddle and a 608's inner race (locates the saddle axially)."""
+    return cyl_z(5.9, 0.0, length - 0.2).cut(cyl_z(4.15, -1, length + 1))
 
 
 def shoulder_saddle() -> cq.Workplane:
@@ -426,8 +497,8 @@ def shoulder_saddle() -> cq.Workplane:
                                              (-14.0, -8.0)]).close().extrude(y1 - y0).translate((0, y1, 0)))
         lug = lug.union(arm)
     lug = lug.cut(cyl_y(1.55, -10, 10, x=bx, z=bz))
-    sector = involute_gear(GEAR_M, GEAR_T, 7.0).translate((0, 0, -0.2))
-    sector = place(sector, _rx90()).translate((0, 9.0, 0))
+    sector = involute_gear(GEAR_M, GEAR_T, SECTOR_Y[1] - SECTOR_Y[0])
+    sector = place(sector, _rx90()).translate((0, SECTOR_Y[0], 0))
     sector = sector.intersect(box(-BIG, BIG, -BIG, BIG, -BIG, 18.0))
     lug = lug.union(sector)
     lug = lug.cut(cyl_y(4.05, -BIG, BIG))
@@ -445,14 +516,26 @@ def _rx90():
     return rx(-90.0)
 
 
-def pinion() -> cq.Workplane:
-    p = involute_gear(GEAR_M, PINION_T, 8.0).union(cyl_z(FA.horn_d / 2 + 2.0, -3.0, 0.0))
+def pinion(stand: float = 0.0) -> cq.Workplane:
+    """12T m2 pinion on the STS3215's stock round horn (horn in a recess, 4 x M2 through counterbores from
+    the gear face).  `stand`: length of hub between the horn and the teeth (the pitch pinion reaches past the
+    cheek to the sector).  Frame: z along the shaft away from the servo, z = -1.8 at the horn's top face."""
+    p = involute_gear(GEAR_M, PINION_T, 8.0).translate((0, 0, stand))
+    p = p.union(cyl_z(PINION_HUB_R, -3.0, stand + 0.01))
     p = p.cut(cyl_z(FA.horn_d / 2 + 0.2, -4, -1.8))
-    p = p.cut(cyl_z(1.7, -4, 9))
+    p = p.cut(cyl_z(1.7, -4, stand + 9))
     for k in range(4):
         a = math.radians(45 + 90 * k)
-        p = p.cut(cyl_z(1.1, -4, 9, x=FA.horn_pcd / 2 * math.cos(a), y=FA.horn_pcd / 2 * math.sin(a)))
+        x, y = FA.horn_pcd / 2 * math.cos(a), FA.horn_pcd / 2 * math.sin(a)
+        p = p.cut(cyl_z(1.1, -4, stand + 9, x=x, y=y))
+        p = p.cut(cyl_z(2.1, -0.8, stand + 9, x=x, y=y))               # M2 head / driver access
     return p
+
+
+def pitch_pinion_stand() -> float:
+    """Hub length that puts the pitch pinion's teeth at PITCH_GEAR_Y."""
+    horn_top = PITCH_PLATE_Y[1] - HORN_ABOVE_CASE        # y of the horn's top face
+    return (horn_top - 1.8) - PITCH_GEAR_Y[1]           # pinion z points to -y
 
 
 def roll_wedge(roll_deg: float) -> cq.Workplane:

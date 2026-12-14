@@ -235,17 +235,59 @@ CLEAR_DIGIT = 2.0      # non-contact digit segments
 
 
 def _above_glass(sc: Scene, pts: np.ndarray, clear: float, depth: float = 40.0) -> np.ndarray:
-    """Penalty per point: how far it intrudes below `clear` mm above the screen, if over the phone (within
-    `depth` mm behind the glass; the tapping hand uses an unlimited depth: behind the phone is the holding
-    hand)."""
+    """Penalty per point: how far it intrudes below `clear` mm from the phone's glass face, if it is over the
+    phone (within `depth` mm behind the glass; the tapping hand uses an unlimited depth: behind the phone is
+    the holding hand).  Beside the phone the distance counts from the glass's edge, so the penalty falls off
+    continuously to zero `clear` mm out from the edge (no step at an arbitrary halo boundary)."""
     Pinv = np.linalg.inv(sc.phone_world())
     loc = (Pinv[:3, :3] @ pts.T).T + Pinv[:3, 3]
     Wp, Hp, _ = PHONE.body
-    over = (np.abs(loc[:, 0]) < Wp / 2 + 15) & (np.abs(loc[:, 1]) < Hp / 2 + 15) & (loc[:, 2] > -depth)
-    return np.where(over, np.maximum(0.0, clear - loc[:, 2]), 0.0)
+    dl = np.hypot(np.maximum(np.abs(loc[:, 0]) - Wp / 2, 0.0), np.maximum(np.abs(loc[:, 1]) - Hp / 2, 0.0))
+    inside = dl <= 0.0
+    dist = np.where(inside, loc[:, 2], np.hypot(dl, np.maximum(loc[:, 2], 0.0)))
+    return np.where(loc[:, 2] > -depth, np.maximum(0.0, clear - dist), 0.0)
+
+
+# holding hand vs tapping hand: the holding hand's palm probes and digit joints (fixed to the phone: the grip
+# does not slip) against the tapping hand's; radii are the flesh around each point (palm probes sit on the
+# palm's surface, digit points on the joint axes: ~13 mm thick fingers, a 17 mm thick fist knuckle)
+R_LEFT_PALM, R_LEFT_DIGIT = 3.0, 7.0
+# the holding thumb while the other hand taps: laid along the phone's left side, clear of the screen (a
+# person holding a phone in the left hand rests the thumb along the edge, out of the other finger's way)
+LEFT_THUMB_REST = (-10.0, -20.0, -5.0, 80.0)
+R_RIGHT_PALM, R_RIGHT_DIGIT = 3.0, 7.0
+_LEFT_IN_PHONE = {}
+
+
+def left_hand_in_phone() -> Tuple[np.ndarray, np.ndarray]:
+    """Holding-hand points in the phone frame and their radii (from the nominal grip)."""
+    if "pts" not in _LEFT_IN_PHONE:
+        from .charger import left_hand_points
+        sc = build_scene()
+        L = left_hand_points(sc)
+        Pinv = np.linalg.inv(sc.phone_world())
+        _LEFT_IN_PHONE["pts"] = (Pinv[:3, :3] @ L.T).T + Pinv[:3, 3]
+        r = np.full(len(L), R_LEFT_DIGIT)
+        r[:len(PALM_PROBES)] = R_LEFT_PALM
+        _LEFT_IN_PHONE["r"] = r
+    return _LEFT_IN_PHONE["pts"], _LEFT_IN_PHONE["r"]
+
+
+def hands_gap(sc: Scene, pts: np.ndarray, r: np.ndarray) -> np.ndarray:
+    """Per tapping-hand point: overlap (mm, >= 0) with the holding hand."""
+    L, rl = left_hand_in_phone()
+    P = sc.phone_world()
+    Lw = (P[:3, :3] @ L.T).T + P[:3, 3]
+    D = np.linalg.norm(pts[:, None, :] - Lw[None, :, :], axis=2)
+    return np.maximum(0.0, (r[:, None] + rl[None, :]) - D).max(axis=1)
+
+
+N_GLASS_TERMS = len(PALM_PROBES) + 12 + 2      # right_clearance: glass terms first, then hands, then abduction
 
 
 def right_clearance(sc: Scene, q: Sequence[float]) -> np.ndarray:
+    """Penalties (mm, >= 0): fist / digits / index proximal segments too close to the glass (first
+    N_GLASS_TERMS), the tapping hand overlapping the holding hand, then the index abduction coupling."""
     hk = HandKin("right", right_mount_q(sc, q[0], q[1]))
     pose = HandPose(wrist=(q[2], q[3]), index=(q[4], q[5], q[6]), **FIST_POSE)
     Pm = hk.palm_world(pose)
@@ -255,7 +297,11 @@ def right_clearance(sc: Scene, q: Sequence[float]) -> np.ndarray:
         pts += [F[2][:3, 3], F[3][:3, 3], F[4][:3, 3]]
     F = hk.digit_frames("index", pose.index, Pm)
     idx = [F[1][:3, 3], F[2][:3, 3]]
+    allp = np.array(pts + idx)
+    r = np.full(len(allp), R_RIGHT_DIGIT)
+    r[:len(PALM_PROBES)] = R_RIGHT_PALM
     pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM, np.inf), _above_glass(sc, np.array(idx), 6.0, np.inf),
+                hands_gap(sc, allp, r),
                 FingerKin(FINGERS["index"]).abd_excess((q[4], q[5], q[6]))]
     return pen
 

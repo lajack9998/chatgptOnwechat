@@ -79,20 +79,20 @@ class ChargingHabit:
                     self._night_decided = day
                     if r.random() < self.overnight_p:
                         self._night_charge = True
-                        return self._go("plug", f"bedtime, charging overnight from {level:.0%}")
+                        return self._go("plug", f"bedtime, charging overnight from {level:.0%}", level)
                 return None
             if dialog and "low" in dialog.lower():
                 if dialog != self._dialog_seen:              # a person reacts to the alert once
                     self._dialog_seen = dialog
                     p = self.warn_plug_p[1] if "10%" in dialog else self.warn_plug_p[0]
                     if r.random() < p:
-                        return self._go("plug", f"low-battery warning at {level:.0%}")
+                        return self._go("plug", f"low-battery warning at {level:.0%}", level)
             else:
                 self._dialog_seen = None
             if level <= self.plug_at:
-                return self._go("plug", f"battery {level:.0%} <= personal threshold {self.plug_at:.0%}")
+                return self._go("plug", f"battery {level:.0%} <= personal threshold {self.plug_at:.0%}", level)
             if level < 0.85 and r.random() < 1.0 - math.exp(-self.opportunistic_per_h * dt_h):
-                return self._go("plug", f"opportunistic top-up at {level:.0%}")
+                return self._go("plug", f"opportunistic top-up at {level:.0%}", level)
             return None
         if bedtime:
             self._night_charge = True                       # already on the cable: leave it for the night
@@ -120,8 +120,15 @@ class ChargingHabit:
         if what == "unplug":
             self._night_charge = False
 
-    def _go(self, what: str, why: str) -> str:
+    def _go(self, what: str, why: str, level: Optional[float] = None) -> str:
         self.log.append(f"{what}: {why}")
         if what == "unplug":
             self._new_cycle()
+        elif level is not None and self.unplug_at < 1.0:
+            # a person who plugs in for a top-up means to gain something: the level they will be content with
+            # is decided now, at least 10-30 points above where they plug in (never "plug in, pull out")
+            gain = float(self.rng.uniform(0.10, 0.30))
+            self.unplug_at = min(1.0, max(self.unplug_at, level + gain))
+            if self.unplug_at >= 0.995:
+                self.unplug_at = 1.0
         return what

@@ -164,7 +164,16 @@ class Hands:
         path = getattr(self, "_safe_path", [])
         if len(path) < 2 or self.planner.pad_unv(self.q)[2] >= HOVER - 0.5:
             return False
-        back = [q for q in reversed(path[:-1])]
+        # never lower than where the pad is now: the path holds the press and dwell postures, and retracing
+        # them would put the finger back on the glass (a second tap, or a stroke drawn backwards)
+        back, h = [], float(self.planner.pad_unv(self.q)[2])
+        for q in reversed(path[:-1]):
+            n = float(self.planner.pad_unv(q)[2])
+            if n >= h - 0.2:
+                back.append(q)
+                h = max(h, n)
+        if not back:
+            return False
         self._run(back)
         return True
 
@@ -232,7 +241,8 @@ class Hands:
     def _dn(self, v: float) -> None:
         self._dn_v = float(v)
         # the fist's glass margin is kept from where the glass truly is (when the pad is truly higher)
-        self.planner.glass_shift = max(0.0, float(v))
+        # (capped: the bias belongs to the posture it was measured in, and other postures are planned with it too)
+        self.planner.glass_shift = min(max(0.0, float(v)), 3.0)
 
     def _press_plan(self, cu: float, cv: float, depth_mm: float = PRESS_DEPTH, T: float = 0.2):
         """The guarded press as joint paths (fast leg, slow leg) from the current posture, or None when that
@@ -363,18 +373,33 @@ class Hands:
                 self._safe_path = getattr(self, "_safe_path", []) + [np.array(r.q)]
             self.robot.step(self.dt)
 
-    def _release(self) -> None:
+    def _release(self) -> bool:
         """Lift off: straight up along the screen normal, briskly, as a finger springs off the glass, to at least
         5 mm above where the glass was felt (the believed height can be off by the measured bias, and the
         hand-held phone sways toward the finger).  The lift is a continuation of the pressing posture, so the
-        true pad leaves the glass monotonically - no re-contact on the way."""
+        true pad leaves the glass monotonically - no re-contact on the way.  Verified with the fingertip FSR
+        and the height reached; if the straight lift cannot be made, the finger is drawn off another way
+        (_lift_free / _withdraw).  Returns False if the finger could not be taken off the glass."""
         p1 = self.planner.pad_unv(self.q)
-        n_up = max(HOVER, getattr(self, "_n_contact", -1e9) + 5.0, p1[2] + 2.0)
+        n_c = getattr(self, "_n_contact", -1e9)
+        n_up = max(HOVER, n_c + 5.0, p1[2] + 2.0)
         up = self.planner.cart(self.q, p1, (p1[0], p1[1], n_up), max(0.1, self.planner.cart_time(n_up - p1[2])),
                                partial=True)
         if up:
             self._run(up)
+        force = getattr(self.robot, "pad_force", None)
+        need = min(n_up, max(n_c, p1[2]) + 2.0)
+
+        def off() -> bool:
+            return (force is None or force() < self.CONTACT_N) and self.planner.pad_unv(self.q)[2] >= need - 0.3
+        ok = off()
+        if not ok:
+            lift = self._lift_free() or self._withdraw()
+            if lift:
+                self._run(lift)
+            ok = off()
         self._n_contact = -1e9
+        return ok
 
     def _settle(self, t: float = 0.1) -> None:
         for _ in range(int(round(t / self.dt))):
@@ -591,7 +616,7 @@ class Hands:
         return (w[:, None] * np.array([b for _, b in near])).sum(0) / w.sum()
 
     def hover_corrected(self, u: float, v: float, rep: TapReport) -> Tuple[float, float]:
-        """Hover over (u, v), then home in with the eyes: aim at the hover height, come down to 3 mm above
+        """Hover over (u, v), then home in with the eyes: aim at the hover height, come down to 4 mm above
         the glass (height corrected with what the eyes measured) and aim again.  Afterwards
         self._dn holds the measured height bias (pad height seen - commanded) for the press."""
         cu, cv = u, v
@@ -617,27 +642,12 @@ class Hands:
             return cu, cv
         for stage, n_cmd in enumerate((n0, None)):
             if n_cmd is None:                           # stage 2: down to a true APPROACH height
-                # in steps of at most APPROACH_STEP (believed), looking again after each: the height bias is
-                # not a constant offset (the joints' calibration error also scales the motion along the
-                # normal), so one long move on the first look's bias can land on the glass
-                n_cmd = self.APPROACH - self._dn
-                p0 = self.planner.pad_unv(self.q)
-                while p0[2] - n_cmd > self.APPROACH_STEP + 0.5:
-                    n_step = p0[2] - self.APPROACH_STEP
-                    leg = self.planner.cart(self.q, p0, (cu, cv, n_step), self.planner.cart_time(self.APPROACH_STEP))
-                    if leg is None:
-                        break
-                    self._run(leg)
-                    e = self._measure_reliable(n_step + self._dn, 6.0)
-                    if e is not None:
-                        self._dn = float(e.pad_phone[2] - n_step)
-                    n_cmd = self.APPROACH - self._dn
-                    p0 = self.planner.pad_unv(self.q)
-                leg = self.planner.cart(self.q, p0, (cu, cv, n_cmd), self.planner.cart_time(abs(p0[2] - n_cmd)))
-                if leg is None:
-                    break
-                self._run(leg)
-            for k in range(self.max_corr + 1):
+                n_cmd = self._step_down(cu, cv, rep)
+                if n_cmd is None:
+                    return cu, cv
+            regrips = 0
+            k = 0
+            while k <= self.max_corr:
                 tol = 12.0 if (stage == 0 and k == 0 and prior is None) else 8.0
                 est = self._measure_reliable(n_cmd + self._dn, tol)
                 if est is None and stage == 0 and k == 0:
@@ -669,32 +679,101 @@ class Hands:
                             rep.ok = False
                             return cu, cv
                         cu, cv = cu - float(bias[0]), cv - float(bias[1])
-                        self._dn = float(bias[2])
+                        # the learned height bias only ever keeps the finger higher (see the first look)
+                        self._dn = min(float(bias[2]), 0.0)
                         rep.note = "aimed from learned bias (fingertip not seen)"
-                        # a learned bias is coarser than a fresh look: stay higher, the guarded press finds the glass
-                        self.goto(cu, cv, self.APPROACH + 3.0 - self._dn, T=0.3)
+                        # come down the usual way, in steps with a look after each: closer up the nail tag
+                        # is usually seen again
+                        break
                     return cu, cv
                 eu, ev = est.pad_phone[0] - u, est.pad_phone[1] - v
                 self._dn = float(est.pad_phone[2] - n_cmd)
+                if stage == 1:
+                    rep.note = ""                       # seen up close: the aim no longer rests on experience
                 rep.hover_error_mm.append(float(math.hypot(eu, ev)))
                 if math.hypot(eu, ev) < 0.6 or k == self.max_corr:
                     break
+                k += 1
                 cu, cv = cu - eu, cv - ev
-                if stage == 0 and est.pad_phone[2] < self.APPROACH:
-                    # the first look found the pad far lower than meant (near the glass): re-aim from a true
-                    # hover height, never sideways that close to the glass
-                    n_cmd = HOVER - self._dn
-                if stage == 1:
-                    # keep the true approach height with the bias just seen (it changes with every re-aim: the
-                    # joints' error is not the same at the next spot)
-                    n_cmd = self.APPROACH - self._dn
-                if not self.goto(cu, cv, n_cmd, T=0.15):
-                    # the finger cannot get to the corrected aim from here: never press from somewhere else
-                    # (a slanted press can brush the glass twice) - lift off and report; the brain tries again
+                if stage == 0:
+                    if est.pad_phone[2] < self.APPROACH:
+                        # the first look found the pad far lower than meant (near the glass): re-aim from a
+                        # true hover height
+                        n_cmd = HOVER - self._dn
+                    if not self.goto(cu, cv, n_cmd, T=0.15):
+                        rep.ok, rep.note = False, "re-aim unreachable"
+                        self._release()
+                        return cu, cv
+                    continue
+                # close to the glass a re-aim only goes in a straight line in the same posture: the height bias
+                # just measured belongs to this posture, and a new posture can carry the pad several mm lower
+                n_cmd = self.APPROACH - self._dn
+                p0 = self.planner.pad_unv(self.q)
+                leg = self.planner.cart(self.q, p0, (cu, cv, n_cmd), 0.15)
+                if leg is not None:
+                    self._run(leg)
+                    continue
+                # otherwise: lift, change posture up at a true hover height, look again, come down again
+                regrips += 1
+                if regrips > 2:
                     rep.ok, rep.note = False, "re-aim unreachable"
                     self._release()
                     return cu, cv
+                n_cmd = self._regrip_high(cu, cv, rep)
+                if n_cmd is None:
+                    return cu, cv
+                n_cmd = self._step_down(cu, cv, rep)
+                if n_cmd is None:
+                    return cu, cv
         return cu, cv
+
+    def _regrip_high(self, cu: float, cv: float, rep: TapReport) -> Optional[float]:
+        """Lift straight off, change posture at a true hover height (with a margin) over (cu, cv) and measure the
+        height bias of the new posture.  Returns the commanded height, or None (rep updated) on failure."""
+        lift = self._lift_free() or self._withdraw()
+        if lift:
+            self._run(lift)
+        n_up = HOVER + self.PRIOR_MARGIN - self._dn
+        if not self.goto(cu, cv, n_up):
+            rep.ok, rep.note = False, "approach unreachable"
+            return None
+        e = self._measure_reliable(n_up + self._dn, 12.0)
+        if e is None:
+            rep.ok, rep.note = False, "fingertip not measured reliably"
+            return None
+        self._dn = float(e.pad_phone[2] - n_up)
+        return n_up
+
+    def _step_down(self, cu: float, cv: float, rep: TapReport) -> Optional[float]:
+        """Down to a true APPROACH height over (cu, cv) in steps of at most APPROACH_STEP (believed), looking
+        again after each: the height bias is not a constant offset (the joints' calibration error also scales
+        the motion along the normal), so one long move on the first look's bias can land on the glass.  Every
+        leg is a straight line in the current posture; where none exists the hand changes posture up high
+        (_regrip_high) and starts again.  Returns the commanded height reached, or None (rep updated)."""
+        n_cmd = self.APPROACH - self._dn
+        p0 = self.planner.pad_unv(self.q)
+        regrips = 0
+        while True:
+            final = p0[2] - n_cmd <= self.APPROACH_STEP + 0.5
+            n_step = n_cmd if final else p0[2] - self.APPROACH_STEP
+            leg = self.planner.cart(self.q, p0, (cu, cv, n_step), self.planner.cart_time(abs(p0[2] - n_step)))
+            if leg is None:
+                regrips += 1
+                if regrips > 2 or self._regrip_high(cu, cv, rep) is None:
+                    if rep.ok:
+                        rep.ok, rep.note = False, "approach unreachable"
+                    return None
+                n_cmd = self.APPROACH - self._dn
+                p0 = self.planner.pad_unv(self.q)
+                continue
+            self._run(leg)
+            if final:
+                return n_cmd
+            e = self._measure_reliable(n_step + self._dn, 6.0)
+            if e is not None:
+                self._dn = float(e.pad_phone[2] - n_step)
+            n_cmd = self.APPROACH - self._dn
+            p0 = self.planner.pad_unv(self.q)
 
     def _brace(self, dur: float) -> None:
         """Tell the holding hand a touch is coming (people stiffen the holding hand just before a tap)."""
@@ -831,7 +910,8 @@ class Hands:
             rep.ok, rep.note = False, "glass not felt"
             return rep
         self._dwell(hold)
-        self._release()
+        if not self._release():
+            rep.ok, rep.note = False, "lift-off failed"
         return rep
 
     def long_press(self, u: float, v: float, hold: float = 0.8) -> TapReport:
@@ -840,9 +920,16 @@ class Hands:
     def swipe(self, u0: float, v0: float, u1: float, v1: float, T: float = 0.35) -> TapReport:
         self._dn = 0.0
         try:
-            return self._swipe(u0, v0, u1, v1, T)
+            with _ContactWatch(self.robot) as cw:
+                rep = self._swipe(u0, v0, u1, v1, T)
         finally:
             self._dn = 0.0
+        rep.contacts, rep.peak_force_n = cw.n, round(cw.peak, 2)
+        if cw.f is not None and rep.ok and cw.n != 1:
+            # a stroke is one touch from start to end: a break in it is two gestures to the phone
+            rep.ok = False
+            rep.note = (rep.note + "; " if rep.note else "") + f"{cw.n} contacts felt (expected 1)"
+        return rep
 
     def _swipe(self, u0: float, v0: float, u1: float, v1: float, T: float) -> TapReport:
         rep = TapReport((u0, v0))
@@ -871,11 +958,8 @@ class Hands:
             rep.ok, rep.note = False, "stroke unreachable"
         else:
             self._stroke(stroke, p_c, (u1 + du, v1 + dv))
-        p = self.planner.pad_unv(self.q)
-        n_up = max(HOVER, p[2] + 5.0)                   # clear the glass for sure, whatever the height bias
-        up = self.planner.cart(self.q, p, (p[0], p[1], n_up), 0.15)
-        if up is not None:
-            self._run(up)
+        if not self._release():                         # clear the glass for sure, whatever the height bias
+            rep.ok, rep.note = False, "lift-off failed"
         return rep
 
     F_SWIPE = (0.4, 1.6)    # N: contact force kept during a stroke (a person's swipe is ~0.5-1.5 N)
@@ -1012,14 +1096,50 @@ class Hands:
         if leg is None:
             rep.ok, rep.note = False, "insertion path unreachable"
             return self._give_back(rep)
-        self._run(leg)
-        self._settle(0.2)
+        for k in range(self.PINCH_TRIES):
+            self._run(leg)
+            self._settle(0.2)
+            if self._magnet_caught(seat, ax):
+                break
+            # the magnet did not take it: draw the head back out along the port, look again and try again
+            back = self._head_line(self.q[:4], seat + 0.5 * ax, pre, ax, CH.DOCK_PHI, 0.4)
+            if back is not None:
+                self._run(back)
+            self.update_phone()
+            pre, seat, ax = CH.plug_approach(self.scene)
+            leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, CH.DOCK_PHI, 0.6)
+            if leg is None or k == self.PINCH_TRIES - 1:
+                # never let go of a cable that is not on the phone: it goes back in its dock
+                rep.ok, rep.note = False, "magnet did not catch"
+                return self._give_back(rep)
         self._set_thumb(CH.RELEASE_THUMB)                         # let go: the magnet keeps it
         back = self._head_line(self.q[:4], seat, pre, ax, CH.DOCK_PHI, 0.4)
         if back is not None:
             self._run(back)
         self._finish_pinch()
         return rep
+
+    TUG_MM = 0.6            # draw-back of the tug test (the magnetic joint breaks away at PULL_MM = 2 mm)
+    TUG_N = 0.4             # felt pull that means the magnet holds the head (0.9 N expected at 0.6 mm)
+
+    def _magnet_caught(self, seat: np.ndarray, ax: np.ndarray) -> bool:
+        """Tug test, as a person feels the magnetic plug snap on: with the pinch still closed draw the head back
+        TUG_MM along the port; if the magnet holds it the pinch feels the pull, then the head is pushed home
+        again.  Without a pull sensor the hand trusts the insertion."""
+        from ..model import charger as CH
+        f = getattr(self.robot, "pinch_pull_n", None)
+        if f is None:
+            return True
+        tug = self._head_line(self.q[:4], seat + 0.5 * ax, seat - self.TUG_MM * ax, ax, CH.DOCK_PHI, 0.2)
+        if tug is None:
+            return False
+        self._run(tug)
+        self._settle(0.06)
+        felt = f()
+        home = self._head_line(self.q[:4], seat - self.TUG_MM * ax, seat + 0.5 * ax, ax, CH.DOCK_PHI, 0.2)
+        if home is not None:
+            self._run(home)
+        return felt >= self.TUG_N
 
     def unplug_charger(self) -> TapReport:
         """Pinch the cable head on the phone, pull it off along the port axis and put it back in the dock.

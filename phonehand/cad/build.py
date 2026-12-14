@@ -89,8 +89,10 @@ def part_defs() -> List[PartDef]:
                 orient="arm side face down (y)", fill=0.8),
         PartDef("wrist_lug_ulnar", lambda: PL.wrist_palm_lug(-1), "PA12-CF", 1, "hand", True,
                 orient="pulley face down (y)", fill=0.8),
-        PartDef("wrist_ring", A.wrist_ring, "PA12-CF", 1, "arm", False, orient="flat face down", fill=0.9),
-        PartDef("forearm_wrist_fork", A.forearm_wrist_fork, "PA12-CF", 1, "arm", False, orient="flange face down", fill=0.6),
+        # the forearm parts are handed (the flexion stops, the deviation ear, the sheath-stop bars and the
+        # covers' cut-outs are on one side): the left arm's are the mirror images
+        PartDef("wrist_ring", A.wrist_ring, "PA12-CF", 1, "arm", True, orient="flat face down", fill=0.9),
+        PartDef("forearm_wrist_fork", A.forearm_wrist_fork, "PA12-CF", 1, "arm", True, orient="flange face down", fill=0.6),
     ]
     fp = {}
 
@@ -99,11 +101,11 @@ def part_defs() -> List[PartDef]:
             fp.update(A.forearm_parts())
         return fp[n]
     for n in ("forearm_tray_front", "forearm_tray_rear", "forearm_cover_front", "forearm_cover_rear"):
-        d.append(PartDef(n, (lambda n=n: forearm(n)), "PETG", 1, "arm", False,
+        d.append(PartDef(n, (lambda n=n: forearm(n)), "PETG", 1, "arm", True,
                          orient="open side up (tray) / outer face down (cover)", fill=0.35,
                          settings="0.24 mm layers, 3 walls, 20% gyroid"))
     d += [
-        PartDef("forearm_deck", A.forearm_deck, "PETG", 1, "arm", False, orient="plate down, sheath-stop bars up",
+        PartDef("forearm_deck", A.forearm_deck, "PETG", 1, "arm", True, orient="plate down, sheath-stop bars up",
                 fill=0.6, settings="0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)"),
         PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn recess up (flat top down)", fill=0.9),
         PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, fill=1.0),
@@ -117,7 +119,14 @@ def part_defs() -> List[PartDef]:
         PartDef("roll_wedge", lambda: A.roll_wedge(SC.RIGHT_ROLL), "PETG", 1, "shoulders", False, fill=0.5),
         PartDef("roll_wedge_left", lambda: A.roll_wedge_left(SC.build_scene().left_cfg[5], SC.LEFT_FACE_Z), "PETG", 1,
                 "shoulders", False, orient="saddle face down", fill=0.35),
-        PartDef("pinion_12t", A.pinion, "PA12-CF", 4, "shoulders", False, fill=1.0),
+        PartDef("pinion_yaw", A.pinion, "PA12-CF", 2, "shoulders", False, orient="gear face down", fill=1.0),
+        PartDef("pinion_pitch", lambda: A.pinion(A.pitch_pinion_stand()), "PA12-CF", 2, "shoulders", False,
+                orient="gear face down", fill=1.0),
+        PartDef("yaw_retainer", A.yaw_retainer, "PA12-CF", 2, "shoulders", False, fill=1.0),
+        PartDef("pitch_spacer_sector", lambda: A.pitch_spacer(A.PITCH_SPACERS["pitch_spacer_sector"]), "PA12-CF", 2,
+                "shoulders", False, fill=1.0),
+        PartDef("pitch_spacer_plain", lambda: A.pitch_spacer(A.PITCH_SPACERS["pitch_spacer_plain"]), "PA12-CF", 2,
+                "shoulders", False, fill=1.0),
     ]
     eh = {}
 
@@ -299,12 +308,12 @@ def forearm_items(side: str, F: np.ndarray, wrist_dev: float) -> List[Placed]:
         m.apply_transform(T)
         out.append(Placed(m, col, nm, g))
     for nm in ("forearm_tray_front", "forearm_tray_rear"):
-        put(load(nm), F, PALETTE["bone"], nm)
+        put(load(nm, "right"), F, PALETTE["bone"], nm)
     for nm in ("forearm_cover_front", "forearm_cover_rear"):
-        put(load(nm), F, (0.85, 0.86, 0.9), nm)
-    put(load("forearm_wrist_fork"), F, PALETTE["dark"], "forearm_wrist_fork")
+        put(load(nm, "right"), F, (0.85, 0.86, 0.9), nm)
+    put(load("forearm_wrist_fork", "right"), F, PALETTE["dark"], "forearm_wrist_fork")
     hk = HandKin(side)
-    put(load("wrist_ring"), F @ (Mx @ rz(-wrist_dev) @ Mx), PALETTE["dark"], "wrist_ring")
+    put(load("wrist_ring", "right"), F @ (Mx @ rz(-wrist_dev) @ Mx), PALETTE["dark"], "wrist_ring")
     for name, (row, col) in P.CAPSTANS.items():
         x, y = A.slot_center(row, col)
         put(servo_box(), F @ tr(x, y, A.FA.floor_z + 2.4), PALETTE["servo"], f"servo_{name}", "purchased")
@@ -314,7 +323,7 @@ def forearm_items(side: str, F: np.ndarray, wrist_dev: float) -> List[Placed]:
                 PALETTE["dark"], "pushrod_horn")
         else:
             put(load("capstan"), F @ tr(sx, sy, A.CAPSTAN_Z0), PALETTE["accent"], "capstan")
-    put(load("forearm_deck"), F, PALETTE["orange"], "forearm_deck")
+    put(load("forearm_deck", "right"), F, PALETTE["orange"], "forearm_deck")
     return out
 
 
@@ -346,7 +355,7 @@ def workcell() -> List[Placed]:
     items.append(Placed(head, PALETTE["metal"], "magnetic_cable_head", "charging"))
     # left (holding) arm
     grip = SC.solve_grip(sc)
-    lpose = HandPose(wrist=sc.left_wrist, thumb=(20.0, 10.0, 15.0, 15.0),
+    lpose = HandPose(wrist=sc.left_wrist, thumb=SC.LEFT_THUMB_REST,
                      **{k: tuple(v.q) for k, v in grip.items()})
     hl = sc.left()
     items += hand_items("left", hl, lpose, hl.palm_world(lpose))
