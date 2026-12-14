@@ -143,6 +143,32 @@ class TipEstimate:
     n_views: int
 
 
+def _kabsch(obj: np.ndarray, X: np.ndarray) -> np.ndarray:
+    """Rigid transform T with X ~ R obj + t (least squares)."""
+    A, B = obj - obj.mean(0), X - X.mean(0)
+    U, _, Vt = np.linalg.svd(A.T @ B)
+    D = np.diag([1, 1, np.sign(np.linalg.det(Vt.T @ U.T))])
+    R = Vt.T @ D @ U.T
+    T = np.eye(4)
+    T[:3, :3], T[:3, 3] = R, X.mean(0) - R @ obj.mean(0)
+    return T
+
+
+def phone_pose_stereo(dets_l: Dict[int, np.ndarray], dets_r: Dict[int, np.ndarray], cl: Camera,
+                      cr: Camera) -> Optional[Tuple[np.ndarray, int]]:
+    """Phone pose in the world from the bumper tag corners both eyes see, triangulated.  -> (T_world_phone,
+    n_tags) or None.  Measured with the same two eyes as the fingertip, a calibration error moves the glass
+    and the finger together, so the pad height above the glass stays right (a single-eye pose would not)."""
+    obj, X = [], []
+    for i, c in bumper_tag_centres().items():
+        if i in dets_l and i in dets_r:
+            obj.append(tag_corners(c, BUMPER_TAG))
+            X.append(triangulate(cl, cr, dets_l[i], dets_r[i]))
+    if len(obj) < 2:
+        return None
+    return _kabsch(np.concatenate(obj), np.concatenate(X)), len(obj)
+
+
 def fingertip(dets_l: Dict[int, np.ndarray], dets_r: Optional[Dict[int, np.ndarray]], cl: Camera, cr: Optional[Camera],
               T_world_phone: np.ndarray, tag_id: int, seg) -> Optional[TipEstimate]:
     """Pad point of the digit carrying nail tag `tag_id`, in the phone frame."""

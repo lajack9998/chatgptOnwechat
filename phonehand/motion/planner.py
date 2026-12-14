@@ -60,6 +60,13 @@ class Planner:
                          extra=lambda q: SC.right_clearance(sc, q))
         return r
 
+    def _clearance(self, q: np.ndarray, glass_margin: float) -> np.ndarray:
+        """right_clearance with `glass_margin` mm given back on the glass-distance terms only; the last term
+        (index abduction vs MCP flexion, a joint coupling of the finger itself) is never relaxed."""
+        c = np.array(SC.right_clearance(self.scene, q), float)
+        c[:-1] = np.maximum(c[:-1] - glass_margin, 0.0)
+        return c
+
     def ik_continue(self, u: float, v: float, n: float, q: np.ndarray):
         """Continue posture q to (u, v, n) when the strict solve would change posture: the strict limits sit
         just inside what the finger can do (pad within 0.3 mm, tilt <= 60 deg, fist 12 mm off the glass), and
@@ -74,7 +81,7 @@ class Planner:
         lo, hi = SC.right_index_limits()
         r = solve_pad_ik(lambda qq: SC.right_index_fk(sc, qq), np.asarray(q, float), lo, hi, sc.screen_point(u, v, n),
                          sc.screen_normal(), max_normal_deg=MAX_NORMAL + 3.0, tol_mm=0.6,
-                         extra=lambda qq: np.maximum(SC.right_clearance(sc, qq) - CONT_MARGIN - self.glass_shift, 0.0),
+                         extra=lambda qq: self._clearance(qq, CONT_MARGIN + self.glass_shift),
                          extra_tol=0.05)
         if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG:
             return r
@@ -90,7 +97,7 @@ class Planner:
         lo, hi = SC.right_index_limits()
         r = solve_pad_ik(lambda qq: SC.right_index_fk(sc, qq), np.asarray(q, float), lo, hi, sc.screen_point(u, v, n),
                          sc.screen_normal(), max_normal_deg=MAX_NORMAL, tol_mm=0.3,
-                         extra=lambda qq: np.maximum(SC.right_clearance(sc, qq) - self.glass_shift, 0.0))
+                         extra=lambda qq: self._clearance(qq, self.glass_shift))
         if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG:
             return r
         return self.ik_continue(u, v, n, q)
@@ -175,12 +182,17 @@ class Planner:
             return None
         Wp, Hp, _ = PHONE.body
 
+        # a violation the move starts with (e.g. a continuation posture left at the relaxed press margin) is
+        # tolerated as long as it does not grow: otherwise no move could ever leave that posture
+        c0 = np.array(SC.right_clearance(sc, q_start), float)
+        tol = np.maximum(0.5, c0 + 0.05)
+
         def ok(traj):
             for q in traj[:-1]:
                 pu, pv, pn = self.pad_unv(q)
                 if abs(pu) < Wp / 2 + 5 and abs(pv) < Hp / 2 + 5 and pn < min_clear:
                     return False
-                if np.any(SC.right_clearance(sc, q) > 0.5):
+                if np.any(np.array(SC.right_clearance(sc, q)) > tol):
                     return False
             return True
         T = self.travel_time(q_start, best.q)

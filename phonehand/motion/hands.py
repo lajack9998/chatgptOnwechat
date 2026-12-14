@@ -74,9 +74,16 @@ class Hands:
     # ------------------------------------------------------------------ perception
     def locate_phone(self) -> Optional[np.ndarray]:
         """Phone pose in the world from the bumper tags (left eye; right eye as fallback)."""
-        imgs = self.eyes()
-        for img, cam in zip(imgs, self.cams):
-            pose = TR.phone_pose(TR.detect(img), cam)
+        il, ir = self.eyes()
+        return self._phone_from(TR.detect(il), TR.detect(ir))
+
+    def _phone_from(self, dl, dr) -> Optional[np.ndarray]:
+        """Both eyes when they share >= 3 bumper tags (same stereo geometry as the fingertip), else one eye."""
+        st = TR.phone_pose_stereo(dl, dr, self.cams[0], self.cams[1])
+        if st is not None and st[1] >= 3:
+            return st[0]
+        for d, cam in ((dl, self.cams[0]), (dr, self.cams[1])):
+            pose = TR.phone_pose(d, cam)
             if pose is not None and pose.n_tags >= 3:
                 return cam.T_world_cam @ pose.T_cam_phone
         return None
@@ -94,12 +101,7 @@ class Hands:
         moves, so the finger is measured against where the phone is now, not where it was."""
         il, ir = self.eyes()
         dl, dr = TR.detect(il), TR.detect(ir)
-        T_phone = None
-        for d, cam in ((dl, self.cams[0]), (dr, self.cams[1])):
-            pose = TR.phone_pose(d, cam)
-            if pose is not None and pose.n_tags >= 3:
-                T_phone = cam.T_world_cam @ pose.T_cam_phone
-                break
+        T_phone = self._phone_from(dl, dr)
         if T_phone is None:
             return None        # the phone is not seen in these frames: no measurement (never a stale pose)
         return TR.fingertip(dl, dr, self.cams[0], self.cams[1], T_phone,
@@ -550,6 +552,7 @@ class Hands:
         """The glass moves when the holding hand presents the phone: the finger held where it is must stay
         >= 10 mm above it, and the fist clear of it, all the way through the motion."""
         cur, c = np.asarray(cur, float), np.asarray(c, float)
+        tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, q), float) + 0.05)   # do not get worse
         for s in np.linspace(0.0, 1.0, 7):
             sc = self.scene.with_phone(T_unpresented @ self._presentation_delta(cur + (c - cur) * s))
             p, _ = SC.right_index_fk(sc, q)
@@ -558,7 +561,7 @@ class Hands:
             Wp, Hp, _ = P.PHONE.body
             if abs(pu) < Wp / 2 + 15 and abs(pv) < Hp / 2 + 15 and pn < HOVER + 2.0:
                 return False
-            if np.any(SC.right_clearance(sc, q) > 0.5):
+            if np.any(np.array(SC.right_clearance(sc, q)) > tol):
                 return False
         return True
 
