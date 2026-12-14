@@ -1,0 +1,128 @@
+{
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7
+ ],
+ "tasks_ok": 14,
+ "tasks": 24,
+ "stray_touches": 2,
+ "tap_err_mean_mm": 0.9153411764705881,
+ "tap_err_p95_mm": 1.8873999999999997,
+ "tap_err_max_mm": 2.51,
+ "contact_s": {
+  "tap": {
+   "n": 85,
+   "median": 0.12,
+   "min": 0.08,
+   "max": 0.24
+  },
+  "home": {
+   "n": 21,
+   "median": 0.32,
+   "min": 0.08,
+   "max": 0.4
+  },
+  "swipe": {
+   "n": 7,
+   "median": 0.44,
+   "min": 0.04,
+   "max": 0.5
+  }
+ },
+ "per_seed": [
+  {
+   "seed": 0,
+   "tasks_ok": 3,
+   "tasks": 3,
+   "stray_touches": 1,
+   "tap_err_mean_mm": 0.8401417202863827,
+   "tap_err_max_mm": 2.5104661882670105,
+   "failed": []
+  },
+  {
+   "seed": 1,
+   "tasks_ok": 2,
+   "tasks": 3,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 0.5641241650388641,
+   "tap_err_max_mm": 1.4831198231841878,
+   "failed": [
+    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
+   ]
+  },
+  {
+   "seed": 2,
+   "tasks_ok": 0,
+   "tasks": 3,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 1.5049170427149765,
+   "tap_err_max_mm": 1.9776268134472599,
+   "failed": [
+    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
+    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
+    "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings"
+   ]
+  },
+  {
+   "seed": 3,
+   "tasks_ok": 3,
+   "tasks": 3,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 0.7797382026878248,
+   "tap_err_max_mm": 1.456157552421936,
+   "failed": []
+  },
+  {
+   "seed": 4,
+   "tasks_ok": 2,
+   "tasks": 3,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 0.9271392508943518,
+   "tap_err_max_mm": 1.8077307386576225,
+   "failed": [
+    "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings"
+   ]
+  },
+  {
+   "seed": 5,
+   "tasks_ok": 0,
+   "tasks": 3,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 1.090188611768761,
+   "tap_err_max_mm": 1.8957193824099268,
+   "failed": [
+    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
+    "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
+    "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings"
+   ]
+  },
+  {
+   "seed": 6,
+   "tasks_ok": 2,
+   "tasks": 3,
+   "stray_touches": 0,
+   "tap_err_mean_mm": 0.8820209743568285,
+   "tap_err_max_mm": 1.9107168611844234,
+   "failed": [
+    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
+   ]
+  },
+  {
+   "seed": 7,
+   "tasks_ok": 2,
+   "tasks": 3,
+   "stray_touches": 1,
+   "tap_err_mean_mm": 1.0502545190614647,
+   "tap_err_max_mm": 2.2144560723537556,
+   "failed": [
+    "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator"
+   ]
+  }
+ ]
+}
