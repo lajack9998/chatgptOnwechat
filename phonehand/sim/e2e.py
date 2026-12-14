@@ -109,8 +109,13 @@ def score_step(action, touches: List[tuple]) -> Dict:
     downs = [t for t in touches if t[0] == "down"]
     ups = [t for t in touches if t[0] == "up"]
     out = {"downs": len(downs), "err_mm": None, "stray": 0, "drag_px": None, "contact_s": None, "kind": action.action}
-    if downs and ups:
-        out["contact_s"] = round(ups[0][3] - downs[0][3], 3)      # finger on the glass, first touch
+    if downs:
+        # finger on the glass, first touch: from its touch-down to the next lift-off (a lift-off earlier in the
+        # step ends a touch an earlier step left on the glass)
+        up1 = next((t for t in ups if t[3] >= downs[0][3]), None)
+        if up1 is not None:
+            out["contact_s"] = round(up1[3] - downs[0][3], 3)
+    ups = [t for t in ups if not downs or t[3] >= downs[0][3]]
     kind = action.action
     if kind in ("tap", "long_press"):
         if downs:

@@ -67,6 +67,20 @@ class Planner:
         c[:-1] = np.maximum(c[:-1] - glass_margin, 0.0)
         return c
 
+    def ik_local(self, u: float, v: float, n: float, q: np.ndarray):
+        """The posture q carried to (u, v, n) with the same limits as ik (pad tilt relaxed with the height),
+        solved from q alone: ik takes the most comfortable of several seeds, which away from the glass may be
+        another posture than the one the hand is in; None if q does not continue there."""
+        sc = self.scene
+        lo, hi = SC.right_index_limits()
+        max_n = MAX_NORMAL + (85.0 - MAX_NORMAL) * float(np.clip((n - HOVER) / (TRAVEL - HOVER), 0.0, 1.0))
+        r = solve_pad_ik(lambda qq: SC.right_index_fk(sc, qq), np.asarray(q, float), lo, hi, sc.screen_point(u, v, n),
+                         sc.screen_normal(), max_normal_deg=max_n, tol_mm=0.3,
+                         extra=lambda qq: SC.right_clearance(sc, qq))
+        if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG:
+            return r
+        return None
+
     def ik_continue(self, u: float, v: float, n: float, q: np.ndarray):
         """Continue posture q to (u, v, n) when the strict solve would change posture: the strict limits sit
         just inside what the finger can do (pad within 0.3 mm, tilt <= 60 deg, fist 12 mm off the glass), and
@@ -140,7 +154,7 @@ class Planner:
             # near the glass: a pure continuation (see ik_near); higher up the posture may relax toward comfort
             r = self.ik(u, v, n, q) if not near else (self.ik_near(u, v, n, q) or self.ik(u, v, n, q))
             if not r.ok or np.max(np.abs(r.q - q)) > JUMP_DEG:
-                rc = self.ik_continue(u, v, n, q)
+                rc = (self.ik_local(u, v, n, q) if not near else None) or self.ik_continue(u, v, n, q)
                 if rc is not None:
                     r = rc
             if not r.ok:

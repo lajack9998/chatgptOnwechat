@@ -203,6 +203,7 @@ class Hands:
             self.robot.step(self.dt)
             self.q = q
             self._press_path.append(q)
+            self._safe_path = getattr(self, "_safe_path", []) + [np.array(q)]
             f = force()
             if f >= self.CONTACT_N and n_first is None:
                 n_first = float(self.planner.pad_unv(q)[2])
@@ -275,17 +276,26 @@ class Hands:
             return None
         p0 = pl.pad_unv(self.q)
         from .planner import CONT_MARGIN
-        for n_sw in (HOVER - dn, TRAVEL - dn, TRAVEL + 12.0 - dn, TRAVEL + 24.0 - dn):
-            up = pl.cart(self.q, p0, (cu, cv, n_sw), pl.cart_time(abs(n_sw - p0[2])), partial=True)
-            if not up or pl.pad_unv(up[-1])[2] < n_sw - 0.5:
-                continue
+        heights = (HOVER - dn, TRAVEL - dn, TRAVEL + 12.0 - dn, TRAVEL + 24.0 - dn)
+        for n_sw in heights + (None,):
+            if n_sw is None:
+                # this posture cannot even lift straight up that far: go up there with the general move
+                # (lift, arc, come down over the spot) and change posture from wherever it arrives
+                n_sw = heights[-1]
+                if not self.goto(cu, cv, n_sw):
+                    return None
+                up = [np.asarray(self.q, float)]
+            else:
+                up = pl.cart(self.q, p0, (cu, cv, n_sw), pl.cart_time(abs(n_sw - p0[2])), partial=True)
+                if not up or pl.pad_unv(up[-1])[2] < n_sw - 0.5:
+                    continue
             q_hi = up[-1]
             for q_bot, slow_up in bottoms:
                 fast_up = pl.cart(slow_up[-1], (cu, cv, n_mid), (cu, cv, n_sw), pl.cart_time(n_sw - n_mid))
                 if not fast_up or any(np.any(pl._clearance(q, CONT_MARGIN + pl.glass_shift) > 0.5) for q in fast_up):
                     continue
                 q_top = fast_up[-1]
-                if np.max(np.abs(q_top - q_hi)) < 1.0:
+                if np.max(np.abs(q_top - q_hi)) < 1.0 and len(up) > 1:
                     continue                            # the same posture: nothing to change
                 swap = pl.move(q_hi, q_top, pl.travel_time(q_hi, q_top, 90.0))
                 if any(pl.pad_unv(q)[2] < n_sw - 2.0 or np.any(np.asarray(SC.right_clearance(self.scene, q)) > 0.5)
@@ -320,6 +330,7 @@ class Hands:
                 self.robot.command(r.q)
                 self.q = r.q
                 self._press_path.append(r.q)
+                self._safe_path = getattr(self, "_safe_path", []) + [np.array(r.q)]
             self.robot.step(self.dt)
 
     def _release(self) -> None:
@@ -391,6 +402,14 @@ class Hands:
                 if rest is not None:
                     traj = up + rest
                     break
+        if traj is None:
+            # this posture cannot lift straight up (a joint at its limit): change posture on the way up -
+            # the pad rising over where it is - and plan again from there
+            lift = self._lift_free() or self._withdraw()
+            if lift is not None:
+                rest = self._plan_goto(lift[-1], self.planner.pad_unv(lift[-1]), u, v, n, h, goal)
+                if rest is not None:
+                    traj = lift + rest
         if traj is None and self._back_out():
             # backed out along the way the finger came; plan again from up there
             p0 = self.planner.pad_unv(self.q)
@@ -399,6 +418,61 @@ class Hands:
             return False
         self._run(traj)
         return True
+
+    def _lift_free(self) -> Optional[List[np.ndarray]]:
+        """A joint-space move to another posture 8-25 mm higher over the same spot, accepted only if the pad
+        never comes lower or more than 3 mm sideways on the way and the fist stays clear of the glass; None
+        if there is none."""
+        pl = self.planner
+        p0 = pl.pad_unv(self.q)
+        tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q), float) + 0.05)
+        for dh in (8.0, 15.0, 25.0):
+            for seed in [None] + pl.map_seeds(p0[0], p0[1], k=2):
+                g = pl.ik(p0[0], p0[1], p0[2] + dh, seed)
+                if not g.ok:
+                    continue
+                traj = pl.move(self.q, g.q, pl.travel_time(self.q, g.q, 90.0))
+                if all(pl.pad_unv(q)[2] >= p0[2] - 0.3 and math.hypot(*(pl.pad_unv(q)[:2] - p0[:2])) <= 3.0
+                       and np.all(np.asarray(SC.right_clearance(self.scene, q)) <= tol) for q in traj):
+                    return traj
+        return None
+
+    def _withdraw(self, rise: float = 20.0, step: float = 1.0, max_side: float = 4.0) -> Optional[List[np.ndarray]]:
+        """Draw the finger up and away the way a person withdraws a hand that has ended up awkwardly placed:
+        1 mm at a time, each step the smallest change of posture that raises the pad (drifting at most
+        `max_side` mm sideways if straight up would bring the curled fingers toward the glass), never letting
+        any part of the hand come nearer the glass than it already is.  The postures, or None if the hand
+        cannot rise at least 6 mm this way."""
+        from ..model.kinematics import solve_pad_ik
+        from .planner import JUMP_DEG
+        pl, sc = self.planner, self.scene
+        lo, hi = SC.right_index_limits()
+        q = np.asarray(self.q, float)
+        p0 = pl.pad_unv(q)
+        tol = np.maximum(0.5, np.array(SC.right_clearance(sc, q), float) + 0.05)
+        ring = [(0.0, 0.0)] + [(math.cos(a), math.sin(a)) for a in np.radians(np.arange(0, 360, 45))]
+        path, cur = [], p0.copy()
+        while cur[2] < p0[2] + rise:
+            nxt = None
+            for du, dv in ring:
+                tu, tv = cur[0] + du, cur[1] + dv
+                if math.hypot(tu - p0[0], tv - p0[1]) > max_side:
+                    continue
+                for extra in (lambda x: SC.right_clearance(sc, x), None):
+                    r = solve_pad_ik(lambda x: SC.right_index_fk(sc, x), q, lo, hi, sc.screen_point(tu, tv, cur[2] + step),
+                                     sc.screen_normal(), max_normal_deg=85.0, tol_mm=0.3, extra=extra)
+                    if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG and \
+                            np.all(np.asarray(SC.right_clearance(sc, r.q)) <= tol):
+                        nxt = r.q
+                        break
+                if nxt is not None:
+                    break
+            if nxt is None:
+                break
+            q = nxt
+            path.append(q)
+            cur = pl.pad_unv(q)
+        return path if path and cur[2] >= p0[2] + 6.0 else None
 
     def _plan_goto(self, q, p0, u: float, v: float, n: float, h: float, goal) -> Optional[List[np.ndarray]]:
         """Up to the approach height h, across, and down to (u, v, n) from the posture q (pad at p0)."""
@@ -1011,6 +1085,16 @@ class Hands:
         self._set_thumb(None)
         self.park()
 
-    def park(self) -> None:
-        """Lift the hand away from the screen so the eyes see the whole display."""
-        self.goto(0.0, -P.PHONE.screen[1] / 2 - 25.0, 45.0)
+    def park(self) -> bool:
+        """Lift the hand away from the screen so the eyes see the whole display: below the screen's bottom
+        edge, else lower or nearer the edge, else at least drawn well up from the glass where it is."""
+        Hs = P.PHONE.screen[1]
+        for u, v, n in ((0.0, -Hs / 2 - 25.0, 45.0), (0.0, -Hs / 2 - 25.0, 30.0), (0.0, -Hs / 2 - 10.0, 35.0)):
+            if self.goto(u, v, n):
+                return True
+        w = self._withdraw(rise=30.0, max_side=8.0)
+        if w is not None:
+            self._run(w)
+            self.goto(0.0, -Hs / 2 - 25.0, max(30.0, float(self.planner.pad_unv(self.q)[2])))
+            return True                                 # up and clear of the glass, if not beside the screen
+        return False
