@@ -69,7 +69,7 @@ class Hands:
         self.robot, self.dt = robot, dt
         self.eyes, self.cams = eyes, eye_cams
         self.visual_servo, self.max_corr = visual_servo, max_corrections
-        self._aim_bias: List[Tuple[float, float, np.ndarray]] = []     # (u, v, seen - commanded) samples
+        self._aim_bias: List[Tuple[float, float, np.ndarray, tuple]] = []   # (u, v, seen - commanded, presentation)
         self.scene = scene
         self.planner = Planner(scene, dt)
         self.q = robot.measured_q7()
@@ -170,7 +170,7 @@ class Hands:
     SLOW_FROM = 3.0         # mm above the expected glass where the slow, force-guarded part begins
     F_HOLD = (0.4, 1.2)     # N: contact force kept while the finger rests on the glass (tap dwell, long press)
 
-    def _press(self, cu: float, cv: float, depth_mm: float = 1.5, T: float = 0.2) -> Optional[bool]:
+    def _press(self, cu: float, cv: float, depth_mm: float = 1.5, T: float = 0.2, plan=None) -> Optional[bool]:
         """Guarded press, as a finger feels the glass: move down along the screen normal toward `depth_mm`
         below where the glass is expected (never further, so a dead sensor cannot drive the finger hard into
         the screen) and stop as soon as the fingertip FSR reads TOUCH_N.  The approach is quick down to
@@ -191,7 +191,8 @@ class Hands:
             self._press_path = [np.asarray(self.q, float)] + list(leg)
             self._run(leg)
             return True
-        plan = self._press_plan(cu, cv, depth_mm, T)
+        if plan is None:
+            plan = self._press_plan(cu, cv, depth_mm, T)
         if plan is None:
             return None
         fast, slow = plan
@@ -249,6 +250,52 @@ class Hands:
                 slow = None
         if slow:
             return fast, slow
+        return None
+
+    def _repose_for_press(self, cu: float, cv: float, depth_mm: float = 1.5):
+        """The finger is over the spot but its posture cannot go on straight down to the glass (a joint limit
+        or the fist's clearance on the way: it would have to flip).  Choose the posture from the bottom
+        instead - one that presses (cu, cv) and lifts straight up from there - lift the pad straight up, change
+        posture where the fist stays clear of the glass (at hover height, else higher up; the pad stays over
+        the spot) and return that posture's own straight line down as the press plan (fast leg, slow
+        leg), as a person shifts the hand before pressing near the phone's edge.  None if there is none."""
+        pl, dn = self.planner, self._dn
+        n_end = -depth_mm - dn
+        n_mid = self.SLOW_FROM - dn
+        k = max(2, int(math.ceil((n_mid - n_end) / self.PRESS_SLOW)))
+        bottoms = []
+        for seed in [None] + pl.map_seeds(cu, cv, k=4):
+            g = pl.ik(cu, cv, n_end, seed)
+            if not g.ok or any(np.max(np.abs(g.q - b)) < 1.0 for b, _ in bottoms):
+                continue
+            slow_up = pl.cart(g.q, (cu, cv, n_end), (cu, cv, n_mid), k * self.dt)
+            if slow_up:
+                bottoms.append((g.q, slow_up))
+        if not bottoms:
+            return None
+        p0 = pl.pad_unv(self.q)
+        from .planner import CONT_MARGIN
+        for n_sw in (HOVER - dn, TRAVEL - dn, TRAVEL + 12.0 - dn, TRAVEL + 24.0 - dn):
+            up = pl.cart(self.q, p0, (cu, cv, n_sw), pl.cart_time(abs(n_sw - p0[2])), partial=True)
+            if not up or pl.pad_unv(up[-1])[2] < n_sw - 0.5:
+                continue
+            q_hi = up[-1]
+            for q_bot, slow_up in bottoms:
+                fast_up = pl.cart(slow_up[-1], (cu, cv, n_mid), (cu, cv, n_sw), pl.cart_time(n_sw - n_mid))
+                if not fast_up or any(np.any(pl._clearance(q, CONT_MARGIN + pl.glass_shift) > 0.5) for q in fast_up):
+                    continue
+                q_top = fast_up[-1]
+                if np.max(np.abs(q_top - q_hi)) < 1.0:
+                    continue                            # the same posture: nothing to change
+                swap = pl.move(q_hi, q_top, pl.travel_time(q_hi, q_top, 90.0))
+                if any(pl.pad_unv(q)[2] < n_sw - 2.0 or np.any(np.asarray(SC.right_clearance(self.scene, q)) > 0.5)
+                       for q in swap):
+                    continue
+                self._run(up)
+                self._run(swap)
+                fast = list(reversed(fast_up[:-1])) + [slow_up[-1]]
+                slow = list(reversed(slow_up[:-1])) + [q_bot]
+                return fast, slow
         return None
 
     def _dwell(self, hold: float) -> None:
@@ -312,7 +359,8 @@ class Hands:
                     return False
             self._run(traj)
             return True
-        if lateral < 3.0 and min(n, p0[2]) >= 1.0:              # a small re-aim near the glass: straight
+        # a small re-aim near the glass: straight (heights as the eyes measured them: believed + height bias)
+        if lateral < 3.0 and min(n, p0[2]) + self._dn >= 1.0:
             leg = self.planner.cart(self.q, p0, (u, v, n), T or self.planner.cart_time(math.dist(p0, (u, v, n))))
             if leg is not None:
                 self._run(leg)
@@ -400,6 +448,7 @@ class Hands:
     APPROACH = 4.0            # mm (true) above the glass for the last look and re-aims (a person hovers ~2-5 mm)
     APPROACH_STEP = 3.0      # mm (believed) per step of the final approach, with a look after each
     FIRST_LOOK_EXTRA = 6.0   # mm higher for the first look where no aim bias has been learned yet
+    PRIOR_MARGIN = 3.0       # mm higher for a first look aimed with a learned bias
 
     def _measure_reliable(self, expect_n: float, tol: float = 8.0):
         """Pad as the eyes see it: trusted only when both eyes see the nail tag (a single view of a 6 mm tag
@@ -411,15 +460,23 @@ class Hands:
             if e is not None and e.n_views >= 2 and abs(e.pad_phone[2] - expect_n) < tol:
                 # where the eyes see the pad vs where the joints say it is (servo zero errors, smooth over the
                 # screen): remembered per place, as a person knows how their aim is off
-                self._aim_bias.append((float(believed[0]), float(believed[1]), e.pad_phone - believed))
+                self._aim_bias.append((float(believed[0]), float(believed[1]), e.pad_phone - believed,
+                                       self._presentation_key()))
                 del self._aim_bias[:-60]
                 return e
         return None
 
+    def _presentation_key(self) -> Tuple[float, ...]:
+        """Which presentation of the phone the hand is aiming at: the aim bias comes from the finger's posture
+        (servo zero errors seen through the joints in use), and a re-presented phone is reached with another
+        posture, so experience from one presentation is not carried over to the next."""
+        return tuple(np.round(np.asarray(getattr(self, "_presented", np.zeros(4)), float), 1))
+
     def predicted_bias(self, u: float, v: float, radius: float = 25.0) -> Optional[np.ndarray]:
         """Aim bias (seen - commanded pad position, phone frame) expected at (u, v) from the eyes' earlier
         measurements nearby (inverse-distance weighted); None if the hand has no experience there."""
-        near = [(math.hypot(bu - u, bv - v), b) for bu, bv, b in self._aim_bias]
+        key = self._presentation_key()
+        near = [(math.hypot(bu - u, bv - v), b) for bu, bv, b, k in self._aim_bias if k == key]
         near = sorted([x for x in near if x[0] < radius], key=lambda x: x[0])[:4]
         if not near:
             return None
@@ -441,8 +498,11 @@ class Hands:
             if prior is None:
                 n0 = HOVER + self.FIRST_LOOK_EXTRA
             else:
+                # experience aims the finger sideways, but is trusted only to raise the first look, never to
+                # lower it: the bias changes with the posture (another posture can reach a spot 1 cm away),
+                # so a stale prior must cost a look, never a touch
                 cu, cv = u - float(prior[0]), v - float(prior[1])
-                n0 = HOVER - float(prior[2])
+                n0 = HOVER + self.PRIOR_MARGIN - min(float(prior[2]), 0.0)
         if not self.goto(cu, cv, n0):
             rep.ok, rep.note = False, "hover unreachable"
             return cu, cv
@@ -476,9 +536,12 @@ class Hands:
                 if est is None and stage == 0 and k == 0:
                     # not seen from here (the nail tag is foreshortened or hidden at this height): look again
                     # from a little lower and a little higher, as a person shifts the finger to see it
+                    # never lower than a look the hand would take without any experience: a bias not yet seen
+                    # here could put the pad that much lower
+                    floor = HOVER + 1.0 if prior is None else HOVER - min(float(prior[2]), 0.0)
                     for dn_try in (-3.0, 3.0, -5.0):
                         n_try = n_cmd + dn_try
-                        if n_try < HOVER - 1.0 and prior is None and n_cmd <= HOVER + 1.0:
+                        if n_try < floor:
                             continue
                         p0 = self.planner.pad_unv(self.q)
                         leg = self.planner.cart(self.q, p0, (cu, cv, n_try), self.planner.cart_time(abs(p0[2] - n_try)))
@@ -510,6 +573,10 @@ class Hands:
                 if math.hypot(eu, ev) < 0.6 or k == self.max_corr:
                     break
                 cu, cv = cu - eu, cv - ev
+                if stage == 0 and est.pad_phone[2] < self.APPROACH:
+                    # the first look found the pad far lower than meant (near the glass): re-aim from a true
+                    # hover height, never sideways that close to the glass
+                    n_cmd = HOVER - self._dn
                 if stage == 1:
                     # keep the true approach height with the bias just seen (it changes with every re-aim: the
                     # joints' error is not the same at the next spot)
@@ -625,6 +692,10 @@ class Hands:
             return rep
         self._brace(0.2 + hold + 0.12)
         felt = self._press(cu, cv)
+        if felt is None:
+            plan = self._repose_for_press(cu, cv)
+            if plan is not None:
+                felt = self._press(cu, cv, plan=plan)
         if felt is None:
             rep.ok, rep.note = False, "press unreachable"
             return rep
