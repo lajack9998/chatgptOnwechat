@@ -61,6 +61,10 @@ class HoldProfile:
     brace_factor: float = 0.4               # sway scale while bracing for a tap
     brace_lead_s: float = 0.35
     hold_stiffness_n_mm: float = 1.2        # hold stiffness along the screen normal, arm + grip (N/mm): 1 N -> ~0.8 mm
+    # how the phone is held this session (a person does not hold it the same way every time): offsets of the
+    # holding joints (shoulder yaw, pitch, wrist flex, deviation; deg), drawn uniformly within +/- these per
+    # session - the wrist flex sets most of the screen tilt
+    session_posture_deg: Tuple[float, float, float, float] = (1.0, 1.0, 5.0, 2.0)
 
     @classmethod
     def from_recording(cls, path: str, fs_hint: float = 0.0) -> "HoldProfile":
@@ -264,6 +268,9 @@ class LiveHold:
         self.x, self.v = 0.0, 0.0                     # tap dip along -normal (mm) and its rate
         self.xy, self.vxy = np.zeros(2), np.zeros(2)  # in-plane displacement (u, v) under a pull (mm)
         self.q4 = np.zeros(4)
+        # this session's way of holding the phone (own random stream: the other layers do not change with it)
+        self.posture = (np.random.default_rng(seed + 7919).uniform(-1.0, 1.0, 4) *
+                        np.asarray(profile.session_posture_deg, float)) if human_like else np.zeros(4)
         self.hist_q: List[np.ndarray] = []
         self.hist_dip: List[float] = []
         self.hist_xy: List[np.ndarray] = []
@@ -338,7 +345,7 @@ class LiveHold:
             self.env_tgt = p.brace_factor if any(a <= t < b for a, b in self.braces) else 1.0
             self.env += a_env * (self.env_tgt - self.env)
             sway, reo, trem = self._layers(self.i)
-            cmd = reo + self.env * sway + self.presentation_now()
+            cmd = self.posture + reo + self.env * sway + self.presentation_now()
             qz = np.round(cmd / self.step_deg) * self.step_deg
             if self.i == 0:                           # the servos start settled at the first set-point
                 self.zi = np.outer(qz, signal.lfilter_zi(self.sb, self.sa))

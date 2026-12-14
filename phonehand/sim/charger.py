@@ -115,7 +115,9 @@ class CableSim:
 
     # ------------------------------------------------------------------ physics per step
     def update(self, arm, t: float) -> None:
-        self.pull_n = 0.0
+        # plugged in and let go: the cable's own weight hangs from the port (a light, steady tug along the
+        # port axis that the holding hand takes up, as with a real cable)
+        self.pull_n = CH.DRAPE_N if self.attached else 0.0
         if self.state != "held":
             return
         Hh = arm.palm_world() @ self.T_palm_head

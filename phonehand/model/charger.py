@@ -47,6 +47,7 @@ CAPTURE_MM = 3.0              # magnetic capture distance (face to tip) ...
 CAPTURE_DEG = 15.0            # ... and angle
 BREAKAWAY_N = 3.0
 PULL_MM = 2.0                 # pull-back that breaks the magnetic joint
+DRAPE_N = 0.08                # weight of the free cable span hanging from the port (~0.3 m of a 25 g/m cable)
 
 # port on the phone (phone frame: origin screen centre, +v up, +n out of the glass): bottom edge centre,
 # mid-thickness; the magnetic tip sits flush with the bumper's outer face

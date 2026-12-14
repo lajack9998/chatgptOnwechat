@@ -443,7 +443,11 @@ def precision_checks() -> List[dict]:
     dth = 6.0 / (np.linalg.norm(p0 - fk.frames(q)[1][:3, 3]) ) * 180 / math.pi
     cap = math.degrees(math.radians(dth) * f.joints[0].r_tendon / rc)
     t_tap = 2 * (cap / SERVO_SPEED_DPS) * 1.8 + 0.06          # accel factor 1.8, 60 ms dwell
-    res.append(item("speed/tap_cycle", t_tap <= 0.25, round(t_tap, 3), "<= 0.25 s (human 0.15-0.3 s)"))
+    res.append(item("speed/press_release_stroke", t_tap <= 0.25, round(t_tap, 3),
+                    "<= 0.25 s (a human finger's press-and-lift 0.15-0.3 s)",
+                    "servo capability only: the 6 mm down-and-up stroke of the finger; a whole tap in the e2e "
+                    "simulation (aim, looks, guarded press, dwell, lift) takes longer - see out/e2e_seeds.json "
+                    "contact_s and the per-task sim times"))
     # vision
     E = P.EYES
     width = 2 * E.view_dist * math.tan(math.radians(E.hfov_deg / 2))
