@@ -34,7 +34,7 @@ MU_GRIP = 0.6
 CRIMP_EFF = 0.6
 SERVO_BACKLASH_DEG = 0.5
 SERVO_SPEED_DPS = 60.0 / 0.222
-TORQUE_LIMIT_FRAC = 0.50          # firmware torque limit on tendon servos (STS3215 reg 48 = 500/1000)
+TORQUE_LIMIT_FRAC = P.TENDON_TORQUE_FRAC   # firmware torque cap on tendon servos (feetech.Bus.configure_tendons)
 TAP_FORCE_N = 1.5                 # design press force (human taps 0.3-1.5 N)
 GRIP_DYN = 2.0                    # dynamic factor on the phone weight (hand moves / taps)
 SHEATH_BEND_DEG = {"forearm": 40.0, "wrist": 75.0, "palm": 35.0}   # worst-case total bend per region
@@ -187,7 +187,8 @@ def tendon_checks() -> List[dict]:
                     f"tension at the firmware torque limit {T_lim:.0f} N vs 265 N MBS x {CRIMP_EFF} crimp efficiency"))
     res.append(item("tendon/strength_at_stall", mbs_eff / (tau_stall / (rc / 1000)) >= 0.9,
                     round(mbs_eff / (tau_stall / (rc / 1000)), 2), ">= 0.9 (torque limit is the primary protection)",
-                    "if the firmware limit were lost the crimp is the weak link; barrel adjusters allow re-tensioning",
+                    "the cap is written to EEPROM by feetech.Bus.configure_tendons (survives power cycles); were it "
+                    "lost, the crimp is the weak link - barrel adjusters allow re-tensioning",
                     warn=True))
     sheath_rad = math.radians(sum(SHEATH_BEND_DEG.values()))
     for lp in loops():

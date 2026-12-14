@@ -180,11 +180,12 @@ class Planner:
         return out
 
     def transit(self, q_start: np.ndarray, p1: Sequence[float], min_clear: float = 8.0,
-                prefer: Optional[np.ndarray] = None) -> Optional[List[np.ndarray]]:
+                prefer: Optional[np.ndarray] = None, relax: float = 0.0) -> Optional[List[np.ndarray]]:
         """Joint-space min-jerk move to the pad point p1 (a natural arc, no posture flips).  The swept
         pad must stay >= min_clear mm above the glass and the palm/fist clear of it; otherwise the arc
         is lifted through a higher via point.  prefer: the posture the move should end near (the one the
-        hand will continue from, e.g. the learned posture of the target below)."""
+        hand will continue from, e.g. the learned posture of the target below).  relax: mm of the fist's glass
+        margin the move may use (as a press continuation may, see ik_continue)."""
         sc = self.scene
         best = None
         ref = q_start if prefer is None else prefer
@@ -198,7 +199,7 @@ class Planner:
 
         # a violation the move starts with (e.g. a continuation posture left at the relaxed press margin) is
         # tolerated as long as it does not grow: otherwise no move could ever leave that posture
-        c0 = np.array(SC.right_clearance(sc, q_start), float)
+        c0 = self._clearance(q_start, relax)
         tol = np.maximum(0.5, c0 + 0.05)
 
         def ok(traj):
@@ -206,7 +207,7 @@ class Planner:
                 pu, pv, pn = self.pad_unv(q)
                 if abs(pu) < Wp / 2 + 5 and abs(pv) < Hp / 2 + 5 and pn < min_clear:
                     return False
-                if np.any(np.array(SC.right_clearance(sc, q)) > tol):
+                if np.any(self._clearance(q, relax) > tol):
                     return False
             return True
         T = self.travel_time(q_start, best.q)

@@ -137,17 +137,29 @@ class Bus:
     def set_torque_limit(self, sid: int, frac: float) -> None:
         self.write_u16(sid, REG_TORQUE_LIMIT, int(round(1000 * max(0.0, min(1.0, frac)))))
 
-    def configure_shoulder(self, sids: Sequence[int] = (16, 17), frac: Optional[float] = None) -> None:
-        """Cap the shoulder servos' torque at what the printed 12T pinion can take (params.ShoulderSpec):
-        the power-on limit in EEPROM (unlock, write, lock) and the running limit in RAM."""
-        from ..model.params import SHOULDER
-        frac = SHOULDER.max_torque_frac if frac is None else frac
+    def cap_torque(self, sids: Sequence[int], frac: float) -> None:
+        """Torque cap (fraction of stall): the power-on limit in EEPROM (unlock, write, lock) and the running
+        limit in RAM, so it holds from the first power-up on."""
         v = int(round(1000 * max(0.0, min(1.0, frac))))
         for sid in sids:
             self.write(sid, REG_LOCK, [0])
             self.write_u16(sid, REG_MAX_TORQUE, v)
             self.write(sid, REG_LOCK, [1])
             self.write_u16(sid, REG_TORQUE_LIMIT, v)
+
+    def configure_shoulder(self, sids: Sequence[int] = (16, 17), frac: Optional[float] = None) -> None:
+        """Cap the shoulder servos' torque at what the printed 12T pinion can take (params.ShoulderSpec)."""
+        from ..model.params import SHOULDER
+        self.cap_torque(sids, SHOULDER.max_torque_frac if frac is None else frac)
+
+    def configure_tendons(self, sids: Optional[Sequence[int]] = None, frac: Optional[float] = None) -> None:
+        """Cap the forearm (tendon capstan) servos' torque so a stalled finger cannot pull its Dyneema tendon
+        past what the crimps hold (params.TENDON_TORQUE_FRAC; see the tendon/ items of the analysis)."""
+        from ..model.params import TENDON_TORQUE_FRAC
+        from .tendon import SERVO_IDS
+        if sids is None:                    # every capstan; not wrist_b, whose pushrod has no tendon to protect
+            sids = sorted(v for k, v in SERVO_IDS.items() if v <= 15 and k != "wrist_b")
+        self.cap_torque(sids, TENDON_TORQUE_FRAC if frac is None else frac)
 
     def sync_goal(self, goals: Dict[int, int], speed: int = 0, acc: int = 0) -> None:
         """Goal position (+ time 0 + speed) for many servos at once (same endian family per call)."""

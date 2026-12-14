@@ -23,6 +23,8 @@ Phone frame  : origin = screen centre, +u right (as viewed), +v up, +n out of th
 """
 from __future__ import annotations
 
+import math
+
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
@@ -404,10 +406,16 @@ class ShoulderSpec:
 
     @property
     def max_torque_frac(self) -> float:
-        """Servo torque limit (fraction of stall) that keeps the pinion at its allowable bending stress."""
+        """Servo torque limit (fraction of stall) that keeps the pinion at its allowable bending stress, rounded
+        down to the servo's torque-limit register step (0.1 % of stall)."""
         stall = self.servo.stall_kgcm * 9.80665 / 100
-        return min(1.0, self.gear_allow_mpa * self.pinion_face * self.gear_module * self.lewis_y_pinion
-                   * (self.gear_module * self.pinion_teeth / 2 / 1000) / stall)
+        frac = self.gear_allow_mpa * self.pinion_face * self.gear_module * self.lewis_y_pinion \
+            * (self.gear_module * self.pinion_teeth / 2 / 1000) / stall
+        return min(1.0, math.floor(frac * 1000.0) / 1000.0)
 
 
 SHOULDER = ShoulderSpec()
+
+# firmware torque cap of the forearm's tendon servos (STS3215 reg 48/16 = 500/1000): the tendon tension at the
+# cap stays >= 1.5x under what the crimped Dyneema holds (written by motion/feetech.Bus.configure_tendons)
+TENDON_TORQUE_FRAC = 0.50

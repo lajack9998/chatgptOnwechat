@@ -37,29 +37,26 @@ printed,abd_servo_strap,PETG,4,0.6,"0.16 mm layers, 4 walls, 30% gyroid",as mode
 printed,wrist_lug_radial,PA12-CF,2,2.4,"0.16 mm layers, 4 walls, 30% gyroid",arm side face down (y),stl/right/wrist_lug_radial.stl / stl/left/wrist_lug_radial.stl
 printed,wrist_lug_ulnar,PA12-CF,2,5.2,"0.16 mm layers, 4 walls, 30% gyroid",pulley face down (y),stl/right/wrist_lug_ulnar.stl / stl/left/wrist_lug_ulnar.stl
 printed,wrist_ring,PA12-CF,2,7.1,"0.16 mm layers, 4 walls, 30% gyroid",flat face down,stl/common/wrist_ring.stl
-printed,forearm_wrist_fork,PA12-CF,2,15.7,"0.16 mm layers, 4 walls, 30% gyroid",flange face down,stl/common/forearm_wrist_fork.stl
-printed,forearm_tray_front,PETG,2,28.9,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_front.stl
-printed,forearm_tray_rear,PETG,2,25.0,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_rear.stl
-printed,forearm_cover_front,PETG,2,19.4,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_front.stl
-printed,forearm_cover_rear,PETG,2,16.7,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_rear.stl
-printed,tray_joint_plate,PETG,2,4.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/tray_joint_plate.stl
-printed,servo_strap,PETG,10,3.3,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/servo_strap.stl
-printed,capstan,PA12-CF,26,4.0,"0.16 mm layers, 4 walls, 30% gyroid",horn recess down,stl/common/capstan.stl
-printed,tensioner_block,PETG,26,5.2,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/tensioner_block.stl
+printed,forearm_wrist_fork,PA12-CF,2,16.5,"0.16 mm layers, 4 walls, 30% gyroid",flange face down,stl/common/forearm_wrist_fork.stl
+printed,forearm_tray_front,PETG,2,31.6,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_front.stl
+printed,forearm_tray_rear,PETG,2,30.1,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_tray_rear.stl
+printed,forearm_cover_front,PETG,2,19.9,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_front.stl
+printed,forearm_cover_rear,PETG,2,20.0,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/common/forearm_cover_rear.stl
+printed,forearm_deck,PETG,2,56.3,"0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)","plate down, sheath-stop bars up",stl/common/forearm_deck.stl
+printed,capstan,PA12-CF,26,4.1,"0.16 mm layers, 4 walls, 30% gyroid",horn recess up (flat top down),stl/common/capstan.stl
 printed,pushrod_horn,PA12-CF,2,1.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pushrod_horn.stl
-printed,stand_base,PETG,2,135.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_base.stl
+printed,stand_base,PETG,2,135.5,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_base.stl
 printed,stand_column_left,PETG,1,33.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_left.stl
 printed,stand_column_r,PETG,1,34.4,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_r.stl
 printed,shoulder_yaw_housing,PETG,2,62.0,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_yaw_housing.stl
 printed,shoulder_turret,PA12-CF,2,93.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_turret.stl
 printed,shoulder_saddle,PA12-CF,2,59.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_saddle.stl
-printed,roll_wedge,PETG,1,67.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/roll_wedge.stl
-printed,roll_wedge_left,PETG,1,61.4,"0.16 mm layers, 4 walls, 30% gyroid",saddle face down,stl/common/roll_wedge_left.stl
+printed,roll_wedge,PETG,1,58.4,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/roll_wedge.stl
+printed,roll_wedge_left,PETG,1,59.7,"0.16 mm layers, 4 walls, 30% gyroid",saddle face down,stl/common/roll_wedge_left.stl
 printed,pinion_12t,PA12-CF,4,3.3,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pinion_12t.stl
-printed,bearing_insert_608,PETG,4,2.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/bearing_insert_608.stl
-printed,eye_housing_front,PETG,1,19.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/eye_housing_front.stl
+printed,eye_housing_front,PETG,1,22.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/eye_housing_front.stl
 printed,eye_housing_back,PETG,1,8.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/eye_housing_back.stl
-printed,neck_yoke,PETG,1,18.4,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_yoke.stl
+printed,neck_yoke,PETG,1,25.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_yoke.stl
 printed,neck_base,PETG,1,34.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_base.stl
 printed,mast_base,PETG,1,70.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/mast_base.stl
 printed,phone_bumper,TPU-95A,1,12.2,"0.16 mm, 100%",as modelled,stl/common/phone_bumper.stl
@@ -69,11 +66,13 @@ purchased,"Feetech STS3215 smart servo (7.4 V, 19.5 kg.cm, 12-bit magnetic encod
 purchased,"Feetech STS3215 smart servo, 12 V version (30 kg.cm stall)","45.2x24.7x35 mm, TTL bus",4,~120,"shoulder yaw + pitch, both arms (as the SO-101 follower arm uses it)",
 purchased,Feetech SCS0009 smart servo,"23.2x12.1x25.25 mm, 2.3 kg.cm @6 V",6,~45,palm abduction x2 per hand + neck pan/tilt,
 purchased,Feetech FE-URT-1 USB-TTL bus adapter,1 Mbps half duplex,3,~45,left arm / right arm / neck,
-purchased,"Servo bus power-injection splice (3-pin: data + GND through, V+ cut and re-fed)","self-made, 5x7 cm proto board",2,~5,"each arm bus: 7.4 V forearm servos and 12 V shoulder servos share data/GND, separate supplies (docs/WIRING.md)",
+purchased,"Servo bus power-injection splice (3-pin: data + GND through, V+ cut and re-fed)","self-made, proto board",4,~5,"per arm: one for the 12 V shoulder servos, one for the 6 V palm SCS0009 (docs/WIRING.md)",
+purchased,Silicone wire AWG24 red/black,5 m,1,~8,6 V feed to the palms along the tendon bundle,
 purchased,Mean Well LRS-100-12,12 V 8.5 A,1,~90,"shoulder bus (4 x 12 V STS3215), fuse 5 A",
 purchased,Mean Well LRS-200-7.5 (or 7.4-8.4 V 25 A PSU),7.5 V 26.7 A,1,~180,STS bus power; fuse each arm 10 A,
 purchased,Buck converter 6.0 V 5 A,e.g. XL4016 module,1,~25,SCS0009 bus,
-purchased,ESP32-S3 DevKitC-1,12-bit ADC,1,~45,fingertip FSR + PhotoMOS touch switch controller (USB CDC),
+purchased,Waveshare ESP32-S3-Zero,"23.5x18 mm, 12-bit ADC1 x 5+",2,~25,"one per arm, in forearm slot (4,1): fingertip FSR + PhotoMOS touch switches (USB CDC); left one also IMU + piezo PWM",
+purchased,Perfboard 40 x 22 mm + 10 kOhm / 1 kOhm resistors,"hand-wired, no PCB designed",2,~3,"forearm slot (4,1) electronics board",
 purchased,Interlink FSR 400 Short,5.6 mm active,10,~45,one per fingertip,
 purchased,Panasonic AQY212EH PhotoMOS,"60 V 0.5 A, 1 Form A",10,~8,fingertip electrode <-> system ground switch,
 purchased,"Conductive fabric (silver-plated nylon, touchscreen glove grade)",<1 ohm/sq,1,~20,wrap over TPU pads,
@@ -82,8 +81,7 @@ purchased,"UHMWPE braided line 0.50 mm (PE #4, ~265 N)",100 m spool,1,~40,all te
 purchased,PTFE tube 1.0 ID / 2.0 OD,10 m,1,~30,"Bowden sheaths (26 per arm, 0.06-0.45 m each)",
 purchased,Copper crimp sleeves 1.0 mm (double barrel),100 pcs,1,~10,tendon anchors in counterbores,
 purchased,Hollow barrel adjuster M5 (bicycle brake type),,52,~2,"2 per capstan, 13 capstans per arm",
-purchased,M5 brass heat-set insert OD 6.4 x 6,,52,~0.5,tensioner blocks,
-purchased,Compression spring 0.4x3.2x10 mm (k~6 N/mm),,52,~0.3,sprung sheath ferrules (creep/loop-length take-up),
+purchased,M5 brass heat-set insert OD 6.4 x 6,,52,~0.5,sheath-stop bars on the forearm deck (one per adjuster),
 purchased,ISO 2338 dowel pin 3m6 x 20 (cut/ground to length per joint),stainless,40,~0.6,finger/thumb pin joints (length = finger width - 0.2) + yoke hinges,
 purchased,Dowel pin 4m6 x 14,stainless,8,~1,wrist cardan (4 per wrist),
 purchased,Dowel pin 2 x 12,stainless,4,~0.5,passive yoke locks (middle/ring),
@@ -91,11 +89,14 @@ purchased,Gravity-compensation extension spring (see ShoulderSpec.spring_desc),"
 purchased,Dowel pin 3 x 20,stainless,4,~0.5,shoulder spring anchors,
 purchased,M2 x 16 socket head (self-tapping into PETG),,4,~0.3,sheath-stop bar (2 per hand),
 purchased,"M2 x 8 socket head + M2 heat-set insert (OD 3.2, L 3)",,30,~0.3,"palm halves, servo straps, cameras",
-purchased,M2.5 x 10 + M2.5 insert,,8,~0.3,palm <-> wrist fork,
-purchased,M3 x 10/16 socket head + M3 inserts (OD 4.0),,80,~0.3,"forearm trays/covers, straps, wrist flange",
-purchased,"M3 ball link + ball stud, M3 threaded rod 40 mm",RC car type,2,~6,wrist deviation pushrod (1 per arm),
+purchased,M2.5 x 25 socket head (self-tapping into PETG),,8,~0.3,"palm lugs: 2 per lug, 2 lugs per hand",
+purchased,M3 x 10/16 socket head + M3 inserts (OD 4.0),,80,~0.3,"forearm deck (10/arm), covers, wrist flange (4/arm)",
+purchased,"M3 ball link + ball stud, M3 threaded rod 60 mm (cut: 53.6 mm ball to ball)",RC car type,2,~6,wrist deviation pushrod (1 per arm),
 purchased,M3 grub screw 4 mm,,30,~0.2,capstan cable clamps,
-purchased,M4 x 12 + M4 heat-set insert (OD 5.6),,32,~0.4,"forearm <-> saddle / roll wedges, left cover roof",
+purchased,M4 x 8 socket head,,4,~0.3,right roll wedge -> forearm stand pads,
+purchased,M4 x 12 socket head,,12,~0.3,saddle plates -> roll wedges (8); left roll wedge -> cover roof (4),
+purchased,"M4 heat-set insert, short (OD 5.6 x 4)",,4,~0.4,right forearm stand pads (4.2 mm deep holes),
+purchased,M4 heat-set insert (OD 5.6 x 8),,12,~0.4,"wedge bottoms (4 each), left cover roof (4)",
 purchased,"Piezo stack actuator 5 x 5 x 18 mm, ~15 um @ 150 V","multilayer, preloaded",2,~150,left wrist: physiological tremor layer (flexion sheath stop + deviation pushrod),
 purchased,"TI DRV2700 piezo driver module (boost, 0-200 V)",,2,~80,"one per piezo stack, PWM/analog in from the MCU",
 purchased,ICM-42688-P IMU breakout,"6-axis, SPI",1,~25,left palm: closes the tremor loop (gyro rate feedback),
@@ -105,7 +106,7 @@ purchased,Steel disc 10 x 1 mm,,1,~1,charger_dock: holds the head by its magnet,
 purchased,M2 x 10 + nut,,1,~0.2,charger_sleeve clamp,
 purchased,M4 x 16 wood screw,,4,~0.2,charger_dock to the board,
 purchased,M5 x 16 + nut,,8,~0.5,stand bases to the workcell board,
-purchased,M6 x 30 + M6 brass insert + star knob,,2,~5,column roll clamps,
+purchased,M5 x 25 star-knob screw + M5 heat-set insert (OD 6.4 x 6),,2,~5,column roll clamps (stand_base),
 purchased,Bearing 6807-2RS 35x47x7,,2,~15,"shoulder yaw, both arms",
 purchased,Bearing 608ZZ 8x22x7 + 8 mm steel shaft 60 mm,,4,~5,"shoulder pitch, both arms",
 purchased,"Aluminium tube 20 x 1.5 mm, 300 mm",,1,~15,eye mast,

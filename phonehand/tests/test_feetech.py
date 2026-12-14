@@ -49,3 +49,16 @@ def test_shoulder_torque_cap_protects_the_printed_pinion():
     stall = S.servo.stall_kgcm * 9.80665 / 100
     assert S.pinion_stress_mpa(S.max_torque_frac * stall) <= S.gear_allow_mpa + 1e-6
     assert S.pinion_stress_mpa(stall) > S.gear_allow_mpa          # without the cap the teeth would be overloaded
+
+
+def test_tendon_torque_cap_written_to_every_capstan_servo():
+    from phonehand.model.params import TENDON_TORQUE_FRAC
+    from phonehand.motion.tendon import SERVO_IDS
+    sids = sorted(v for k, v in SERVO_IDS.items() if v <= 15 and k != "wrist_b")
+    assert len(sids) == 13                       # 14 forearm servos, wrist_b drives a pushrod
+    bus = F.MockBus({sid: F.ServoModel() for sid in sids})
+    bus.configure_tendons()
+    v = int(round(1000 * TENDON_TORQUE_FRAC))
+    for sid in sids:
+        s = bus.servos[sid]
+        assert s.regs[F.REG_MAX_TORQUE] == v and s.torque_limit == v and s.regs[F.REG_LOCK] == 1

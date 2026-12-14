@@ -266,52 +266,77 @@ class Hands:
         the spot) and return that posture's own straight line down as the press plan (fast leg, slow
         leg), as a person shifts the hand before pressing near the phone's edge.  None if there is none."""
         pl, dn = self.planner, self._dn
-        n_end = -depth_mm - dn
         n_mid = self.SLOW_FROM - dn
-        k = max(2, int(math.ceil((n_mid - n_end) / self.PRESS_SLOW)))
         bottoms = []
-        for seed in [None] + pl.map_seeds(cu, cv, k=4):
-            g = pl.ik(cu, cv, n_end, seed)
-            if not g.ok or any(np.max(np.abs(g.q - b)) < 1.0 for b, _ in bottoms):
-                continue
-            slow_up = pl.cart(g.q, (cu, cv, n_end), (cu, cv, n_mid), k * self.dt)
-            if slow_up:
-                bottoms.append((g.q, slow_up))
+        # the deepest the press may look for the glass first; a posture that only gets a little past where the
+        # glass is expected will do (as for the plain guarded press)
+        for d in sorted({depth_mm, 1.5, 0.8}, reverse=True):
+            n_end = -d - dn
+            k = max(2, int(math.ceil((n_mid - n_end) / self.PRESS_SLOW)))
+            for seed in [None] + pl.map_seeds(cu, cv, k=4):
+                g = pl.ik(cu, cv, n_end, seed)
+                if not g.ok or any(np.max(np.abs(g.q - b)) < 1.0 for b, _ in bottoms):
+                    continue
+                slow_up = pl.cart(g.q, (cu, cv, n_end), (cu, cv, n_mid), k * self.dt)
+                if slow_up:
+                    bottoms.append((g.q, slow_up))
+            if bottoms:
+                break
         if not bottoms:
             return None
-        p0 = pl.pad_unv(self.q)
         from .planner import CONT_MARGIN
-        heights = (HOVER - dn, TRAVEL - dn, TRAVEL + 12.0 - dn, TRAVEL + 24.0 - dn)
-        for n_sw in heights + (None,):
-            if n_sw is None:
-                # this posture cannot even lift straight up that far: go up there with the general move
-                # (lift, arc, come down over the spot) and change posture from wherever it arrives
-                n_sw = heights[-1]
-                if not self.goto(cu, cv, n_sw):
-                    return None
-                up = [np.asarray(self.q, float)]
-            else:
-                up = pl.cart(self.q, p0, (cu, cv, n_sw), pl.cart_time(abs(n_sw - p0[2])), partial=True)
-                if not up or pl.pad_unv(up[-1])[2] < n_sw - 0.5:
+        top = TRAVEL + 30.0 - dn
+        # the current posture's own straight line up, and each candidate's straight line up from its bottom:
+        # change from one to the other at the lowest height where the change keeps the pad over the spot,
+        # not lower, and the fist clear of the glass
+        p0 = pl.pad_unv(self.q)
+        mine = [np.asarray(self.q, float)] + (pl.cart(self.q, p0, (cu, cv, top), pl.cart_time(top - p0[2]) * 2,
+                                                       partial=True) or [])
+        h_mine = np.array([pl.pad_unv(q)[2] for q in mine])
+        best = None
+        for q_bot, slow_up in bottoms:
+            theirs = pl.cart(slow_up[-1], (cu, cv, n_mid), (cu, cv, top), pl.cart_time(top - n_mid) * 2,
+                             partial=True) or []
+            ok_n = 0
+            for q in theirs:                            # as far up as that line keeps the fist clear
+                if np.any(pl._clearance(q, CONT_MARGIN + pl.glass_shift) > 0.5):
+                    break
+                ok_n += 1
+            theirs = theirs[:ok_n]
+            for jt, qt in enumerate(theirs):
+                ht = float(pl.pad_unv(qt)[2])
+                if ht < HOVER - dn or (best is not None and ht >= best[0]):
                     continue
-            q_hi = up[-1]
-            for q_bot, slow_up in bottoms:
-                fast_up = pl.cart(slow_up[-1], (cu, cv, n_mid), (cu, cv, n_sw), pl.cart_time(n_sw - n_mid))
-                if not fast_up or any(np.any(pl._clearance(q, CONT_MARGIN + pl.glass_shift) > 0.5) for q in fast_up):
+                im = int(np.argmin(np.abs(h_mine - ht)))
+                if abs(h_mine[im] - ht) > 1.0:
                     continue
-                q_top = fast_up[-1]
-                if np.max(np.abs(q_top - q_hi)) < 1.0 and len(up) > 1:
-                    continue                            # the same posture: nothing to change
-                swap = pl.move(q_hi, q_top, pl.travel_time(q_hi, q_top, 90.0))
-                if any(pl.pad_unv(q)[2] < n_sw - 2.0 or np.any(np.asarray(SC.right_clearance(self.scene, q)) > 0.5)
-                       for q in swap):
+                qm = mine[im]
+                if np.max(np.abs(qt - qm)) < 1.0:
+                    swap = []
+                else:
+                    swap = pl.move(qm, qt, pl.travel_time(qm, qt, 90.0))
+                    if any(pl.pad_unv(q)[2] < ht - 2.0 or np.any(pl._clearance(q, CONT_MARGIN) > 0.5) for q in swap):
+                        swap = None
+                if swap is None and (jt % 4 == 0 or jt == len(theirs) - 1):
+                    # the two postures are too far apart to blend in place (the fist would dip toward the
+                    # glass): an arc through a via point above, as the hand moves between targets
+                    tr = pl.transit(qm, (cu, cv, ht), min_clear=min(8.0, ht - 2.0), prefer=qt, relax=CONT_MARGIN)
+                    if tr and np.max(np.abs(tr[-1] - qt)) < 3.0:
+                        swap = tr + pl.move(tr[-1], qt, 0.1)
+                if swap is None:
                     continue
-                self._run(up)
-                self._run(swap)
-                fast = list(reversed(fast_up[:-1])) + [slow_up[-1]]
-                slow = list(reversed(slow_up[:-1])) + [q_bot]
-                return fast, slow
-        return None
+                best = (ht, im, swap, jt, theirs, q_bot, slow_up)
+                break                                   # lowest clean height on this line
+        if best is None:
+            return None
+        ht, im, swap, jt, theirs, q_bot, slow_up = best
+        if im > 0:
+            self._run(mine[1:im + 1])
+        if swap:
+            self._run(swap)
+        fast = list(reversed(theirs[:jt])) + [slow_up[-1]]
+        slow = list(reversed(slow_up[:-1])) + [q_bot]
+        return fast, slow
 
     def _dwell(self, hold: float) -> None:
         """Rest on the glass for `hold` s keeping the pad force in F_HOLD with the fingertip FSR: the
@@ -384,7 +409,10 @@ class Hands:
             # no straight re-aim from this posture: the general plan below (with its recoveries)
         # the posture the finger will press with comes first (learned map); the hover/target posture is
         # solved from it, so the final press is a small continuous move
-        pq = self.planner.ik(u, v, PRESS) if n < TRAVEL else None
+        # (as deep as the guarded press may go looking for the glass, so the posture can carry on down there)
+        pq = self.planner.ik(u, v, -PRESS_DEPTH - self._dn) if n < TRAVEL else None
+        if pq is not None and not pq.ok:
+            pq = self.planner.ik(u, v, PRESS)
         goal = self.planner.ik(u, v, n, pq.q if pq is not None and pq.ok else None)
         # approach height: the travel height, lower where the arm is near full stretch (screen edge far
         # from the shoulder) - a person also comes in lower there
@@ -767,6 +795,12 @@ class Hands:
             rep.note = (rep.note + "; " if rep.note else "") + f"{cw.n} contacts felt (expected 1)"
         return rep
 
+    def _press_depth(self, rep: TapReport) -> float:
+        """How far past the expected glass the guarded press may look for it: farther when the last look at the
+        fingertip failed (the height bias the press relies on is then an older one)."""
+        stale = rep.note and ("not measured reliably" in rep.note or "learned bias" in rep.note)
+        return PRESS_DEPTH + (2.5 if stale else 0.0)
+
     def _tap(self, u: float, v: float, hold: float, rep: TapReport) -> TapReport:
         self._present_for(u, v)
         self._brace(1.0)                                # aiming: the holding hand already steadies
@@ -774,11 +808,12 @@ class Hands:
         if not rep.ok:
             return rep
         self._brace(0.2 + hold + 0.12)
-        felt = self._press(cu, cv)
+        depth = self._press_depth(rep)
+        felt = self._press(cu, cv, depth)
         if felt is None:
-            plan = self._repose_for_press(cu, cv)
+            plan = self._repose_for_press(cu, cv, depth)
             if plan is not None:
-                felt = self._press(cu, cv, plan=plan)
+                felt = self._press(cu, cv, depth, plan=plan)
         if felt is None:
             rep.ok, rep.note = False, "press unreachable"
             return rep
@@ -789,7 +824,7 @@ class Hands:
             b = self.planner.pad_unv(self.q)
             if e is not None and e.n_views >= 2 and 0.0 < e.pad_phone[2] < 3.0:
                 self._dn = float(e.pad_phone[2] - b[2])
-                felt = bool(self._press(cu, cv))
+                felt = bool(self._press(cu, cv, depth))
         if not felt:
             # nothing under the finger where the glass should be: back off and report, do not dwell there
             self._release()
@@ -815,11 +850,12 @@ class Hands:
         cu, cv = self.hover_corrected(u0, v0, rep)
         du, dv = cu - u0, cv - v0                       # keep the measured correction along the stroke
         self._brace(0.2 + T + 0.15)
-        felt = self._press(cu, cv) if rep.ok else None
+        depth = self._press_depth(rep)
+        felt = self._press(cu, cv, depth) if rep.ok else None
         if felt is None and rep.ok:
-            plan = self._repose_for_press(cu, cv)
+            plan = self._repose_for_press(cu, cv, depth)
             if plan is not None:
-                felt = self._press(cu, cv, plan=plan)
+                felt = self._press(cu, cv, depth, plan=plan)
             if felt is None:
                 rep.note = "press unreachable"
         if felt is None:
