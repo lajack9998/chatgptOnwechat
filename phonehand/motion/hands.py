@@ -30,9 +30,12 @@ class TapReport:
 
 class _ContactWatch:
     """Counts fingertip contact episodes from the FSR at every control step: one starts at >= 0.2 N and ends
-    only after the force has stayed below 0.03 N for two steps (40 ms), so the force wavering while the pad
-    stays on the glass is not counted.  A tap must be one episode; a second one means the finger came off
-    the glass and touched it again."""
+    only after the force has stayed below 0.03 N for LOW_STEPS steps (100 ms).  A capacitive screen keeps the
+    touch until the pad is ~0.4 mm off the glass; with the finger holding still, only the hand-held phone's
+    own sway can open that gap, and at its few mm/s that takes ~100 ms - a shorter drop-out of a light press
+    is the phone swaying under a pad that never left the glass, not a second touch.  A tap must be one
+    episode; a second one means the finger came off the glass and touched it again."""
+    LOW_STEPS = 5
 
     def __init__(self, robot):
         self.robot, self.n, self.on, self.peak, self.low = robot, 0, False, 0.0, 0
@@ -49,7 +52,7 @@ class _ContactWatch:
                     self.on, self.n, self.low = True, self.n + 1, 0
                 elif self.on:
                     self.low = self.low + 1 if f < 0.03 else 0
-                    if self.low >= 2:
+                    if self.low >= self.LOW_STEPS:
                         self.on = False
                 return r
             self.robot.step = step
