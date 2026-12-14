@@ -134,6 +134,17 @@ def score_step(action, touches: List[tuple]) -> Dict:
     return out
 
 
+def _why(task_result: Dict) -> Dict:
+    """A failed task in brief: how it ended and the hand's notes on the steps that went wrong."""
+    bad = []
+    for i, (d, sc) in enumerate(zip(task_result["steps_detail"], task_result["step_scores"])):
+        if not d.get("ok", True) or sc.get("stray"):
+            a = d.get("action", {})
+            bad.append(f"{i}:{a.get('action')}({a.get('x')},{a.get('y')}) ok={d.get('ok')} stray={sc.get('stray')} "
+                       f"note={d.get('note', '')!s:.80}")
+    return {"steps": task_result["steps"], "agent_done": task_result["agent_done"], "bad_steps": bad[-8:]}
+
+
 def _contact_stats(results) -> Dict:
     """Glass contact time per gesture kind (s): a person's tap rests ~0.05-0.2 s, a long press >= 0.5 s."""
     by: Dict[str, list] = {}
@@ -331,7 +342,8 @@ def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
            "tap_err_max_mm": float(np.max(errs)) if errs else None,
            "contact_s": _contact_stats([t for r in runs for t in r["results"]]),
            "per_seed": [{k: r[k] for k in ("seed", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",
-                                           "tap_err_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]]}
+                                           "tap_err_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]],
+                                                                  "why": [_why(t) for t in r["results"] if not t["success"]]}
                         for r in runs]}
     return out
 

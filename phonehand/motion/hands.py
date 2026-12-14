@@ -17,6 +17,11 @@ from ..model import scene as SC
 from ..vision import tracking as TR
 from .planner import HOVER, PRESS, TRAVEL, Planner
 
+# how far below where the eyes expect the glass a guarded press may go looking for it (it stops at TOUCH_N on
+# the fingertip FSR, so this only matters when the glass is not where it was seen: the hand-held phone drifts
+# ~0.5-1 mm in the moment between the last look and the touch, and the eyes' height is good to ~0.5 mm)
+PRESS_DEPTH = 3.0
+
 
 @dataclass
 class TapReport:
@@ -170,7 +175,7 @@ class Hands:
     SLOW_FROM = 3.0         # mm above the expected glass where the slow, force-guarded part begins
     F_HOLD = (0.4, 1.2)     # N: contact force kept while the finger rests on the glass (tap dwell, long press)
 
-    def _press(self, cu: float, cv: float, depth_mm: float = 1.5, T: float = 0.2, plan=None) -> Optional[bool]:
+    def _press(self, cu: float, cv: float, depth_mm: float = PRESS_DEPTH, T: float = 0.2, plan=None) -> Optional[bool]:
         """Guarded press, as a finger feels the glass: move down along the screen normal toward `depth_mm`
         below where the glass is expected (never further, so a dead sensor cannot drive the finger hard into
         the screen) and stop as soon as the fingertip FSR reads TOUCH_N.  The approach is quick down to
@@ -229,7 +234,7 @@ class Hands:
         # the fist's glass margin is kept from where the glass truly is (when the pad is truly higher)
         self.planner.glass_shift = max(0.0, float(v))
 
-    def _press_plan(self, cu: float, cv: float, depth_mm: float = 1.5, T: float = 0.2):
+    def _press_plan(self, cu: float, cv: float, depth_mm: float = PRESS_DEPTH, T: float = 0.2):
         """The guarded press as joint paths (fast leg, slow leg) from the current posture, or None when that
         posture cannot continue straight down to the glass (it would have to flip on the way)."""
         dn = getattr(self, "_dn", 0.0)
@@ -253,7 +258,7 @@ class Hands:
             return fast, slow
         return None
 
-    def _repose_for_press(self, cu: float, cv: float, depth_mm: float = 1.5):
+    def _repose_for_press(self, cu: float, cv: float, depth_mm: float = PRESS_DEPTH):
         """The finger is over the spot but its posture cannot go on straight down to the glass (a joint limit
         or the fist's clearance on the way: it would have to flip).  Choose the posture from the bottom
         instead - one that presses (cu, cv) and lifts straight up from there - lift the pad straight up, change
@@ -656,6 +661,10 @@ class Hands:
                     # joints' error is not the same at the next spot)
                     n_cmd = self.APPROACH - self._dn
                 if not self.goto(cu, cv, n_cmd, T=0.15):
+                    # the finger cannot get to the corrected aim from here: never press from somewhere else
+                    # (a slanted press can brush the glass twice) - lift off and report; the brain tries again
+                    rep.ok, rep.note = False, "re-aim unreachable"
+                    self._release()
                     return cu, cv
         return cu, cv
 
@@ -807,6 +816,12 @@ class Hands:
         du, dv = cu - u0, cv - v0                       # keep the measured correction along the stroke
         self._brace(0.2 + T + 0.15)
         felt = self._press(cu, cv) if rep.ok else None
+        if felt is None and rep.ok:
+            plan = self._repose_for_press(cu, cv)
+            if plan is not None:
+                felt = self._press(cu, cv, plan=plan)
+            if felt is None:
+                rep.note = "press unreachable"
         if felt is None:
             rep.ok = False
             return rep

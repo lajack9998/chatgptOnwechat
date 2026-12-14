@@ -263,6 +263,7 @@ class LiveHold:
         self.step_deg = np.array([SERVO_STEP_DEG[n] for n in JOINTS4])
         self.zi = np.zeros((4, 2))
         self.env, self.env_tgt = 1.0, 1.0
+        self.reo_now = np.zeros(4)                    # re-orientation actually commanded (held while braced)
         self._pres = (np.zeros(4), np.zeros(4), 0.0, 1.0)     # presentation move: from, to, t0, T
         self.braces: List[Tuple[float, float]] = []
         self.x, self.v = 0.0, 0.0                     # tap dip along -normal (mm) and its rate
@@ -342,10 +343,15 @@ class LiveHold:
         a_env = 1.0 - math.exp(-2 * math.pi * 3.0 * dt)
         while self.i < int(round(t_to * fs)):
             t = self.t
-            self.env_tgt = p.brace_factor if any(a <= t < b for a, b in self.braces) else 1.0
+            braced = any(a <= t < b for a, b in self.braces)
+            self.env_tgt = p.brace_factor if braced else 1.0
             self.env += a_env * (self.env_tgt - self.env)
             sway, reo, trem = self._layers(self.i)
-            cmd = self.posture + reo + self.env * sway + self.presentation_now()
+            # a person does not turn the screen while the other hand is about to touch it: a re-orientation
+            # due then waits until the touch is over, and is caught up smoothly afterwards
+            if not braced:
+                self.reo_now = reo if self.i == 0 else self.reo_now + a_env * (reo - self.reo_now)
+            cmd = self.posture + self.reo_now + self.env * sway + self.presentation_now()
             qz = np.round(cmd / self.step_deg) * self.step_deg
             if self.i == 0:                           # the servos start settled at the first set-point
                 self.zi = np.outer(qz, signal.lfilter_zi(self.sb, self.sa))
