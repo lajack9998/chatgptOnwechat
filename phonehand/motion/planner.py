@@ -54,10 +54,22 @@ class Planner:
         # the pad orientation only matters near the glass; in transit the finger may point anywhere
         # (ramped with the height so that the solution does not jump between postures on the way down)
         max_n = MAX_NORMAL + (85.0 - MAX_NORMAL) * float(np.clip((n - HOVER) / (TRAVEL - HOVER), 0.0, 1.0))
-        r = solve_pad_ik(lambda q: SC.right_index_fk(sc, q), (sd + self.seeds)[0], lo, hi, tgt, sc.screen_normal(),
+        fk = lambda q: SC.right_index_fk(sc, q)
+        r = solve_pad_ik(fk, (sd + self.seeds)[0], lo, hi, tgt, sc.screen_normal(),
                          max_normal_deg=max_n, seeds=(sd + self.seeds)[1:], tol_mm=0.3,
                          q_ref=Q_COMFORT, w_ref=0.08,
                          extra=lambda q: SC.right_clearance(sc, q))
+        if r.ok:
+            # the clearance penalty is flat inside the margin, so the solution may sit right at it: near the
+            # holding hand look for a posture with HANDS_COMFORT mm more room, and keep it if there is one
+            wide = SC.HANDS_MARGIN + SC.HANDS_COMFORT
+            g = SC.N_GLASS_TERMS
+            if np.max(np.asarray(SC.right_clearance(sc, r.q, hands_margin=wide), float)[g:]) > 0.05:
+                rc = solve_pad_ik(fk, r.q, lo, hi, tgt, sc.screen_normal(), max_normal_deg=max_n,
+                                  seeds=(sd + self.seeds)[:3], tol_mm=0.3, q_ref=Q_COMFORT, w_ref=0.08,
+                                  extra=lambda q: SC.right_clearance(sc, q, hands_margin=wide))
+                if rc.ok:
+                    return rc
         return r
 
     def _clearance(self, q: np.ndarray, glass_margin: float) -> np.ndarray:

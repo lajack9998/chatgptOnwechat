@@ -93,6 +93,8 @@ class Hands:
         self.eyes, self.cams = eyes, eye_cams
         self.visual_servo, self.max_corr = visual_servo, max_corrections
         self._aim_bias: List[Tuple[float, float, np.ndarray, tuple]] = []   # (u, v, seen - commanded, presentation)
+        from ..model.charger import DOCK_PHI
+        self._grasp_phi = DOCK_PHI          # how the cable head sits in the pinch (set at each grasp)
         self.scene = scene
         self.planner = Planner(scene, dt)
         self.q = robot.measured_q7()
@@ -642,6 +644,7 @@ class Hands:
                 self.scene = self.scene.with_phone(T)
                 self.planner.scene = self.scene
                 e = replace(e, pad_phone=e.pad_phone + (believed - self.planner.pad_unv(self.q)))
+            self._believed_at_look = np.asarray(believed, float)
             if abs(e.pad_phone[2] - expect_n) < tol:
                 # where the eyes see the pad vs where the joints say it is (servo zero errors, smooth over the
                 # screen): remembered per place, as a person knows how their aim is off
@@ -854,22 +857,30 @@ class Hands:
             return
         from . import motor_map as MM
         cur = np.asarray(getattr(self, "_presented", np.zeros(4)), float)
-        if self.planner.ik(u, v, PRESS).ok:
+        ok_here, comfy_here = self._press_fit(u, v)
+        if comfy_here:
             return
         mm = MM.for_scene(self.scene)
         cands = [mm.presentation(u, v)] + [np.zeros(4)] + [np.array(c) for c in MM.PRESENT_CANDIDATES[:40]]
         T_meas = self.scene.phone_world()
         T_unpresented = T_meas @ np.linalg.inv(self._presentation_delta(cur))
         saved = self.planner.scene
+        c_ok = None
         try:
             for c in cands:
                 if np.max(np.abs(c - cur)) < 0.5:
                     continue
                 self.planner.scene = self.scene.with_phone(T_unpresented @ self._presentation_delta(c))
-                if self.planner.ik(u, v, PRESS).ok:
+                ok, comfy = self._press_fit(u, v)
+                if comfy:
                     break
+                if ok and c_ok is None:
+                    c_ok = c
             else:
-                return
+                # nothing comfortable: present only if the press cannot be made where the phone is
+                if ok_here or c_ok is None:
+                    return
+                c = c_ok
         finally:
             self.planner.scene = saved
         if not self._clear_for_presentation(T_unpresented, cur, c):
@@ -883,6 +894,16 @@ class Hands:
         f(cur, 0.6)
         self._settle(0.7)
         self.update_phone()
+
+    def _press_fit(self, u: float, v: float) -> Tuple[bool, bool]:
+        """(the press posture at (u, v) exists, and it keeps HANDS_COMFORT mm more than the planning margin from the
+        holding hand).  A posture only just inside the margin is lost as soon as the hand-held phone sways a
+        little, so a person would rather have the phone tilted toward the finger."""
+        r = self.planner.ik(u, v, PRESS)
+        if not r.ok:
+            return False, False
+        c = SC.right_clearance(self.planner.scene, r.q, hands_margin=SC.HANDS_MARGIN + SC.HANDS_COMFORT)
+        return True, bool(np.max(np.asarray(c, float)) <= 0.05)
 
     def _presentation_clear(self, q: np.ndarray, T_unpresented: np.ndarray, cur, c) -> bool:
         """The glass moves when the holding hand presents the phone: the finger held where it is must stay
@@ -1121,7 +1142,8 @@ class Hands:
         return self.tap(u, v)
 
     # ------------------------------------------------------------------ charging cable (pinch grasp)
-    def _head_line(self, q4: np.ndarray, p0, p1, axis, phi: float, T: float) -> Optional[List[np.ndarray]]:
+    def _head_line(self, q4: np.ndarray, p0, p1, axis, phi: float, T: float,
+                   axis_dead: Optional[float] = None) -> Optional[List[np.ndarray]]:
         """Straight line of the cable head face p0 -> p1 (world) with its axis along `axis`."""
         from ..model import charger as CH
         k = max(2, int(round(T / self.dt)))
@@ -1130,7 +1152,8 @@ class Hands:
         for i in range(1, k + 1):
             s_ = i / k
             b = 10 * s_ ** 3 - 15 * s_ ** 4 + 6 * s_ ** 5
-            r = CH.solve_head(self.scene, p0 + (p1 - p0) * b, axis, phi=phi, seeds=[q], left_pts=self._left_pts())
+            r = CH.solve_head(self.scene, p0 + (p1 - p0) * b, axis, phi=phi, seeds=[q], left_pts=self._left_pts(),
+                              axis_dead=axis_dead)
             if not r.ok or np.max(np.abs(r.q4 - q)) > 8.0:
                 return None
             q = r.q4
@@ -1177,7 +1200,65 @@ class Hands:
         return CH.solve_head(self.scene, target, axis, phi=phi, seeds=[np.asarray(self.q)[:4]],
                              left_pts=self._left_pts())
 
+    def _glance_port(self) -> None:
+        """Before the hand takes up the cable: hover the free fingertip over the bottom of the screen, next to
+        the port, and see where it really is against the phone (both in the same frames, as for a tap).  The
+        difference to where the joints and the phone estimate put it is the hand-to-phone error there: mostly
+        the phone pose seen from the eyes, whose error grows toward the bottom edge, plus the arm's own aim
+        error.  The port targets are shifted by it (self._port_b, phone frame)."""
+        self._port_b = np.zeros(3)
+        self._port_seen = False
+        n = HOVER + 4.0
+        for u, v in ((0.0, -P.PHONE.screen[1] / 2 + 6.0), (8.0, -P.PHONE.screen[1] / 2 + 10.0),
+                     (-8.0, -P.PHONE.screen[1] / 2 + 10.0)):
+            if not self.goto(u, v, n):
+                continue
+            e = self._measure_reliable(n, 12.0)
+            if e is None:
+                continue
+            # seen - believed, both relative to the phone as it is believed now (_measure_reliable refreshed it)
+            self._port_b = np.asarray(e.pad_phone, float) - self._believed_at_look
+            self._port_seen = True
+            break
+        self.park()
+
+    def _port_targets(self):
+        """(pre, seat, axis) of the port as the hand must aim for it: the phone estimate, corrected by the
+        hand-to-phone error the eyes measured next to it (_glance_port)."""
+        from ..model import charger as CH
+        pre, seat, ax = CH.plug_approach(self.scene)
+        d = -self.scene.phone_world()[:3, :3] @ getattr(self, "_port_b", np.zeros(3))
+        return pre + d, seat + d, ax
+
+    def _grasp_reach(self, pre, seat, ax, rep: TapReport, what: str) -> bool:
+        """Bring the open pinch onto a cable head lying at a known place (face at `seat`, axis `ax`: its dock,
+        or the port it is on): solve the closing posture first with the grasp angle free and the head's axis
+        met exactly (the sleeve's flag must end up between the pads), then come in along the head's axis from
+        `pre` in that grasp.  The grasp angle is kept (self._grasp_phi): it is how the head sits in the hand
+        until it is let go."""
+        from ..model import charger as CH
+        q0 = np.asarray(self.q)[:4]
+        close = CH.solve_head(self.scene, seat, ax, phi=None, seeds=[q0], left_pts=self._left_pts(), axis_dead=0.0,
+                              phi_seed=self._grasp_phi)
+        if not close.ok or close.axis_err_deg > 1.0:
+            rep.ok, rep.note = False, f"{what} unreachable"
+            return False
+        phi = float(close.phi)
+        g = CH.solve_head(self.scene, pre, ax, phi=phi, seeds=[close.q4, q0], left_pts=self._left_pts())
+        if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
+            rep.ok, rep.note = False, f"{what} unreachable"
+            return False
+        leg = self._head_line(self.q[:4], pre, seat, ax, phi, 0.5, axis_dead=0.0)
+        if leg is None:
+            rep.ok, rep.note = False, f"{what} path unreachable"
+            return False
+        self._run(leg)
+        self._grasp_phi = phi
+        return True
+
     PINCH_TRIES = 3
+    FUMBLE_MM = 2.0          # aim shift of a re-try after the pinch closed on nothing (pads hold within 2.5 mm)
+    FUMBLE_DIRS = tuple((math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 45))
 
     def _holding(self) -> bool:
         f = getattr(self.robot, "pinch_holding", None)
@@ -1201,42 +1282,51 @@ class Hands:
         rep = TapReport((0.0, -P.PHONE.body[1] / 2))
         self.park()
         self._unpresent()
+        self._glance_port()
         if not self._dock_pick(rep):
             self._finish_pinch()
             return rep
         self.update_phone()
         self._brace(4.0)
-        pre, seat, ax = CH.plug_approach(self.scene)
-        g = self._head_goal(pre, ax, CH.DOCK_PHI)
+        pre, seat, ax = self._port_targets()
+        g = self._head_goal(pre, ax, self._grasp_phi)
         if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
             rep.ok, rep.note = False, "port approach unreachable"
             return self._give_back(rep)
         # one more look at the phone (it is hand-held and moves), then straight in along the port axis
         self.update_phone()
-        pre, seat, ax = CH.plug_approach(self.scene)
-        leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, CH.DOCK_PHI, 0.6)
+        pre, seat, ax = self._port_targets()
+        leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, self._grasp_phi, 0.6)
         if leg is None:
             rep.ok, rep.note = False, "insertion path unreachable"
             return self._give_back(rep)
         for k in range(self.PINCH_TRIES):
             self._run(leg)
             self._settle(0.2)
-            if self._magnet_caught(seat, ax):
+            cur = seat + 0.5 * ax                               # where the insertion stroke ended
+            if self._magnet_caught(cur, ax):
                 break
+            cur = cur - self._tug_drawn * ax                    # where the tug test left the head
+            # not on: feel for it, sliding the face over the port until the magnet clicks
+            hit = self._feel_for_port(cur, seat, ax)
+            if hit is not None and self._magnet_caught(hit, ax):
+                cur = hit
+                break
+            cur = self._head_cur
             # the magnet did not take it: draw the head back out along the port, look again and try again
-            here = seat + (0.5 - self._tug_drawn) * ax          # where the tug test left the head
-            back = self._head_line(self.q[:4], here, pre, ax, CH.DOCK_PHI, 0.4)
+            here = cur
+            back = self._head_line(self.q[:4], here, pre, ax, self._grasp_phi, 0.4)
             if back is not None:
                 self._run(back)
             self.update_phone()
-            pre, seat, ax = CH.plug_approach(self.scene)
-            leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, CH.DOCK_PHI, 0.6)
+            pre, seat, ax = self._port_targets()
+            leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, self._grasp_phi, 0.6)
             if leg is None or k == self.PINCH_TRIES - 1:
                 # never let go of a cable that is not on the phone: it goes back in its dock
                 rep.ok, rep.note = False, "magnet did not catch"
                 return self._give_back(rep)
         self._set_thumb(CH.RELEASE_THUMB)                         # let go: the magnet keeps it
-        back = self._head_line(self.q[:4], seat, pre, ax, CH.DOCK_PHI, 0.4)
+        back = self._head_line(self.q[:4], cur, pre + (cur - seat), ax, self._grasp_phi, 0.4)
         if back is not None:
             self._run(back)
         self._finish_pinch()
@@ -1246,7 +1336,48 @@ class Hands:
     TUG_MAX_MM = 6.0        # longest draw-back: the stroke may have pushed on past where the magnet took the head
     TUG_N = 0.4             # felt pull that means the magnet holds the head
 
-    def _magnet_caught(self, seat: np.ndarray, ax: np.ndarray) -> bool:
+    SEARCH_R = (4.5, 3.0)   # half-widths of the feel-for-it search over the port: along the bottom edge, across it
+    SEARCH_PITCH = 2.4      # mm per turn of the spiral: under twice the 1.5 mm capture radius, so no gaps
+    SEARCH_STEP = 0.6       # mm per move, a felt-for click checked after each
+    SLIDE_MM_S = 15.0       # sliding speed (a person's slow fiddling)
+
+    def _feel_for_port(self, cur: np.ndarray, seat: np.ndarray, ax: np.ndarray) -> Optional[np.ndarray]:
+        """Search by feel, as a person finds a magnetic plug without looking closely: hold the face just short
+        of the port and slide it round an outward spiral over the port until the magnet clicks (felt through
+        the pinch: the thumb servo's load transient).  Returns where the head was when the click came (its
+        believed position), or None; self._head_cur is where the head was left."""
+        self._head_cur = np.asarray(cur, float)
+        felt = getattr(self.robot, "pinch_felt_snap", None)
+        if felt is None:
+            return None
+        felt()                                                  # forget anything earlier
+        e1 = self.scene.phone_world()[:3, 0]
+        e1 = e1 - ax * (e1 @ ax)
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(ax, e1)
+        h0 = np.asarray(seat, float) - 0.5 * ax                 # face 0.5 mm short of the tip
+        pts = [h0]
+        th, squash = 0.0, self.SEARCH_R[1] / self.SEARCH_R[0]
+        while True:
+            rho = 0.6 + self.SEARCH_PITCH * th / (2 * math.pi)
+            if rho > self.SEARCH_R[0]:
+                break
+            pts.append(h0 + rho * (math.cos(th) * e1 + squash * math.sin(th) * e2))
+            th += self.SEARCH_STEP / rho
+        a = self._head_cur
+        for b in pts:
+            T = max(0.04, float(np.linalg.norm(b - a)) / self.SLIDE_MM_S)
+            seg = self._head_line(self.q[:4], a, b, ax, self._grasp_phi, T)
+            if seg is None:
+                continue
+            self._run(seg)
+            a = b
+            self._head_cur = a
+            if felt():
+                return a
+        return None
+
+    def _magnet_caught(self, start: np.ndarray, ax: np.ndarray) -> bool:
         """Tug test, as a person feels the magnetic plug hold: with the pinch still closed draw the head back
         along the port a little at a time until the pinch feels the magnet pulling (it took the head somewhere
         along the stroke, and the stroke may have pushed on past that point - the head slides in the soft pads),
@@ -1257,12 +1388,12 @@ class Hands:
         f = getattr(self.robot, "pinch_pull_n", None)
         if f is None:
             return True
-        start = seat + 0.5 * ax                       # where the insertion stroke ended
+        start = np.asarray(start, float)              # where the head is now (end of the insertion stroke)
         drawn, felt = 0.0, 0.0
         self._tug_drawn = 0.0
         while drawn < self.TUG_MAX_MM - 1e-6:
             nxt = min(drawn + self.TUG_STEP_MM, self.TUG_MAX_MM)
-            seg = self._head_line(self.q[:4], start - drawn * ax, start - nxt * ax, ax, CH.DOCK_PHI, 0.06)
+            seg = self._head_line(self.q[:4], start - drawn * ax, start - nxt * ax, ax, self._grasp_phi, 0.06)
             if seg is None:
                 break
             self._run(seg)
@@ -1275,7 +1406,7 @@ class Hands:
         if felt < self.TUG_N:
             return False
         self._tug_drawn = 0.0
-        home = self._head_line(self.q[:4], start - drawn * ax, start, ax, CH.DOCK_PHI, 0.2)
+        home = self._head_line(self.q[:4], start - drawn * ax, start, ax, self._grasp_phi, 0.2)
         if home is not None:
             self._run(home)
         return True
@@ -1283,35 +1414,39 @@ class Hands:
     @_engaged
     def unplug_charger(self) -> TapReport:
         """Pinch the cable head on the phone, pull it off along the port axis and put it back in the dock.
-        The pinch is checked by feel (thumb servo); a miss is retried from a fresh look at the phone."""
+        The port is aimed at with the hand-to-phone error the eyes measured next to it (_glance_port); the pinch
+        is checked by feel (thumb servo), and a miss is retried from a fresh look at the phone with the aim
+        shifted 2 mm round the first one, as a person feels about for the plug."""
         from ..model import charger as CH
         rep = TapReport((0.0, -P.PHONE.body[1] / 2))
         self.park()
         self._unpresent()
+        self._glance_port()
         self._brace(4.0)
         held = False
-        for k in range(self.PINCH_TRIES):
+        for k in range(1 + len(self.FUMBLE_DIRS)):
             self.update_phone()
-            pre, seat, ax = CH.plug_approach(self.scene)
-            g = self._head_goal(pre, ax, CH.DOCK_PHI)
+            pre, seat, ax = self._port_targets()
+            if k:
+                # closed on nothing: shift the aim a little and feel again, round the first aim in the plane of
+                # the pad faces (the sleeve flag missed the pads along them, which way is not felt)
+                a_w = CH.right_palm(self.scene, self.q[:4])[:3, :3] @ CH.pinch_axis_in_palm()
+                u1 = ax - a_w * (ax @ a_w)
+                u1 /= np.linalg.norm(u1)
+                u2 = np.cross(a_w, u1)
+                c, s_ = self.FUMBLE_DIRS[k - 1]
+                d = self.FUMBLE_MM * (c * u1 + s_ * u2)
+                pre, seat = pre + d, seat + d
             self._set_thumb(CH.RELEASE_THUMB)
-            if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
-                rep.ok, rep.note = False, "port approach unreachable"
+            if not self._grasp_reach(pre, seat, ax, rep, "port approach"):
                 break
-            self.update_phone()
-            pre, seat, ax = CH.plug_approach(self.scene)
-            leg = self._head_line(self.q[:4], pre, seat, ax, CH.DOCK_PHI, 0.5)
-            if leg is None:
-                rep.ok, rep.note = False, "port path unreachable"
-                break
-            self._run(leg)
             self._set_thumb(CH.PINCH_THUMB)
             if self._holding():
                 held = True
                 break
             # closed on nothing: open, back out along the port axis and look again
             self._set_thumb(CH.RELEASE_THUMB)
-            back = self._head_line(self.q[:4], seat, pre, ax, CH.DOCK_PHI, 0.3)
+            back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.3, axis_dead=0.0)
             if back is not None:
                 self._run(back)
             rep.note = f"pinch missed the cable head ({k + 1}x)"
@@ -1322,7 +1457,7 @@ class Hands:
             self._set_thumb(CH.RELEASE_THUMB)
             self._finish_pinch()
             return rep
-        out = self._head_line(self.q[:4], seat, pre, ax, CH.DOCK_PHI, 0.5)     # the pull breaks it away
+        out = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.5, axis_dead=0.0)   # the pull breaks it away
         if out is None:
             rep.ok, rep.note = False, "pull path unreachable"
             self._set_thumb(CH.RELEASE_THUMB)
@@ -1353,25 +1488,20 @@ class Hands:
         from ..model import charger as CH
         pre, seat, ax = CH.dock_targets()
         self._set_thumb(CH.RELEASE_THUMB)
-        g = self._head_goal(pre, ax, CH.DOCK_PHI)
-        if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
-            rep.ok, rep.note = False, "dock unreachable"
+        if not self._grasp_reach(pre, seat, ax, rep, "dock"):
             return False
-        leg = self._head_line(self.q[:4], pre, seat, ax, CH.DOCK_PHI, 0.5)
-        if leg is None:
-            rep.ok, rep.note = False, "dock path unreachable"
-            return False
-        self._run(leg)
         self._set_thumb(CH.PINCH_THUMB)
         if not self._holding():
             self._set_thumb(CH.RELEASE_THUMB)
-            back = self._head_line(self.q[:4], seat, pre, ax, CH.DOCK_PHI, 0.3)
+            back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.3, axis_dead=0.0)
             if back is not None:
                 self._run(back)
             rep.ok, rep.note = False, "pinch missed the cable in the dock"
             return False
-        out = self._head_line(self.q[:4], seat, pre, ax, CH.DOCK_PHI, 0.5)
+        # out along the head's axis in the same exact grasp posture the pinch closed in
+        out = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.5, axis_dead=0.0)
         if out is None:
+            self._set_thumb(CH.RELEASE_THUMB)            # leave it in its dock rather than drop it
             rep.ok, rep.note = False, "dock exit unreachable"
             return False
         self._run(out)
@@ -1380,17 +1510,17 @@ class Hands:
     def _dock_place(self, rep: TapReport) -> bool:
         from ..model import charger as CH
         pre, seat, ax = CH.dock_targets()
-        g = self._head_goal(pre, ax, CH.DOCK_PHI)
+        g = self._head_goal(pre, ax, self._grasp_phi)
         if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
             rep.ok, rep.note = False, "dock unreachable"
             return False
-        leg = self._head_line(self.q[:4], pre, seat, ax, CH.DOCK_PHI, 0.5)
+        leg = self._head_line(self.q[:4], pre, seat, ax, self._grasp_phi, 0.5)
         if leg is None:
             rep.ok, rep.note = False, "dock path unreachable"
             return False
         self._run(leg)
         self._set_thumb(CH.RELEASE_THUMB)
-        back = self._head_line(self.q[:4], seat, pre, ax, CH.DOCK_PHI, 0.4)
+        back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.4)
         if back is not None:
             self._run(back)
         return True

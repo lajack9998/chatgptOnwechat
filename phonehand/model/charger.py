@@ -104,6 +104,11 @@ def head_in_palm(phi_deg: float, tilt_deg: Optional[float] = None) -> np.ndarray
     return T
 
 
+def pinch_axis_in_palm() -> np.ndarray:
+    """Unit pinch axis (thumb pad -> index pad) in the palm frame."""
+    return _PINCH[1].copy()
+
+
 def grip_point_in_head() -> np.ndarray:
     """The pinch point (between the pads) in the head frame: a fixed point of the printed sleeve."""
     H = head_in_palm(0.0)
@@ -197,15 +202,24 @@ def limits4():
 
 def solve_head(sc: SC.Scene, target: np.ndarray, axis: np.ndarray, phi: Optional[float] = None,
                seeds: Sequence[Sequence[float]] = (), axis_tol: float = 10.0, tol_mm: float = 0.5,
-               left_pts: Optional[np.ndarray] = None) -> HeadIK:
+               left_pts: Optional[np.ndarray] = None, axis_dead: Optional[float] = None,
+               phi_seed: Optional[float] = None) -> HeadIK:
     """Place the head face at `target` with its axis along `axis` (unit, world).  phi free (pick-up) or
-    fixed (the head is already in the hand)."""
+    fixed (the head is already in the hand).
+
+    The axis is free within `axis_dead` deg (default half of axis_tol): enough to put a head in the hand onto
+    the port or into the dock, which the magnet lines up.  To close the pinch on a head lying somewhere (dock
+    or port) pass axis_dead=0 with phi free: four arm joints plus the grasp angle meet the face position and
+    the axis exactly, so the sleeve's flag (23 mm behind the face) lies between the pads; a 5 deg axis slack
+    alone would put it ~2 mm off."""
     lo, hi = limits4()
     axis = axis / np.linalg.norm(axis)
     L = left_pts if left_pts is not None else left_hand_points(sc)
     free_phi = phi is None
     lo_x = np.r_[lo, -180.0] if free_phi else lo
     hi_x = np.r_[hi, 180.0] if free_phi else hi
+
+    dead = 0.5 * axis_tol if axis_dead is None else axis_dead
 
     def unpack(x):
         return (x[:4], x[4]) if free_phi else (x, phi)
@@ -215,7 +229,7 @@ def solve_head(sc: SC.Scene, target: np.ndarray, axis: np.ndarray, phi: Optional
         H = head_world(sc, q4, ph)
         r = list(H[:3, 3] - target)
         ang = math.degrees(math.acos(np.clip(H[:3, 2] @ axis, -1, 1)))
-        r.append(0.5 * max(0.0, ang - 0.5 * axis_tol))
+        r.append(0.5 * max(0.0, ang - dead))
         r.extend(list(0.5 * clearance_pen(sc, q4, L, margin=3.0)))     # keep a 3 mm safety margin
         r.extend(list(0.01 * (np.asarray(q4) - np.array([0, 0, 10.0, 0]))))
         return np.array(r)
@@ -224,7 +238,7 @@ def solve_head(sc: SC.Scene, target: np.ndarray, axis: np.ndarray, phi: Optional
     base = [np.zeros(4), np.array([0, 0, 30.0, 0]), np.array([10.0, 10, 20, 10]), np.array([-10.0, -10, 0, -10]),
             np.array([-20.0, 15, 40, 15]), np.array([20.0, -15, -20, -10])]
     starts = [np.asarray(s, float) for s in seeds] + base
-    phis = [0.0, 90.0, -90.0, 180.0] if free_phi else [phi]
+    phis = ([phi_seed] if phi_seed is not None else []) + [0.0, 90.0, -90.0, 180.0] if free_phi else [phi]
     for s in starts:
         for p0 in phis:
             x0 = np.r_[np.clip(s, lo + 1e-6, hi - 1e-6), p0] if free_phi else np.clip(s, lo + 1e-6, hi - 1e-6)

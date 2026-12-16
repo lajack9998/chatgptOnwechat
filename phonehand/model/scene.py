@@ -287,6 +287,8 @@ N_GLASS_TERMS = len(PALM_PROBES) + 12 + 2      # right_clearance: glass terms fi
 
 HANDS_MARGIN = 3.0     # mm kept between the two hands' flesh when planning (the hand-held phone moves ~1-2 mm
                        # between looks); 0 to measure true contact (sim/robot.py)
+HANDS_COMFORT = 1.5    # more than that, where a posture allows it (motion/planner.py ik): a press posture only
+                       # just inside the margin is lost as soon as the eyes' re-aim moves it a mm or two
 
 
 def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_MARGIN) -> np.ndarray:

@@ -4,16 +4,16 @@
   "base_pitch": -6.9,
   "range": [
    -35.0,
-   35.0
+   22.5
   ],
   "free_interval": [
    -40.0,
    25.0
   ],
-  "range_ok": false,
+  "range_ok": true,
   "static_overlaps": [],
-  "max_yaw_mesh": 9.66,
-  "max_pitch_mesh_in_range": 400.12
+  "max_yaw_mesh": 0.29,
+  "max_pitch_mesh_in_range": 1.21
  },
  "left": {
   "side": "left",
@@ -28,7 +28,7 @@
   ],
   "range_ok": true,
   "static_overlaps": [],
-  "max_yaw_mesh": 9.66,
+  "max_yaw_mesh": 0.29,
   "max_pitch_mesh_in_range": 0.57
  }
 }

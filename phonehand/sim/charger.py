@@ -34,6 +34,7 @@ class CableSim:
     _dropped: Optional[np.ndarray] = None
     T_port_head: np.ndarray = field(default_factory=lambda: np.eye(4))   # roll of the head about the port axis
     _rearm: bool = True                            # capture possible (False right after a break-away)
+    snapped: bool = False                          # a capture since the hand last felt for one
 
     def head_pose(self, arm) -> np.ndarray:
         if self.attached:                       # the magnet holds it on the port (the hand may hold it too)
@@ -62,7 +63,7 @@ class CableSim:
         H = self.head_pose(arm)
         Pm = arm.palm_world()
         want = Pm @ CH.head_in_palm(self._phi_guess(Pm, H))
-        # the sleeve must lie between the pads: pinch point within 2.5 mm across the pads' faces and the
+        # the sleeve must lie between the pads: pinch point within 2.5 mm along the pads' faces (3 mm in all) and the
         # head axis within 20 deg of the intended one (soft TPU pads and the sleeve flats centre it)
         g = CH.grip_point_in_head()
         mid_now = H[:3, :3] @ g + H[:3, 3]
@@ -72,12 +73,13 @@ class CableSim:
         off = np.linalg.norm(mid_now - mid_want)
         ang = math.degrees(math.acos(np.clip(H[:3, 2] @ want[:3, 2], -1, 1)))
         if off > 3.0 or np.linalg.norm(lateral) > 2.5 or ang > 20.0:
-            self.log.append(f"pinch missed the sleeve (offset {off:.1f} mm, {ang:.0f} deg)")
+            self.log.append(f"pinch missed the sleeve (offset {off:.1f} mm, along the pad faces {np.linalg.norm(lateral):.1f} mm, "
+                            f"{ang:.0f} deg)")
             return False
         self.T_palm_head = np.linalg.inv(Pm) @ H        # the grasp is wherever the sleeve actually was
         prev = self.state
         self.state = "held"
-        self.log.append(f"pinched the head ({prev}, offset {off:.1f} mm)")
+        self.log.append(f"pinched the head ({prev}, offset {off:.1f} mm, along the pad faces {np.linalg.norm(lateral):.1f} mm)")
         return True
 
     @staticmethod
@@ -145,6 +147,7 @@ class CableSim:
                 # pinch, so the grasp is now wherever the seated head is
                 self.T_palm_head = np.linalg.inv(arm.palm_world()) @ (port @ self.T_port_head)
                 arm.phone.set_power(True, t)
+                self.snapped = True
                 self.log.append(f"magnet captured (gap {d_axis:.1f} mm, lateral {lat:.1f} mm, {ang:.0f} deg)")
         else:
             # held and attached: pulling back loads the joint until it breaks away

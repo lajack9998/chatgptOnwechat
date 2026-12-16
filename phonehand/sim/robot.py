@@ -92,6 +92,15 @@ class SimRightArm:
         when they close on nothing.  Simulated by whether the pads actually hold the sleeve."""
         return self.cable is not None and self.cable.state == "held"
 
+    def pinch_felt_snap(self) -> bool:
+        """The click of the magnet taking the head, felt through the pinch: on the hardware a short load
+        transient on the thumb servo (present load register) as the head is yanked the last few mm through
+        the soft pads.  True once per capture since the last call."""
+        if self.cable is None:
+            return False
+        v, self.cable.snapped = self.cable.snapped, False
+        return bool(v)
+
     def pinch_pull_n(self) -> float:
         """What the pinch feels pulling the cable head along its axis (N): on the hardware the thumb servo's
         load reading (present load register) while the pads hold the sleeve.  Simulated from the cable model:
