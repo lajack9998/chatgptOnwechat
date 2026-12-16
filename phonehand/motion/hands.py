@@ -1838,6 +1838,8 @@ class Hands:
             return False
         leg = self._head_line(self.q[:4], pre, seat, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
         if leg is None:
+            leg = self._dock_line_back(pre, seat, ax)
+        if leg is None:
             rep.ok, rep.note = False, "dock path unreachable"
             return False
         self._run(leg)
@@ -1846,6 +1848,29 @@ class Hands:
         if back is not None:
             self._run(back)
         return True
+
+    def _dock_line_back(self, pre, seat, ax) -> Optional[List[np.ndarray]]:
+        """The line into the dock planned backwards, as for a tap (_down_from_goal): the arm posture that holds
+        the head seated first, then the straight line out of the dock from it; the arm goes to that line's top
+        and runs it in reverse.  The arm posture reached at the pre-dock point can be one whose straight line
+        ends against a joint limit just short of the seat (with a cable grasped at -108 deg after an unplug the
+        last 0.5 mm went astray), while another arm posture holds the seated head with room to spare.  None if
+        there is no such line, or no swept-clear way to its top."""
+        from ..model import charger as CH
+        seen = []
+        for seed in (np.asarray(self.q, float)[:4], None):
+            g = CH.solve_head(self.scene, seat, ax, phi=self._grasp_phi, seeds=[] if seed is None else [seed],
+                              left_pts=self._left_pts(), axis_dead=self._line_dead)
+            if not g.ok or any(np.max(np.abs(g.q4 - s_)) < 2.0 for s_ in seen):
+                continue
+            seen.append(g.q4)
+            out = self._head_line(g.q4, seat, pre, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
+            if out is None:
+                continue
+            if not self._joint_to(out[-1]):
+                continue
+            return [np.asarray(x) for x in out[-2::-1]] + [np.r_[g.q4, CH.PINCH_INDEX]]
+        return None
 
     def _finish_pinch(self) -> None:
         """Back to the tapping hand: thumb into the fist, index back to its rest curl, then park."""
