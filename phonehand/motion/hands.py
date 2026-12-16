@@ -460,13 +460,11 @@ class Hands:
             if not r.ok:
                 return False
             traj = self.planner.move(self.q, r.q, T or self.planner.travel_time(self.q, r.q))
-            wide = SC.HANDS_TRANSIT
-            tol = np.maximum(0.5, np.maximum(SC.right_clearance(self.scene, self.q, hands_margin=wide),
-                                             SC.right_clearance(self.scene, r.q, hands_margin=wide)) + 0.05)
+            tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q), float) + 0.05)
             for q in traj[:-1]:
                 pu, pv, pn = self.planner.pad_unv(q)
                 if (abs(pu) < Wp / 2 + 3 and abs(pv) < Hp / 2 + 3 and pn < 5.0) \
-                        or np.any(np.asarray(SC.right_clearance(self.scene, q, hands_margin=wide)) > tol):
+                        or np.any(np.asarray(SC.right_clearance(self.scene, q)) > tol):
                     traj = self.planner.transit(self.q, (u, v, n), min_clear=5.0, prefer=r.q)
                     break
             if traj is None:
@@ -531,17 +529,15 @@ class Hands:
         if there is none."""
         pl = self.planner
         p0 = pl.pad_unv(self.q)
-        wide = SC.HANDS_TRANSIT
-        tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q, hands_margin=wide), float) + 0.05)
+        tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q), float) + 0.05)
         for dh in (8.0, 15.0, 25.0):
             for seed in [None] + pl.map_seeds(p0[0], p0[1], k=2):
                 g = pl.ik(p0[0], p0[1], p0[2] + dh, seed)
                 if not g.ok:
                     continue
                 traj = pl.move(self.q, g.q, pl.travel_time(self.q, g.q, 90.0))
-                tol_g = np.maximum(tol, np.asarray(SC.right_clearance(self.scene, g.q, hands_margin=wide), float) + 0.05)
                 if all(pl.pad_unv(q)[2] >= p0[2] - 0.3 and math.hypot(*(pl.pad_unv(q)[:2] - p0[:2])) <= 3.0
-                       and np.all(np.asarray(SC.right_clearance(self.scene, q, hands_margin=wide)) <= tol_g) for q in traj):
+                       and np.all(np.asarray(SC.right_clearance(self.scene, q)) <= tol) for q in traj):
                     return traj
         return None
 
@@ -557,8 +553,7 @@ class Hands:
         lo, hi = SC.right_index_limits()
         q = np.asarray(self.q, float)
         p0 = pl.pad_unv(q)
-        wide = SC.HANDS_TRANSIT
-        tol = np.maximum(0.5, np.array(SC.right_clearance(sc, q, hands_margin=wide), float) + 0.05)
+        tol = np.maximum(0.5, np.array(SC.right_clearance(sc, q), float) + 0.05)
         ring = [(0.0, 0.0)] + [(math.cos(a), math.sin(a)) for a in np.radians(np.arange(0, 360, 45))]
         path, cur = [], p0.copy()
         while cur[2] < p0[2] + rise:
@@ -571,7 +566,7 @@ class Hands:
                     r = solve_pad_ik(lambda x: SC.right_index_fk(sc, x), q, lo, hi, sc.screen_point(tu, tv, cur[2] + step),
                                      sc.screen_normal(), max_normal_deg=85.0, tol_mm=0.3, extra=extra)
                     if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG and \
-                            np.all(np.asarray(SC.right_clearance(sc, r.q, hands_margin=wide)) <= tol):
+                            np.all(np.asarray(SC.right_clearance(sc, r.q)) <= tol):
                         nxt = r.q
                         break
                 if nxt is not None:

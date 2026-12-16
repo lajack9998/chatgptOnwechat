@@ -293,10 +293,6 @@ HANDS_MARGIN = 3.0     # mm kept between the two hands' flesh when planning (the
 HANDS_COMFORT = 1.5    # more than that, where a posture allows it (motion/planner.py ik): a press posture only
                        # just inside the margin is lost as soon as the eyes' re-aim moves it a mm or two
 LEVER_ERR = 0.044      # mm of planning margin per mm from the measured fingertip (tan 2.5 deg; right_clearance)
-HANDS_TRANSIT = 4.0    # kept by whole-hand moves (transit arcs, lifts, withdrawals; checked as "never nearer than
-                       # this or than where the move starts"): between looks the believed hand-to-hand distance
-                       # may be 3+ mm off (the phone estimate's error; the fingertip-measured shift is stale
-                       # when the last look was unreliable), and a moving hand needs no tight fit
 
 
 def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_MARGIN, truth: bool = False) -> np.ndarray:
