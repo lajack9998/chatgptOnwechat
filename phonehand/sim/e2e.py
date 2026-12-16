@@ -273,11 +273,12 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                     break
             n_tasks += 1
             ok = bool(t.success(world.phone))
+            phone_log = list(world.phone.log[-30:])
             ok_tasks += ok
             task_log.append({"day": day, "clock_h": round(start_hour + clock() / 3600.0, 2), "task": t.text,
                              "ok": ok, "steps": [
                 {"action": s_.action.action, "x": round(s_.action.x), "y": round(s_.action.y), "ok": s_.ok,
-                 "note": s_.note, "thought": s_.action.thought} for s_ in agent.log]})
+                 "note": s_.note, "thought": s_.action.thought} for s_ in agent.log], "phone_log": phone_log})
             if verbose:
                 print(f"[{'OK ' if ok else 'BAD'}] day {day} {hour():05.2f} h, battery {bat.level:.0%}: "
                       f"{t.text}", flush=True)

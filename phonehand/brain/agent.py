@@ -292,24 +292,49 @@ class OracleBrain:
             return Action("tap", (x0 + x1) / 2, (y0 + y1) / 2, thought=f"close the system dialog: {self.phone.dialog}")
         if self.i >= len(self.plan):
             return Action("done", thought="plan complete")
+        # an app just tapped must have opened (a person sees at once that the tap did nothing or opened the
+        # wrong app): otherwise go back to that step, from the home screen
+        if self._expect is not None:
+            j, app = self._expect
+            self._expect = None
+            if self.phone.screen != app:
+                self._reopen += 1
+                if self._reopen > 2:
+                    self.gave_up = f"'{app}' did not open ({self._reopen} tries)"
+                    return Action("fail", thought=self.gave_up)
+                self.i = j
+                if self.phone.screen != "home":
+                    return Action("home", thought=f"opened {self.phone.screen}, not {app}: go home")
         step = self.plan[self.i]
         els = {e.label: e for e in self.phone.elements()}
         if step.startswith("@scroll:"):
             want = step.split(":", 1)[1]
             if any(lbl.startswith(want) for lbl in els):
                 self.i += 1
+                self._scrolls = 0
                 return self.decide(task, screen, history)
+            self._scrolls += 1
+            if self._scrolls > self.MAX_SCROLLS:
+                self.gave_up = f"'{want}' not found after {self.MAX_SCROLLS} scrolls"
+                return Action("fail", thought=self.gave_up)
             return Action("swipe", NX / 2, NY * 0.70, NX / 2, NY * 0.40, thought=f"scroll to find {want}")
         match = [e for lbl, e in els.items() if lbl == step or lbl.startswith(step + ":")]
         if not match:
-            if self.phone.screen != "home" and step in ("Calculator", "Messages", "Settings", "Notes"):
+            if self.phone.screen != "home" and step in self.APPS:
                 return Action("home", thought="go home first")
             return Action("fail", thought=f"'{step}' not visible")
         x0, y0, x1, y1 = match[0].box
+        if self.phone.screen == "home" and step in self.APPS:
+            self._expect = (self.i, step)
         self.i += 1
         return Action("tap", (x0 + x1) / 2, (y0 + y1) / 2, thought=f"tap {step}")
 
+    APPS = ("Calculator", "Messages", "Settings", "Notes")
+    MAX_SCROLLS = 6
     retries: int = 0
+    _expect: Optional[tuple] = None              # (plan index, app) of an app icon just tapped
+    _reopen: int = 0
+    _scrolls: int = 0
     gave_up: Optional[str] = None
     _fail_i: int = -1
     _home_fails: int = 0

@@ -89,3 +89,26 @@ def test_agent_survives_bad_replies_and_api_errors():
         def complete(self, *a): return "?"
     ag = Agent(Hands(), LLMBrain(Garbage()), lambda: np.zeros((100, 50, 3), np.uint8))
     assert not ag.run("t", 10) and ag.log[-1].action.action == "fail" and len(ag.log) == 3
+
+
+def test_oracle_notices_an_app_that_did_not_open():
+    from phonehand.brain.agent import OracleBrain
+    from phonehand.sim.phone_ui import Phone
+    ph = Phone()
+    b = OracleBrain(ph, ["Settings", "@scroll:Dark mode", "Dark mode"])
+    img = np.zeros((10, 10, 3), np.uint8)
+    a = b.decide("t", img, [])
+    assert a.action == "tap" and a.thought == "tap Settings"
+    # the tap did nothing: still home -> the same icon again, not a scroll on the home screen
+    a = b.decide("t", img, [a])
+    assert a.action == "tap" and a.thought == "tap Settings"
+    # it opened another app: go home first
+    ph.screen = "Notes"
+    a = b.decide("t", img, [a])
+    assert a.action == "home"
+    ph.screen = "home"
+    a = b.decide("t", img, [a])
+    assert a.action == "tap" and a.thought == "tap Settings"
+    # a third failure gives the task up
+    a = b.decide("t", img, [a])
+    assert a.action == "fail"
