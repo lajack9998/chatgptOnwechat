@@ -467,8 +467,10 @@ class Hands:
                 if self._goto(u, v, n, T):
                     return True
         # stranded below the glass plane off the screen (beside the charger dock): park first - it can retrace
-        # to where the hand last parked - and plan from there
-        if self.planner.pad_unv(self.q)[2] < 0.0 and not getattr(self, "_unstranding", False):
+        # to where the hand last parked - and plan from there, once
+        pu, pv, pn = self.planner.pad_unv(self.q)
+        Wp, Hp, _ = P.PHONE.body
+        if pn < 0.0 and (abs(pu) > Wp / 2 + 5 or abs(pv) > Hp / 2 + 5) and not getattr(self, "_unstranding", False):
             self._unstranding = True
             try:
                 if self.park() and self.planner.pad_unv(self.q)[2] >= 0.0:
@@ -953,9 +955,16 @@ class Hands:
         if comfy_here:
             return
         mm = MM.for_scene(self.scene)
-        cands = [mm.presentation(u, v)] + [np.zeros(4)] + [np.array(c) for c in MM.PRESENT_CANDIDATES[:40]]
         T_meas = self.scene.phone_world()
         T_unpresented = T_meas @ np.linalg.inv(self._presentation_delta(cur))
+        # this session's hold may sit the phone well off the usual hold (the arm lower by a few degrees: 24 mm
+        # lower and farther once, the screen's far corner out of the finger's reach): first offer to bring the
+        # phone back to where it is usually held, as a person lifts a phone that has sunk, alone and with the
+        # presentation learned for the cell
+        back = self._hold_back(T_meas, cur)
+        near = [np.array(c) for c in MM.PRESENT_CANDIDATES[:12]]
+        cands = ([back, back + mm.presentation(u, v)] + [back + c for c in near] if back is not None else []) \
+            + [mm.presentation(u, v)] + [np.zeros(4)] + [np.array(c) for c in MM.PRESENT_CANDIDATES[:40]]
         saved = self.planner.scene
         c_ok = None
         try:
@@ -986,6 +995,26 @@ class Hands:
         f(cur, 0.6)
         self._settle(0.7)
         self.update_phone()
+
+    HOLD_BACK_MAX = (8.0, 8.0, 15.0, 10.0)   # deg: shoulder yaw, pitch, wrist flex, dev the hold may be brought back by
+
+    def _hold_back(self, T_meas: np.ndarray, cur) -> Optional[np.ndarray]:
+        """The presentation offset that brings the phone, as the eyes see it now, back to the usual hold (the
+        nominal scene): the holding-joint offsets that best explain the seen deviation (the workcell model's
+        phone motion per degree of each joint, least squares in mm with 100 mm per radian), undone.  None when
+        the phone is already within 3 mm / 1.5 deg of it."""
+        def twist(D):
+            R = D[:3, :3]
+            w = 0.5 * np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+            return np.r_[D[:3, 3], 100.0 * w]
+        T0 = SC.build_scene().phone_world()
+        e = twist(np.linalg.inv(T0) @ T_meas)
+        if np.linalg.norm(e[:3]) < 3.0 and np.linalg.norm(e[3:]) < 100.0 * math.radians(1.5):
+            return None
+        J = np.column_stack([twist(self._presentation_delta(np.eye(4)[k])) for k in range(4)])
+        q4, *_ = np.linalg.lstsq(J, e, rcond=None)
+        lim = np.asarray(self.HOLD_BACK_MAX, float)
+        return np.clip(np.asarray(cur, float) - q4, -lim, lim)
 
     def _press_fit(self, u: float, v: float) -> Tuple[bool, bool]:
         """(the press posture at (u, v) exists - and the hover over it, the finger must come down from there -,
