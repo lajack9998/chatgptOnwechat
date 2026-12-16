@@ -129,6 +129,9 @@ BAR_DX = 23.9                         # bar rear face at row_x + BAR_DX: 1.2 mm 
                                       # (row_x + 22.7); the row-0 bar ends 1.2 mm behind the front wall
 GROOVE_Z = (CAPSTAN_Z0 + 3.4, CAPSTAN_Z0 + 9.0)     # capstan groove mid-planes (low: +r strand, high: -r strand)
 BAR_TOP = GROOVE_Z[1] + 3.2 + 1.5
+SPLICE_Y = (-30.0, 30.0)              # floor splice lugs at the tray split (bolt axis y, z)
+SPLICE_Z = FA.floor_z - 3.5
+SPLICE_HALF = 9.0                     # lug length each side of the split (M3 x 20 bolt + nyloc)
 STAND_PADS = [(x, y) for x in (-205.0, -245.0) for y in (-22.0, 22.0)]   # elbow-stand interface (both arms)
 PAD_H = 4.0                           # right arm: pads under the floor, seated in pockets of the roll wedge
 
@@ -141,9 +144,16 @@ def deck_columns() -> List[Tuple[float, float]]:
     return [(row_x(r) + 12.0, s * COL_Y) for r in range(FA.rows) for s in (-1, 1)]
 
 
+# The cover is split 41 mm in front of the tray split, so the rear cover bridges the tray joint as a bolted
+# splice (its columns at split_x + 8 / - 5.5 sit in the front and the rear tray): the two tray halves are held
+# by the rear cover and the deck together, not by the 2.5 mm deck alone.  Every piece still fits a 256 mm bed.
+COVER_SPLIT_X = FA.split_x + 41.0
+
+
 def cover_columns() -> List[Tuple[float, float]]:
-    """Tray <-> cover M3 columns: two per side in each tray half, clear of the deck columns and sheath bars."""
-    xs = (TRAY_FRONT_X - 15.3, FA.split_x + 8.0, FA.split_x - 5.5, REAR_X + 16.0)
+    """Tray <-> cover M3 columns: two per side in each cover piece and each tray half, clear of the deck
+    columns and sheath bars."""
+    xs = (TRAY_FRONT_X - 15.3, COVER_SPLIT_X + 8.0, FA.split_x + 8.0, FA.split_x - 5.5, REAR_X + 16.0)
     return [(x, s * COL_Y) for x in xs for s in (-1, 1)]
 
 
@@ -222,16 +232,24 @@ def forearm_body() -> cq.Workplane:
     for (x, y) in cover_columns():
         body = body.union(cyl_z(COL_R, FA.floor_z + 1, TRAY_SPLIT_Z + 12.0, x=x, y=y).intersect(outer))
         body = body.cut(cyl_z(1.25, TRAY_SPLIT_Z - 10.0, BIG, x=x, y=y))
+    # floor splice across the tray split: two lugs under the floor, cut in half by the split, each pair joined
+    # by an M3 x 20 bolt along x (head on one lug, nyloc on the other).  With the deck and the rear cover's
+    # screws at the top this ties the tray halves top and bottom, for bending either way (the left forearm
+    # hangs from its cover, so there the floor side is the tension side).
+    for y in SPLICE_Y:
+        lug = box(FA.split_x - SPLICE_HALF, FA.split_x + SPLICE_HALF, y - 4.5, y + 4.5, FA.floor_z - 7.0, FA.floor_z + 2.0)
+        body = body.union(lug.edges("|X").fillet(1.5))
+        body = body.cut(cyl_x(1.7, FA.split_x - SPLICE_HALF - 1, FA.split_x + SPLICE_HALF + 1, y=y, z=SPLICE_Z))
     # wrist fork screws: bosses behind the front wall (x -34.4 .. -38.4) with M3 heat-set inserts (4 long)
     for (y, z) in FORK_SCREWS:
         body = body.union(cyl_x(3.6, TRAY_FRONT_X - 6.4, TRAY_FRONT_X, y=y, z=z).intersect(outer))
         body = body.cut(cyl_x(2.0, TRAY_FRONT_X - 6.0, TRAY_FRONT_X + 1, y=y, z=z))
-    # elbow-stand interface (right arm): 4 pads under the floor, M4 heat-set (OD 5.6, 4 long) from below
+    # elbow-stand interface (right arm): 4 pads under the floor, M4 x 4 heat-set insert (5.6 mm hole) from below
     for (x, y) in STAND_PADS:
         body = body.union(cyl_z(6.0, FA.floor_z - PAD_H, FA.floor_z + 0.5, x=x, y=y))
         body = body.cut(cyl_z(2.8, FA.floor_z - PAD_H - 1, FA.floor_z - PAD_H + 4.2, x=x, y=y))
     # left-shoulder interface on the dorsal cover (the holding arm is semi-supinated): 4 x M4 heat-set
-    # (OD 5.6, 5.7 long) in short bosses hanging from the cover roof, same pattern as the tray
+    # (5.6 mm holes, 5.7 deep) in short bosses hanging from the cover roof, same pattern as the tray
     for (x, y) in STAND_PADS:
         body = body.union(cyl_z(5.0, 24.0, BIG, x=x, y=y).intersect(outer))
         body = body.cut(cyl_z(2.8, 25.0, BIG, x=x, y=y))
@@ -247,9 +265,9 @@ def forearm_parts() -> Dict[str, cq.Workplane]:
         upper = upper.cut(cyl_z(1.7, TRAY_SPLIT_Z - 1, BIG, x=x, y=y)).cut(cyl_z(3.1, TRAY_SPLIT_Z + 10.0, BIG, x=x, y=y))
         lower = lower.cut(cyl_z(2.0, TRAY_SPLIT_Z - 6.0, TRAY_SPLIT_Z + 1, x=x, y=y))
     out = {}
-    for nm, part in (("tray", lower), ("cover", upper)):
-        out[f"forearm_{nm}_front"] = part.intersect(box(FA.split_x, BIG, -BIG, BIG, -BIG, BIG))
-        out[f"forearm_{nm}_rear"] = part.intersect(box(-BIG, FA.split_x, -BIG, BIG, -BIG, BIG))
+    for nm, part, xs in (("tray", lower, FA.split_x), ("cover", upper, COVER_SPLIT_X)):
+        out[f"forearm_{nm}_front"] = part.intersect(box(xs, BIG, -BIG, BIG, -BIG, BIG))
+        out[f"forearm_{nm}_rear"] = part.intersect(box(-BIG, xs, -BIG, BIG, -BIG, BIG))
     return out
 
 
@@ -276,7 +294,7 @@ def forearm_deck() -> cq.Workplane:
         bar = box(xb, xb + BAR_T, y_lo, y_hi, z1 - 0.1, BAR_TOP).edges("|X").fillet(2.0)
         d = d.union(bar.intersect(inner))
         for y, z in st:
-            d = d.cut(cyl_x(3.2, xb - 1, xb + BAR_T + 1, y=y, z=z))          # M5 insert, OD 6.4
+            d = d.cut(cyl_x(3.2, xb - 1, xb + BAR_T + 1, y=y, z=z))          # M5 x 6 insert, 6.4 mm hole
             d = d.cut(cyl_x(P.TENDON_HOLE / 2 + 0.3, xb - 5, xb + 1, y=y, z=z))
     for name, (r, c) in P.CAPSTANS.items():
         sx, sy = shaft_xy(r, c)
@@ -333,7 +351,7 @@ def stand_base() -> cq.Workplane:
     b = box(-80, 80, -80, 80, 0, 10).edges("|Z").fillet(12)
     b = b.union(cyl_z(34.0, 10, 40))
     b = b.cut(cyl_z(25.4, 12, 41))                                       # column socket (roll)
-    b = b.cut(cyl_y(3.2, 0, 80, z=30))                                   # roll clamp: M5 heat-set insert (OD 6.4) in the 8.6 mm wall
+    b = b.cut(cyl_y(3.2, 0, 80, z=30))                                   # roll clamp: M5 x 6 heat-set insert (6.4 mm hole) in the 8.6 mm wall
     for x in (-62, 62):
         for y in (-62, 62):
             b = b.cut(cyl_z(2.75, -1, 11, x=x, y=y)).cut(cyl_z(5.0, 6, 11, x=x, y=y))   # M5 to the board
@@ -352,6 +370,9 @@ TILT_HORN_R = 6.0                  # stock round horn, trimmed to 12 mm
 TILT_HORN_SCREW = 4.0              # horn screw holes at +-4 mm
 
 
+# column <-> shoulder housing cross bolt: printed as a 3.6 mm pilot through both, match-drilled 4.0 mm with
+# the housing seated, for a fitted M4 bolt shank (a 4.4 clearance hole would let the housing turn ~0.6 deg)
+CROSS_PILOT_R = 1.8
 BALL_Z_ABOVE_COLUMN = 22.0          # ball centre above the column top (left, manual stand)
 
 
@@ -359,7 +380,7 @@ def stand_column(height: float = STAND_H) -> cq.Workplane:
     """Tube column; spigot fits the base socket; the shoulder housing's spigot is cross-bolted at the top
     (M4 x 55 through both walls, nyloc nut)."""
     c = cyl_z(25.0, 0, height).cut(cyl_z(19.0, 3.0, height + 1))
-    c = c.cut(cyl_x(2.2, -BIG, BIG, z=height - 7.5))
+    c = c.cut(cyl_x(CROSS_PILOT_R, -BIG, BIG, z=height - 7.5))      # pilot: match-drilled 4.0 with the housing in
     return c
 
 
@@ -400,7 +421,7 @@ def shoulder_yaw_housing() -> cq.Workplane:
     h = box(-34, x1, -34, 34, 0, SH_HOUSING_H).edges("|Z").fillet(8)
     h = h.cut(box(-31.6, x1 - 2.4, -31.6, 31.6, 2.4, SH_HOUSING_H - 4.0).edges("|Z").fillet(6))
     h = h.union(cyl_z(18.9, -15.0, 0.0))                                 # spigot into the column
-    h = h.cut(cyl_x(2.2, -BIG, BIG, z=SH_PIN_Z))                         # M4 cross bolt
+    h = h.cut(cyl_x(CROSS_PILOT_R, -BIG, BIG, z=SH_PIN_Z))               # M4 cross bolt (pilot, match-drilled 4.0)
     h = h.cut(cyl_z(4.5, -16.0, 3.0))                                    # cable up the column
     h = h.union(cyl_z(28.0, SH_HOUSING_H - 12.0, SH_HOUSING_H))          # bearing boss
     h = h.cut(cyl_z(BEARING_6807[1] / 2 + 0.025, SH_HOUSING_H - BEARING_6807[2], SH_HOUSING_H + 1))

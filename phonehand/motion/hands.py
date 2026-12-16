@@ -1278,6 +1278,15 @@ class Hands:
             self._finish_pinch()
             return rep
         self._run(out)
+        # felt as a person feels it: the head is still between the fingers, and no magnet pulls on it any more
+        # (it snapped off on the way out); otherwise the cable is still on the phone - let go, report
+        pull = getattr(self.robot, "pinch_pull_n", None)
+        if not self._holding() or (pull is not None and pull() >= self.TUG_N):
+            rep.ok = False
+            rep.note = "cable head slipped out of the pinch" if not self._holding() else "cable did not come off"
+            self._set_thumb(CH.RELEASE_THUMB)
+            self._finish_pinch()
+            return rep
         if not self._dock_place(rep):
             return rep
         self._finish_pinch()

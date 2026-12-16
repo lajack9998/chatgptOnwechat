@@ -220,7 +220,11 @@ def build_parts(fast: bool = False, only: Optional[List[str]] = None) -> Dict[st
         }
         print(f"  {pd.name:24s} solids={len(sols)} valid={valid} wt={mesh.is_watertight} "
               f"bbox={info[pd.name]['bbox_mm']} {info[pd.name]['build_s']}s", flush=True)
-    with open(os.path.join(OUT, "parts.json"), "w") as f:
+    pj = os.path.join(OUT, "parts.json")
+    if only and os.path.exists(pj):
+        # a partial rebuild updates the entries of the parts it built and keeps the others
+        info = {**json.load(open(pj)), **info}
+    with open(pj, "w") as f:
         json.dump(info, f, indent=1)
     return info
 

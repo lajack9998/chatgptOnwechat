@@ -902,20 +902,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 75045.8,
+  "volume_mm3": 77667.7,
   "bbox_mm": [
    134.0,
    94.4,
-   35.4
+   42.4
   ],
-  "mass_g_est": 33.4,
+  "mass_g_est": 34.5,
   "settings": "0.24 mm layers, 3 walls, 20% gyroid",
   "orient": "open side up (tray) / outer face down (cover)",
   "files": {
    "right": "stl/right/forearm_tray_front.stl",
    "left": "stl/left/forearm_tray_front.stl"
   },
-  "build_s": 18.2
+  "build_s": 24.9
  },
  "forearm_tray_rear": {
   "material": "PETG",
@@ -925,20 +925,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 67633.7,
+  "volume_mm3": 68586.9,
   "bbox_mm": [
    115.0,
    94.4,
-   39.4
+   42.4
   ],
-  "mass_g_est": 30.1,
+  "mass_g_est": 30.5,
   "settings": "0.24 mm layers, 3 walls, 20% gyroid",
   "orient": "open side up (tray) / outer face down (cover)",
   "files": {
    "right": "stl/right/forearm_tray_rear.stl",
    "left": "stl/left/forearm_tray_rear.stl"
   },
-  "build_s": 0.3
+  "build_s": 0.4
  },
  "forearm_cover_front": {
   "material": "PETG",
@@ -948,20 +948,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 46411.0,
+  "volume_mm3": 32371.8,
   "bbox_mm": [
-   134.0,
+   93.0,
    94.4,
-   29.6
+   29.2
   ],
-  "mass_g_est": 20.6,
+  "mass_g_est": 14.4,
   "settings": "0.24 mm layers, 3 walls, 20% gyroid",
   "orient": "open side up (tray) / outer face down (cover)",
   "files": {
    "right": "stl/right/forearm_cover_front.stl",
    "left": "stl/left/forearm_cover_front.stl"
   },
-  "build_s": 0.5
+  "build_s": 0.6
  },
  "forearm_cover_rear": {
   "material": "PETG",
@@ -971,20 +971,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 44867.1,
+  "volume_mm3": 58815.8,
   "bbox_mm": [
-   115.0,
+   156.0,
    94.4,
    29.6
   ],
-  "mass_g_est": 19.9,
+  "mass_g_est": 26.1,
   "settings": "0.24 mm layers, 3 walls, 20% gyroid",
   "orient": "open side up (tray) / outer face down (cover)",
   "files": {
    "right": "stl/right/forearm_cover_rear.stl",
    "left": "stl/left/forearm_cover_rear.stl"
   },
-  "build_s": 0.6
+  "build_s": 1.0
  },
  "forearm_deck": {
   "material": "PETG",
@@ -994,20 +994,20 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 73866.2,
+  "volume_mm3": 73683.7,
   "bbox_mm": [
    243.2,
    88.8,
    18.2
   ],
-  "mass_g_est": 56.3,
+  "mass_g_est": 56.1,
   "settings": "0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)",
   "orient": "plate down, sheath-stop bars up",
   "files": {
    "right": "stl/right/forearm_deck.stl",
    "left": "stl/left/forearm_deck.stl"
   },
-  "build_s": 3.4
+  "build_s": 4.7
  },
  "capstan": {
   "material": "PA12-CF",
@@ -1083,13 +1083,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 43693.5,
+  "volume_mm3": 43753.9,
   "bbox_mm": [
    50.0,
    50.0,
    48.8
   ],
-  "mass_g_est": 27.7,
+  "mass_g_est": 27.8,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "as modelled",
   "files": {
@@ -1105,7 +1105,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 45766.9,
+  "volume_mm3": 45827.4,
   "bbox_mm": [
    50.0,
    50.0,
@@ -1127,19 +1127,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 97109.5,
+  "volume_mm3": 97255.9,
   "bbox_mm": [
    119.0,
    68.0,
    60.0
   ],
-  "mass_g_est": 61.7,
+  "mass_g_est": 61.8,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "as modelled",
   "files": {
    "common": "stl/common/shoulder_yaw_housing.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.3
  },
  "shoulder_turret": {
   "material": "PA12-CF",

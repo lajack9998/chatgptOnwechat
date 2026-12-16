@@ -285,7 +285,7 @@ def hands_gap(sc: Scene, pts: np.ndarray, r: np.ndarray) -> np.ndarray:
 N_GLASS_TERMS = len(PALM_PROBES) + 12 + 2      # right_clearance: glass terms first, then hands, then abduction
 
 
-HANDS_MARGIN = 2.0     # mm kept between the two hands' flesh when planning (the hand-held phone moves ~1-2 mm
+HANDS_MARGIN = 3.0     # mm kept between the two hands' flesh when planning (the hand-held phone moves ~1-2 mm
                        # between looks); 0 to measure true contact (sim/robot.py)
 
 

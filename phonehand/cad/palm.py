@@ -228,7 +228,7 @@ def split(body: cq.Workplane) -> Tuple[cq.Workplane, cq.Workplane]:
     up = body.intersect(box(-BIG, BIG, -BIG, BIG, SPLIT_Z, BIG))
     dn = body.intersect(box(-BIG, BIG, -BIG, BIG, -BIG, SPLIT_Z))
     for (x, y) in SCREWS:
-        # M2x8 from the palm (palmar side) into M2 heat-set inserts (OD 3.2, L 3) in the dorsal body
+        # M2x8 from the palm (palmar side) into M2 x 3 heat-set inserts (3.2 mm holes) in the dorsal body
         up = up.cut(cyl_z(1.6, SPLIT_Z - 1, SPLIT_Z + 4.5, x=x, y=y))
         dn = dn.cut(cyl_z(1.1, SPLIT_Z - 3.5, SPLIT_Z + 1, x=x, y=y)).cut(cyl_z(2.1, -BIG, SPLIT_Z - 3.0, x=x, y=y))
     for h in lug_screw_holes("dorsal"):

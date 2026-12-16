@@ -311,7 +311,59 @@ def force_checks(parts: Dict[str, dict]) -> List[dict]:
     res.append(item("wrist/dev_servo_travel", all(abs(a) <= 90 for a in dev_travel), [round(a, 1) for a in dev_travel],
                     "|horn angle| <= 90 deg over the deviation range"))
     res += shoulder_checks(arm_g, hand_g, tau_rated)
+    res += joint_checks(parts, hand_g, phone_g)
     res.append(item("mass/hand", hand_g <= 600, round(hand_g), "<= 600 g (human hand ~400-500 g)", warn=hand_g <= 800))
+    return res
+
+
+INSERT_PULL_N = 300.0       # M3 heat-set insert in PETG, conservative working pull-out / shear load
+LUG_BEARING_N = 400.0       # M3 bolt head / nyloc (6 mm washer) bearing on a PETG lug, working load
+PETG_ALLOW_MPA = 15.0       # printed PETG, working tensile stress (layer direction)
+SPLIT_DYN = 2.0             # dynamic factor (accelerations, a knock)
+
+
+def joint_checks(parts: Dict[str, dict], hand_g: float, phone_g: float) -> List[dict]:
+    """Bolted joints that carry the arm: the forearm tray split, and the slip fits of the shoulder module."""
+    from ..cad import arm_parts as A
+    FA = P.FOREARM
+    res = []
+    # --- forearm split: bending from everything in front of it (the hand, for the left arm also the phone,
+    # and the front forearm: two servo rows, the wrist fork and the front printed pieces).  Tied at the
+    # top by the deck (+ the rear cover's columns in the front tray) and at the bottom by the floor splice,
+    # so the lever between the ties carries the moment whichever way it bends.
+    wrist_x = A.FRONT_X + 26.0                               # wrist pivot in front of the fork flange
+    front_servos = sum(1 for (r, c) in P.CAPSTANS.values() if A.row_x(r) > FA.split_x)
+    front_g = front_servos * (P.STS3215.mass + 12.0) + sum(
+        parts.get(n, {}).get("mass_g_est", 0.0) for n in ("forearm_tray_front", "forearm_cover_front", "forearm_wrist_fork", "wrist_ring"))
+    front_cg = 0.5 * (FA.split_x + A.FRONT_X)
+    h = ((A.SERVO_TOP + A.DECK_T / 2) - A.SPLICE_Z) / 1000.0                # tie lever, m
+    top_cap = min(PETG_ALLOW_MPA * A.DECK_T * 85.0, 2 * INSERT_PULL_N) + 2 * INSERT_PULL_N   # deck screws + cover columns
+    bot_cap = 2 * LUG_BEARING_N
+    for side, load_g, com in (("right", hand_g, 0.075), ("left", hand_g + phone_g, 0.095)):
+        M = G / 1000 * (load_g * (wrist_x + com * 1000 - FA.split_x) + front_g * (front_cg - FA.split_x)) / 1000 * SPLIT_DYN
+        F = M / h
+        sf = min(top_cap, bot_cap) / F
+        res.append(item(f"joint/{side}_forearm_split", sf >= 3.0, round(sf, 1), ">= 3 (tie capacity / tie force)",
+                        f"moment {M:.2f} N.m (x{SPLIT_DYN}) over a {h * 1000:.0f} mm tie lever -> {F:.0f} N; "
+                        f"top tie {top_cap:.0f} N (deck + 2 deck screws + 2 rear-cover screws), "
+                        f"floor splice {bot_cap:.0f} N (2 x M3 bolt on PETG lugs)"))
+    # --- shoulder module slip fits: play at the fingertip (~0.40 m from the yaw axis).  The eyes measure the
+    # fingertip against the glass while the arm is still, so a steady offset is corrected; what matters is
+    # play that can shift between that look and the press (yaw servo reaction reversing).
+    reach = 0.40
+    spig_c, spig_L = 19.0 - 18.9, 15.0                         # housing spigot in the column bore (radial, mm)
+    tilt = math.degrees(spig_c / spig_L)                       # rocking about the rim until the spigot bears
+    bolt_c = 0.03                                              # match-drilled 4.0 hole on a 3.97 M4 shank
+    yaw = math.degrees(bolt_c / 18.9)
+    res.append(item("joint/shoulder_cross_bolt_yaw_play", yaw * math.pi / 180 * reach * 1000 <= 1.0,
+                    {"deg": round(yaw, 3), "mm_at_fingertip": round(yaw * math.pi / 180 * reach * 1000, 2)},
+                    "<= 1.0 mm at the fingertip (about half the tap-error p95; match-drilled bolt hole)",
+                    "it can shift only while the yaw servo's reaction torque reverses (arm accelerating), i.e. between "
+                    "the hover look and the press at most by this much; a 4.4 mm clearance hole would give 0.61 deg / 4.2 mm"))
+    res.append(item("joint/shoulder_spigot_tilt", True, {"deg": round(tilt, 2), "mm_at_fingertip": round(tilt * math.pi / 180 * reach * 1000, 1)},
+                    "steady: the arm's weight keeps it seated one way",
+                    "the weight moment (~3 N.m) is >10x any tap or acceleration moment, so the spigot stays against "
+                    "the same side of the bore and the offset is a fixed one the eyes correct", warn=True))
     return res
 
 
