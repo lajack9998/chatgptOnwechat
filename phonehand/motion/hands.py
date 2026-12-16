@@ -95,6 +95,7 @@ class Hands:
         self._aim_bias: List[Tuple[float, float, np.ndarray, tuple]] = []   # (u, v, seen - commanded, presentation)
         from ..model.charger import DOCK_PHI
         self._grasp_phi = DOCK_PHI          # how the cable head sits in the pinch (set at each grasp)
+        self._head_off = None       # where this hand put the cable head on, vs the eyes' port (plug_charger)
         self._line_dead = 0.0               # axis slack of the head's straight lines in that grasp (None: default)
         self.scene = scene
         self.planner = Planner(scene, dt)
@@ -447,7 +448,28 @@ class Hands:
     def goto(self, u: float, v: float, n: float, T: Optional[float] = None) -> bool:
         """Move the pad to (u, v, n) like a finger does: small re-aims directly, larger moves lift to the
         travel height first, cross over the glass and come down (a joint-space blend can sweep the pad
-        through the glass and leave a stray touch on its way)."""
+        through the glass and leave a stray touch on its way).  The hands' clearance is planned with the
+        margin for the eyes' rotation error about the fingertip (SC.LEVER_ERR); where no move keeps it (the
+        tucked thumb passing over the holding fingertips curled round the phone's right edge, from some
+        postures), with the plain 3 mm margin."""
+        if self._goto(u, v, n, T):
+            return True
+        if self.scene.lever_err == 0.0:
+            return False
+        import copy
+        keep = self.scene
+        sc = copy.copy(keep)
+        sc.lever_err = 0.0
+        self.scene = self.planner.scene = sc
+        try:
+            return self._goto(u, v, n, T)
+        finally:
+            if self.scene is sc:                      # (nothing on the way replaced the scene: put the margin back)
+                self.scene = self.planner.scene = keep
+            else:
+                self.scene.lever_err = None
+
+    def _goto(self, u: float, v: float, n: float, T: Optional[float] = None) -> bool:
         p0 = self.planner.pad_unv(self.q)
         lateral = math.hypot(u - p0[0], v - p0[1])
         Wp, Hp, _ = P.PHONE.body
@@ -1193,15 +1215,25 @@ class Hands:
         return all(float(np.max(CH.clearance_pen(self.scene, q[:4], L))) <= 0.5 for q in traj[::2] + traj[-1:])
 
     def _joint_to(self, q7: np.ndarray) -> bool:
-        """Joint-space move with the pinch hand, via a lifted posture if the direct sweep is not clear."""
+        """Joint-space move with the pinch hand, via a posture in between if the direct sweep is not clear."""
         traj = self.planner.move(self.q, q7, self.planner.travel_time(self.q, q7, 90.0))
         if self._swept_clear(traj):
             self._run(traj)
             return True
+        # via a posture between the two with the shoulder lifted, or (the pitch range ends 22.5 deg up, so a
+        # lift from a raised arm is short) lowered or swung sideways
         via = 0.5 * (np.asarray(self.q) + q7)
-        for dp in (12.0, 22.0):
+        lo, hi = SC.right_index_limits()
+        tried = []
+        for dp, dy in ((12.0, 0.0), (22.0, 0.0), (-12.0, 0.0), (0.0, 12.0), (0.0, -12.0), (12.0, 12.0),
+                       (12.0, -12.0), (-22.0, 0.0)):
             v = via.copy()
-            v[1] = min(v[1] + dp, SC.SHOULDER_PITCH[1] - 0.5)
+            v[0] += dy
+            v[1] += dp
+            v[:2] = np.clip(v[:2], lo[:2] + 0.5, hi[:2] - 0.5)
+            if any(np.max(np.abs(v - t)) < 3.0 for t in tried):
+                continue
+            tried.append(v)
             a = self.planner.move(self.q, v, self.planner.travel_time(self.q, v, 90.0))
             b = self.planner.move(v, q7, self.planner.travel_time(v, q7, 90.0))
             if self._swept_clear(a) and self._swept_clear(b):
@@ -1296,8 +1328,12 @@ class Hands:
         return True
 
     PINCH_TRIES = 3
-    FUMBLE_MM = 2.0          # aim shift of a re-try after the pinch closed on nothing (pads hold within 2.5 mm)
-    FUMBLE_DIRS = tuple((math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 45))
+    # aim shifts of the re-tries after the pinch closed on nothing, round the first aim: the pads hold the sleeve
+    # within 2.5 mm along their faces, so a first try misses when the aim is 2.5+ mm off (seen: 2.7-5 mm, the
+    # phone estimate at the port); 8 directions at 2 mm, then 8 at 4 mm between them, leave at most ~2 mm
+    # from anywhere within 5 mm (as a person feels about for the plug, nearer first)
+    FUMBLE = tuple((r * math.cos(math.radians(a + off)), r * math.sin(math.radians(a + off)))
+                   for r, off in ((2.0, 0.0), (4.0, 22.5)) for a in range(0, 360, 45))
 
     def _holding(self) -> bool:
         f = getattr(self.robot, "pinch_holding", None)
@@ -1364,6 +1400,12 @@ class Hands:
                 # never let go of a cable that is not on the phone: it goes back in its dock
                 rep.ok, rep.note = False, "magnet did not catch"
                 return self._give_back(rep)
+        # remember where the head went on, against where the eyes put the port (in the phone's frame, across
+        # the port axis): the eyes' error at the port is mostly the same the next time they look at it, so
+        # unplugging aims there, as a person reaches for the plug where they put it
+        R = self.scene.phone_world()[:3, :3]
+        off = cur - seat
+        self._head_off = R.T @ (off - ax * float(off @ ax))
         self._set_thumb(CH.RELEASE_THUMB)                         # let go: the magnet keeps it
         back = self._head_line(self.q[:4], cur, pre + (cur - seat), ax, self._grasp_phi, 0.4)
         if back is not None:
@@ -1463,9 +1505,12 @@ class Hands:
         self._glance_port()
         self._brace(4.0)
         held = False
-        for k in range(1 + len(self.FUMBLE_DIRS)):
+        for k in range(1 + len(self.FUMBLE)):
             self.update_phone()
             pre, seat, ax = self._port_targets()
+            if self._head_off is not None:
+                d = self.scene.phone_world()[:3, :3] @ self._head_off
+                pre, seat = pre + d, seat + d
             if k:
                 # closed on nothing: shift the aim a little and feel again, round the first aim in the plane of
                 # the pad faces (the sleeve flag missed the pads along them, which way is not felt)
@@ -1473,8 +1518,8 @@ class Hands:
                 u1 = ax - a_w * (ax @ a_w)
                 u1 /= np.linalg.norm(u1)
                 u2 = np.cross(a_w, u1)
-                c, s_ = self.FUMBLE_DIRS[k - 1]
-                d = self.FUMBLE_MM * (c * u1 + s_ * u2)
+                c, s_ = self.FUMBLE[k - 1]
+                d = c * u1 + s_ * u2
                 pre, seat = pre + d, seat + d
             self._set_thumb(CH.RELEASE_THUMB)
             if not self._grasp_reach(pre, seat, ax, rep, "port approach"):
@@ -1512,6 +1557,7 @@ class Hands:
             self._set_thumb(CH.RELEASE_THUMB)
             self._finish_pinch()
             return rep
+        self._head_off = None
         if not self._dock_place(rep):
             return rep
         self._finish_pinch()

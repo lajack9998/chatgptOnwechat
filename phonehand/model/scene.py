@@ -104,6 +104,8 @@ class Scene:
     # where the eyes saw the tapping hand against the phone vs where the joints and the phone estimate put
     # it (phone frame, mm): the hands' clearance is checked for the hand where it really is
     right_shift: Optional[np.ndarray] = None
+    # planning margin per mm from the measured fingertip (right_clearance); None: LEVER_ERR, 0: the plain margin
+    lever_err: Optional[float] = None
 
     def with_phone(self, T_world_phone: np.ndarray) -> "Scene":
         import copy
@@ -315,8 +317,9 @@ def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_M
     allp = np.array(pts + idx)
     r = np.full(len(allp), R_RIGHT_DIGIT)
     r[:len(PALM_PROBES)] = R_RIGHT_PALM
-    if not truth:
-        r = r + LEVER_ERR * np.linalg.norm(allp - F[-1][:3, 3], axis=1)
+    lev = 0.0 if truth else (LEVER_ERR if sc.lever_err is None else sc.lever_err)
+    if lev:
+        r = r + lev * np.linalg.norm(allp - F[-1][:3, 3], axis=1)
     hp = allp if sc.right_shift is None else allp + sc.phone_world()[:3, :3] @ np.asarray(sc.right_shift, float)
     pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM, np.inf), _above_glass(sc, np.array(idx), 6.0, np.inf),
                 hands_gap(sc, hp, r + hands_margin),
