@@ -1149,19 +1149,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 166678.5,
+  "volume_mm3": 165375.6,
   "bbox_mm": [
    123.1,
    80.0,
    94.7
   ],
-  "mass_g_est": 115.0,
+  "mass_g_est": 114.1,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
   "orient": "as modelled",
   "files": {
    "common": "stl/common/shoulder_turret.stl"
   },
-  "build_s": 4.3
+  "build_s": 8.2
  },
  "shoulder_saddle": {
   "material": "PA12-CF",

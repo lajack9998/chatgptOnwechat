@@ -397,6 +397,7 @@ RACE_IN_LAND_R = 19.6                               # turret land / retainer: on
 RACE_OUT_LEDGE_R = 21.6                             # housing ledge under the outer race only (ID ~43.5)
 HORN_ABOVE_CASE = 4.5                               # STS3215 stock horn top above the case top face
 PINION_HUB_R = FA.horn_d / 2 + 2.0
+YAW_GEAR_Z = (2.6, 11.5)                           # turret-frame z of the 36T yaw gear face
 SERVO_TAB_DX = SL / 2 - 3.5                         # tab screw holes from the body centre along L
 SERVO_TAB_DY = 8.0
 SECTOR_Y = (9.2, 16.2)                              # saddle sector's face (spring arm plates end at y 9)
@@ -454,15 +455,17 @@ def shoulder_turret() -> cq.Workplane:
     """Rotates on the 6807: 35 mm journal, 36T m2 yaw gear, platform, pitch clevis with 2 x 608 bearings.
 
     The turret bears on the inner race only (land r 19.6), 1.5 mm above the housing; the yaw gear's face
-    (z 1.5..11.5) covers the yaw pinion's (z 2.3..10.3).  The pitch servo hangs outside the +y cheek on a plate
+    (z 2.6..11.5) covers the yaw pinion's teeth (z 2.3..10.3) but for 0.3 mm, clear of the pinion's hub.  The pitch servo hangs outside the +y cheek on a plate
     over an outrigger of the platform, shaft along -y at x = -48 on the pitch axis; its pinion reaches in on a
     stand-off hub to the saddle sector at y 9..16.  Each 608 sits in a counterbore with a ledge (r 8) on the
     inside, so the spacers on the shaft can bear on the inner races."""
     jl = BEARING_6807[2] - 0.3
     t = cyl_z(BEARING_6807[0] / 2 - 0.05, -jl, 0.0)                    # journal in the bearing bore
     t = t.union(cyl_z(RACE_IN_LAND_R, 0.0, 1.5))                       # land on the inner race
-    gear = involute_gear(GEAR_M, GEAR_T, 10.0).translate((0, 0, 1.5))
-    t = t.union(gear)
+    # the gear face starts above the yaw pinion's horn hub (r 13 around the pinion axis, up to z 2.3): its
+    # tooth tips pass 10 mm from the pinion axis; a disc inside the pinion's reach (r 30 < 34) joins it to the land
+    gear = involute_gear(GEAR_M, GEAR_T, YAW_GEAR_Z[1] - YAW_GEAR_Z[0]).translate((0, 0, YAW_GEAR_Z[0]))
+    t = t.union(gear).union(cyl_z(30.0, 1.5, YAW_GEAR_Z[0] + 0.01))
     plat = box(-36, 36, -40, 40, 14.0, 20.0).edges("|Z").fillet(6)
     t = t.union(plat)
     t = t.union(cyl_z(30.0, 11.0, 14.0))                               # gear-to-platform web (inside the root)

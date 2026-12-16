@@ -32,7 +32,7 @@ def phone_to_left_palm() -> np.ndarray:
 
 
 SHOULDER_YAW = (-45.0, 45.0)          # powered shoulders (STS3215 + 3:1 spur stage each, both arms)
-SHOULDER_PITCH = (-35.0, 35.0)
+SHOULDER_PITCH = (-35.0, 22.5)        # right arm: the saddle meets the turret beyond +25 (analysis/shoulder_fit.py)
 LEFT_SHOULDER_YAW = (-20.0, 20.0)     # holding arm: postural sway, re-orientation and tap bracing only
 LEFT_SHOULDER_PITCH = (-18.0, 20.0)     # lower end: gravity spring at its rated extension
 SADDLE_TOP = 36.0                      # shoulder saddle plate top above the pitch axis

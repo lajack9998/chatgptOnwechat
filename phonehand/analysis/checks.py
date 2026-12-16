@@ -685,6 +685,24 @@ def run_all(skip_reach: bool = False) -> dict:
                       "14 servo bodies, horns, capstan and pushrod-horn swept envelopes, pushrod over the deviation "
                       "stroke, fork screws and the roll wedge vs trays, covers, deck and fork: 0 overlaps > 0.5 mm^3",
                       json.dumps(ff["collisions"][:6])))
+    sf_path = os.path.join(OUT, "shoulder_fit.json")
+    if os.path.exists(sf_path):
+        from ..model import scene as SC
+        from .shoulder_fit import MESH_TOL
+        sf = json.load(open(sf_path))
+        for side, rng in (("right", SC.SHOULDER_PITCH), ("left", SC.LEFT_SHOULDER_PITCH)):
+            d = sf[side]
+            lo, hi = d["free_interval"]
+            ok = (lo is not None and lo <= rng[0] + 1e-6 and rng[1] <= hi + 1e-6 and not d["static_overlaps"]
+                  and d["max_yaw_mesh"] <= MESH_TOL and d["max_pitch_mesh_in_range"] <= MESH_TOL)
+            inter.append(item(f"interference/{side}_shoulder_sweep", ok,
+                              {"free_pitch_deg": [lo, hi], "joint_range_deg": list(rng),
+                               "yaw_gear_overlap_mm3": d["max_yaw_mesh"], "pitch_gear_overlap_mm3": d["max_pitch_mesh_in_range"]},
+                              "joint range inside the collision-free pitch interval (yaw -45/0/+45, 2.5 deg steps); "
+                              f"gears in mesh overlap <= {MESH_TOL:g} mm^3 (tessellated flanks) at the best phase",
+                              json.dumps(d["static_overlaps"][:4])))
+    else:
+        inter.append(item("interference/shoulder_sweep", False, "missing", "run python -m phonehand.analysis.shoulder_fit"))
     groups["interference"] = inter
     if not skip_reach:
         from .reach import coverage_maps

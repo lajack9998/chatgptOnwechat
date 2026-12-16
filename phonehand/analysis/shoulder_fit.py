@@ -71,7 +71,9 @@ def fixed_group(col_h: float):
         "yaw_horn": _cq_mesh("yaw_horn", cyl_z(P.FOREARM.horn_d / 2, H - 4.0, H - 4.0 + A.HORN_ABOVE_CASE, x=A.CENTRE_D)),
     }
     T = tr(A.CENTRE_D, 0, H - 4.0 + A.HORN_ABOVE_CASE + 1.8)
-    pins = [_xf(_cq_mesh("pinion_yaw", A.pinion()), T @ rz(a)) for a in PHASES]
+    base = _cq_mesh("pinion_yaw", A.pinion())
+    pins = _Pins(_xf(base, T @ rz(a)) for a in PHASES)
+    pins.base, pins.T = base, T
     return parts, pins
 
 
@@ -88,7 +90,9 @@ def turret_group():
         "pitch_horn": _cq_mesh("pitch_horn", cyl_y(P.FOREARM.horn_d / 2, horn_top, y1, x=-A.CENTRE_D, z=AH)),
     }
     T = tr(-A.CENTRE_D, 0, AH) @ tr(0, horn_top - 1.8, 0) @ rx(90.0)
-    pins = [_xf(_cq_mesh("pinion_pitch", A.pinion(A.pitch_pinion_stand())), T @ rz(a)) for a in PHASES]
+    base = _cq_mesh("pinion_pitch", A.pinion(A.pitch_pinion_stand()))
+    pins = _Pins(_xf(base, T @ rz(a)) for a in PHASES)
+    pins.base, pins.T = base, T
     return parts, pins
 
 
@@ -125,13 +129,31 @@ def arm_group(side: str, phi: float):
 PHASES = np.arange(0.0, 30.0, 0.75)
 
 
-def _best_mesh(gear, pinions) -> float:
-    """Overlap of a gear with its pinion at the best-meshing phase (stops early once the teeth clear)."""
-    best = float("inf")
-    for p in pinions:
-        best = min(best, _common(gear, p))
+class _Pins(list):
+    """Pinion meshes at PHASES, with the untransformed pinion and its placement for finer phases."""
+    base = None
+    T = None
+
+
+REFINE = np.arange(-0.7, 0.71, 0.1)   # deg around the best coarse phase (0.1 deg = 0.02 mm at the pitch circle)
+
+
+def _best_mesh(gear, pinions, make=None) -> float:
+    """Overlap of a gear with its pinion at the best-meshing phase: the coarse PHASES (0.75 deg = 0.16 mm at
+    the pitch circle, coarser than the 0.1 mm backlash), then 0.1 deg steps around the best one; stops early
+    once the teeth clear."""
+    best, ia = float("inf"), 0
+    for i, p in enumerate(pinions):
+        v = _common(gear, p)
+        if v < best:
+            best, ia = v, i
         if best <= MESH_TOL / 4:
-            break
+            return best
+    if make is not None:
+        for d in REFINE:
+            best = min(best, _common(gear, make(float(PHASES[ia] + d))))
+            if best <= MESH_TOL / 4:
+                break
     return best
 
 
@@ -175,7 +197,7 @@ def sweep(side: str, col_h: float, yaws=(-45.0, 0.0, 45.0), q_pitch=None) -> dic
         tur_w = {k: _xf(v, Ty) for k, v in tur.items()}
         pp_w = _xf(pitch_pin, Ty)
         pps_w = [_xf(p, Ty) for p in pitch_pins]
-        yaw_mesh = _best_mesh(tur_w["turret"], yaw_pins)
+        yaw_mesh = _best_mesh(tur_w["turret"], yaw_pins, lambda a: _xf(yaw_pins.base, yaw_pins.T @ rz(a)))
         t_vs_f = {k: _common(v, fixed_u) for k, v in tur_w.items()}
         t_vs_f["pinion_pitch"] = _common(pp_w, fixed_u)
         tur_u = _union(list(tur_w.values()) + [pp_w])
@@ -192,7 +214,7 @@ def sweep(side: str, col_h: float, yaws=(-45.0, 0.0, 45.0), q_pitch=None) -> dic
                     hits[f"{k}-turret"] = round(b, 1)
                 if c > VOL_TOL:
                     hits[f"{k}-pinion_pitch"] = round(c, 1)
-            pitch_mesh = _best_mesh(arm["saddle"], pps_w)
+            pitch_mesh = _best_mesh(arm["saddle"], pps_w, lambda a, Ty=Ty: _xf(pitch_pins.base, Ty @ pitch_pins.T @ rz(a)))
             rows.append({"yaw": yaw, "q_pitch": float(q), "hits": hits, "pitch_mesh": round(pitch_mesh, 2),
                          "yaw_mesh": round(yaw_mesh, 2),
                          "turret_vs_fixed": {k: round(v, 1) for k, v in t_vs_f.items() if v > VOL_TOL}})
