@@ -352,12 +352,13 @@ def _run_quiet(args):
 
 def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
     """The same tasks in several worlds (different phone pose errors, servo zero errors, noise).  Worlds are
-    independent, so they run in parallel processes (workers = 0: one per CPU)."""
+    independent, so they run in parallel processes (workers = 0: one per CPU).  Each world gets a fresh process
+    (maxtasksperchild=1), so a seed run here gives exactly what it gives alone: no cache carries over between worlds."""
     import multiprocessing as mp
     n = min(len(seeds), workers or os.cpu_count() or 1)
     if n > 1:
-        with mp.get_context("spawn").Pool(n) as pool:
-            runs = pool.map(_run_quiet, [(sd, kw) for sd in seeds])
+        with mp.get_context("spawn").Pool(n, maxtasksperchild=1) as pool:
+            runs = pool.map(_run_quiet, [(sd, kw) for sd in seeds], chunksize=1)
     else:
         runs = [run(sd, verbose=False, **kw) for sd in seeds]
     errs = [e for r in runs for t in r["results"] for e in t["tap_err_mm"]]
