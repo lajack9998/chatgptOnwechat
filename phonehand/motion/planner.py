@@ -72,10 +72,10 @@ class Planner:
                     return rc
         return r
 
-    def _clearance(self, q: np.ndarray, glass_margin: float) -> np.ndarray:
+    def _clearance(self, q: np.ndarray, glass_margin: float, hands_margin: float = SC.HANDS_MARGIN) -> np.ndarray:
         """right_clearance with `glass_margin` mm given back on the glass-distance terms only; the hand-to-hand
         terms and the last one (index abduction vs MCP flexion, a joint coupling of the finger itself) are never relaxed."""
-        c = np.array(SC.right_clearance(self.scene, q), float)
+        c = np.array(SC.right_clearance(self.scene, q, hands_margin=hands_margin), float)
         g = SC.N_GLASS_TERMS
         c[:g] = np.maximum(c[:g] - glass_margin, 0.0)
         return c
@@ -212,7 +212,9 @@ class Planner:
 
         # a violation the move starts with (e.g. a continuation posture left at the relaxed press margin) is
         # tolerated as long as it does not grow: otherwise no move could ever leave that posture
-        c0 = self._clearance(q_start, relax)
+        # (the hand-to-hand terms at the whole-hand moves' wider margin, SC.HANDS_TRANSIT: never nearer than that,
+        # or than where the move starts or ends)
+        c0 = np.maximum(self._clearance(q_start, relax, SC.HANDS_TRANSIT), self._clearance(best.q, relax, SC.HANDS_TRANSIT))
         tol = np.maximum(0.5, c0 + 0.05)
 
         def ok(traj):
@@ -220,7 +222,7 @@ class Planner:
                 pu, pv, pn = self.pad_unv(q)
                 if abs(pu) < Wp / 2 + 5 and abs(pv) < Hp / 2 + 5 and pn < min_clear:
                     return False
-                if np.any(self._clearance(q, relax) > tol):
+                if np.any(self._clearance(q, relax, SC.HANDS_TRANSIT) > tol):
                     return False
             return True
         T = self.travel_time(q_start, best.q)

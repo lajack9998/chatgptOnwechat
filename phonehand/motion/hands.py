@@ -95,6 +95,7 @@ class Hands:
         self._aim_bias: List[Tuple[float, float, np.ndarray, tuple]] = []   # (u, v, seen - commanded, presentation)
         from ..model.charger import DOCK_PHI
         self._grasp_phi = DOCK_PHI          # how the cable head sits in the pinch (set at each grasp)
+        self._line_dead = 0.0               # axis slack of the head's straight lines in that grasp (None: default)
         self.scene = scene
         self.planner = Planner(scene, dt)
         self.q = robot.measured_q7()
@@ -459,11 +460,13 @@ class Hands:
             if not r.ok:
                 return False
             traj = self.planner.move(self.q, r.q, T or self.planner.travel_time(self.q, r.q))
-            tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q), float) + 0.05)
+            wide = SC.HANDS_TRANSIT
+            tol = np.maximum(0.5, np.maximum(SC.right_clearance(self.scene, self.q, hands_margin=wide),
+                                             SC.right_clearance(self.scene, r.q, hands_margin=wide)) + 0.05)
             for q in traj[:-1]:
                 pu, pv, pn = self.planner.pad_unv(q)
                 if (abs(pu) < Wp / 2 + 3 and abs(pv) < Hp / 2 + 3 and pn < 5.0) \
-                        or np.any(np.asarray(SC.right_clearance(self.scene, q)) > tol):
+                        or np.any(np.asarray(SC.right_clearance(self.scene, q, hands_margin=wide)) > tol):
                     traj = self.planner.transit(self.q, (u, v, n), min_clear=5.0, prefer=r.q)
                     break
             if traj is None:
@@ -528,15 +531,17 @@ class Hands:
         if there is none."""
         pl = self.planner
         p0 = pl.pad_unv(self.q)
-        tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q), float) + 0.05)
+        wide = SC.HANDS_TRANSIT
+        tol = np.maximum(0.5, np.array(SC.right_clearance(self.scene, self.q, hands_margin=wide), float) + 0.05)
         for dh in (8.0, 15.0, 25.0):
             for seed in [None] + pl.map_seeds(p0[0], p0[1], k=2):
                 g = pl.ik(p0[0], p0[1], p0[2] + dh, seed)
                 if not g.ok:
                     continue
                 traj = pl.move(self.q, g.q, pl.travel_time(self.q, g.q, 90.0))
+                tol_g = np.maximum(tol, np.asarray(SC.right_clearance(self.scene, g.q, hands_margin=wide), float) + 0.05)
                 if all(pl.pad_unv(q)[2] >= p0[2] - 0.3 and math.hypot(*(pl.pad_unv(q)[:2] - p0[:2])) <= 3.0
-                       and np.all(np.asarray(SC.right_clearance(self.scene, q)) <= tol) for q in traj):
+                       and np.all(np.asarray(SC.right_clearance(self.scene, q, hands_margin=wide)) <= tol_g) for q in traj):
                     return traj
         return None
 
@@ -552,7 +557,8 @@ class Hands:
         lo, hi = SC.right_index_limits()
         q = np.asarray(self.q, float)
         p0 = pl.pad_unv(q)
-        tol = np.maximum(0.5, np.array(SC.right_clearance(sc, q), float) + 0.05)
+        wide = SC.HANDS_TRANSIT
+        tol = np.maximum(0.5, np.array(SC.right_clearance(sc, q, hands_margin=wide), float) + 0.05)
         ring = [(0.0, 0.0)] + [(math.cos(a), math.sin(a)) for a in np.radians(np.arange(0, 360, 45))]
         path, cur = [], p0.copy()
         while cur[2] < p0[2] + rise:
@@ -565,7 +571,7 @@ class Hands:
                     r = solve_pad_ik(lambda x: SC.right_index_fk(sc, x), q, lo, hi, sc.screen_point(tu, tv, cur[2] + step),
                                      sc.screen_normal(), max_normal_deg=85.0, tol_mm=0.3, extra=extra)
                     if r.ok and np.max(np.abs(r.q - q)) <= JUMP_DEG and \
-                            np.all(np.asarray(SC.right_clearance(sc, r.q)) <= tol):
+                            np.all(np.asarray(SC.right_clearance(sc, r.q, hands_margin=wide)) <= tol):
                         nxt = r.q
                         break
                 if nxt is not None:
@@ -646,6 +652,7 @@ class Hands:
                 e = replace(e, pad_phone=e.pad_phone + (believed - self.planner.pad_unv(self.q)))
             self._believed_at_look = np.asarray(believed, float)
             if abs(e.pad_phone[2] - expect_n) < tol:
+                self._set_hand_shift(e.pad_phone - believed)
                 # where the eyes see the pad vs where the joints say it is (servo zero errors, smooth over the
                 # screen): remembered per place, as a person knows how their aim is off
                 self._aim_bias.append((float(believed[0]), float(believed[1]), e.pad_phone - believed,
@@ -653,6 +660,16 @@ class Hands:
                 del self._aim_bias[:-60]
                 return e
         return None
+
+    def _set_hand_shift(self, b) -> None:
+        """Plan the hands' clearance for the tapping hand where the eyes last saw it against the phone (seen -
+        believed, phone frame): the phone estimate is off by up to several mm near its bottom edge, and the
+        holding hand is placed from it.  None forgets it."""
+        import copy
+        sc = copy.copy(self.scene)                  # never change a scene object shared with anyone else
+        sc.right_shift = None if b is None else np.asarray(b, float).copy()
+        self.scene = sc
+        self.planner.scene = sc
 
     def _presentation_key(self) -> Tuple[float, ...]:
         """Which presentation of the phone the hand is aiming at: the aim bias comes from the finger's posture
@@ -963,6 +980,9 @@ class Hands:
         # (from here on the holding hand keeps it steadier: the skill runs engaged)
         self.update_phone()
         self._present_for(u, v)
+        pb = self.predicted_bias(u, v)                  # where this hand was seen against the phone near here
+        if pb is not None:
+            self._set_hand_shift(pb)
         self._brace(1.0)                                # aiming: the holding hand already steadies
         cu, cv = self.hover_corrected(u, v, rep)
         if not rep.ok:
@@ -1017,6 +1037,9 @@ class Hands:
         rep = TapReport((u0, v0))
         self.update_phone()                             # where the phone is now (see _tap)
         self._present_for(u0, v0)
+        pb = self.predicted_bias(u0, v0)
+        if pb is not None:
+            self._set_hand_shift(pb)
         cu, cv = self.hover_corrected(u0, v0, rep)
         du, dv = cu - u0, cv - v0                       # keep the measured correction along the stroke
         self._brace(0.2 + T + 0.15)
@@ -1130,10 +1153,12 @@ class Hands:
             self.robot.command(q)
             self.robot.step(self.dt)
             if force is not None and s_ < L - rise0:
-                # proportional depth trim toward the middle of F_SWIPE (pad ~3 N/mm: half the error per step)
+                # proportional depth trim toward the middle of F_SWIPE (pad ~3 N/mm: half the error per step).  Its
+                # range must cover the glass's tilt error over the stroke: the phone estimate's ~1 deg tilt is
+                # ~1 mm over a 60 mm stroke, and a 0.8 mm cap once let the force run up to 10 N
                 f = force()
                 f_mid = 0.5 * (lo_f + hi_f)
-                dz = float(np.clip(dz + np.clip(0.5 * (f - f_mid) / self.PAD_K_N_MM, -0.12, 0.3), -2.0, 0.8))
+                dz = float(np.clip(dz + np.clip(0.5 * (f - f_mid) / self.PAD_K_N_MM, -0.12, 0.3), -3.0, 4.0))
         self.q = q
         self._n_contact = float(p0[2] + dz)
 
@@ -1238,17 +1263,36 @@ class Hands:
         until it is let go."""
         from ..model import charger as CH
         q0 = np.asarray(self.q)[:4]
-        close = CH.solve_head(self.scene, seat, ax, phi=None, seeds=[q0], left_pts=self._left_pts(), axis_dead=0.0,
-                              phi_seed=self._grasp_phi)
-        if not close.ok or close.axis_err_deg > 1.0:
-            rep.ok, rep.note = False, f"{what} unreachable"
-            return False
+        close = None
+        for ph in dict.fromkeys((float(self._grasp_phi), float(CH.DOCK_PHI))):
+            c = CH.solve_head(self.scene, seat, ax, phi=None, seeds=[q0], left_pts=self._left_pts(), axis_dead=0.0,
+                              phi_seed=ph, axis_tol=1.0)
+            if c.ok:
+                close = c
+                break
+            close = close or c
+        if not close.ok:
+            # no exact closing posture from here: close with the axis free within the usual slack (the flag
+            # then lies ~2 mm off the pads' centre, still between them) rather than not at all
+            c = CH.solve_head(self.scene, seat, ax, phi=CH.DOCK_PHI, seeds=[q0], left_pts=self._left_pts())
+            if not c.ok:
+                rep.ok, rep.note = False, (f"{what} unreachable (no closing posture: {close.pos_err:.1f} mm, "
+                                           f"{close.axis_err_deg:.1f} deg, clearance {close.clear_pen:.1f} mm)")
+                return False
+            close = c
+            self._line_dead = None
+        else:
+            self._line_dead = 0.0                       # lines in and out keep the head's axis exactly
         phi = float(close.phi)
         g = CH.solve_head(self.scene, pre, ax, phi=phi, seeds=[close.q4, q0], left_pts=self._left_pts())
-        if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
-            rep.ok, rep.note = False, f"{what} unreachable"
+        if not g.ok:
+            rep.ok, rep.note = False, f"{what} unreachable (no approach posture)"
             return False
-        leg = self._head_line(self.q[:4], pre, seat, ax, phi, 0.5, axis_dead=0.0)
+        if not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
+            rep.ok, rep.note = False, (f"{what} unreachable (no clear move from "
+                                       f"{np.round(np.asarray(self.q), 1).tolist()})")
+            return False
+        leg = self._head_line(self.q[:4], pre, seat, ax, phi, 0.5, axis_dead=self._line_dead)
         if leg is None:
             rep.ok, rep.note = False, f"{what} path unreachable"
             return False
@@ -1446,7 +1490,7 @@ class Hands:
                 break
             # closed on nothing: open, back out along the port axis and look again
             self._set_thumb(CH.RELEASE_THUMB)
-            back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.3, axis_dead=0.0)
+            back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.3, axis_dead=self._line_dead)
             if back is not None:
                 self._run(back)
             rep.note = f"pinch missed the cable head ({k + 1}x)"
@@ -1457,7 +1501,7 @@ class Hands:
             self._set_thumb(CH.RELEASE_THUMB)
             self._finish_pinch()
             return rep
-        out = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.5, axis_dead=0.0)   # the pull breaks it away
+        out = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)   # the pull breaks it away
         if out is None:
             rep.ok, rep.note = False, "pull path unreachable"
             self._set_thumb(CH.RELEASE_THUMB)
@@ -1493,13 +1537,13 @@ class Hands:
         self._set_thumb(CH.PINCH_THUMB)
         if not self._holding():
             self._set_thumb(CH.RELEASE_THUMB)
-            back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.3, axis_dead=0.0)
+            back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.3, axis_dead=self._line_dead)
             if back is not None:
                 self._run(back)
             rep.ok, rep.note = False, "pinch missed the cable in the dock"
             return False
         # out along the head's axis in the same exact grasp posture the pinch closed in
-        out = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.5, axis_dead=0.0)
+        out = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
         if out is None:
             self._set_thumb(CH.RELEASE_THUMB)            # leave it in its dock rather than drop it
             rep.ok, rep.note = False, "dock exit unreachable"

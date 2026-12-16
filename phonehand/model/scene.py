@@ -101,6 +101,9 @@ class Scene:
         return tr(0, 0, self.phone_h) @ rz(180.0) @ rx(PHONE_TILT)
 
     phone_override: Optional[np.ndarray] = None            # measured phone pose (vision) replaces the model
+    # where the eyes saw the tapping hand against the phone vs where the joints and the phone estimate put
+    # it (phone frame, mm): the hands' clearance is checked for the hand where it really is
+    right_shift: Optional[np.ndarray] = None
 
     def with_phone(self, T_world_phone: np.ndarray) -> "Scene":
         import copy
@@ -289,11 +292,21 @@ HANDS_MARGIN = 3.0     # mm kept between the two hands' flesh when planning (the
                        # between looks); 0 to measure true contact (sim/robot.py)
 HANDS_COMFORT = 1.5    # more than that, where a posture allows it (motion/planner.py ik): a press posture only
                        # just inside the margin is lost as soon as the eyes' re-aim moves it a mm or two
+LEVER_ERR = 0.044      # mm of planning margin per mm from the measured fingertip (tan 2.5 deg; right_clearance)
+HANDS_TRANSIT = 4.0    # kept by whole-hand moves (transit arcs, lifts, withdrawals; checked as "never nearer than
+                       # this or than where the move starts"): between looks the believed hand-to-hand distance
+                       # may be 3+ mm off (the phone estimate's error; the fingertip-measured shift is stale
+                       # when the last look was unreliable), and a moving hand needs no tight fit
 
 
-def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_MARGIN) -> np.ndarray:
+def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_MARGIN, truth: bool = False) -> np.ndarray:
     """Penalties (mm, >= 0): fist / digits / index proximal segments too close to the glass (first
-    N_GLASS_TERMS), the tapping hand within hands_margin of the holding hand, then the index abduction coupling."""
+    N_GLASS_TERMS), the tapping hand within hands_margin of the holding hand, then the index abduction coupling.
+    Planning (truth False) adds LEVER_ERR mm per mm of each point's distance from the index fingertip: the
+    eyes measure the fingertip (the shift right_shift corrects the believed hand there), but a point of the
+    fist 50 mm away is also off by the rotation errors about it - the stereo phone orientation (~2.5 deg under
+    calibration error) and the wrist servos' zero offsets - which once put the tucked thumb 4 mm nearer the
+    holding fingers than believed.  The simulator's contact monitor passes truth=True and hands_margin=0: the flesh as it is."""
     hk = HandKin("right", right_mount_q(sc, q[0], q[1]))
     pose = HandPose(wrist=(q[2], q[3]), index=(q[4], q[5], q[6]), **FIST_POSE)
     Pm = hk.palm_world(pose)
@@ -306,8 +319,11 @@ def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_M
     allp = np.array(pts + idx)
     r = np.full(len(allp), R_RIGHT_DIGIT)
     r[:len(PALM_PROBES)] = R_RIGHT_PALM
+    if not truth:
+        r = r + LEVER_ERR * np.linalg.norm(allp - F[-1][:3, 3], axis=1)
+    hp = allp if sc.right_shift is None else allp + sc.phone_world()[:3, :3] @ np.asarray(sc.right_shift, float)
     pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM, np.inf), _above_glass(sc, np.array(idx), 6.0, np.inf),
-                hands_gap(sc, allp, r + hands_margin),
+                hands_gap(sc, hp, r + hands_margin),
                 FingerKin(FINGERS["index"]).abd_excess((q[4], q[5], q[6]))]
     return pen
 
