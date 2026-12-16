@@ -450,8 +450,10 @@ class Agent:
         if a.action == "unplug_charger":
             return h.unplug_charger()
         if a.action == "home":
-            # the system 'home' gesture: swipe up from the bottom edge of the display
-            u0, v0 = native_px_to_mm(NX / 2, NY - 40)
+            # the system 'home' gesture: swipe up from the bottom edge of the display - started in the middle of
+            # the 120 px (6.5 mm) gesture strip: 40 px from the edge left 2.2 mm for the finger's aim error, and a
+            # pad landing on the edge of the active area made the touch flicker (down, up, down)
+            u0, v0 = native_px_to_mm(NX / 2, NY - 60)
             u1, v1 = native_px_to_mm(NX / 2, NY - 700)
             return h.swipe(u0, v0, u1, v1, T=0.25)
         return None

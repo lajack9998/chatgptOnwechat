@@ -157,18 +157,36 @@ def _kabsch(obj: np.ndarray, X: np.ndarray) -> np.ndarray:
 
 
 def phone_pose_stereo(dets_l: Dict[int, np.ndarray], dets_r: Dict[int, np.ndarray], cl: Camera,
-                      cr: Camera) -> Optional[Tuple[np.ndarray, int]]:
+                      cr: Camera, prior: Optional[np.ndarray] = None) -> Optional[Tuple[np.ndarray, int]]:
     """Phone pose in the world from the bumper tag corners both eyes see, triangulated.  -> (T_world_phone,
     n_tags) or None.  Measured with the same two eyes as the fingertip, a calibration error moves the glass
-    and the finger together, so the pad height above the glass stays right (a single-eye pose would not)."""
-    obj, X = [], []
+    and the finger together, so the pad height above the glass stays right (a single-eye pose would not).
+
+    Two tags fix the phone only up to a turn about the line through them: each tag's corners span 6 mm, so
+    0.1 mm of corner noise is ~1 deg of that turn (2-3 deg were seen in the simulation, 3-6 mm at the far end
+    of the screen).  With `prior` (a recent pose from >= 3 tags, world), that one turn is carried over from it
+    and the rest - the other two turns and the position - comes from these two tags."""
+    obj, X, cs = [], [], []
     for i, c in bumper_tag_centres().items():
         if i in dets_l and i in dets_r:
             obj.append(tag_corners(c, BUMPER_TAG))
             X.append(triangulate(cl, cr, dets_l[i], dets_r[i]))
+            cs.append(np.asarray(c, float))
     if len(obj) < 2:
         return None
-    return _kabsch(np.concatenate(obj), np.concatenate(X)), len(obj)
+    O, Xc = np.concatenate(obj), np.concatenate(X)
+    T = _kabsch(O, Xc)
+    if len(obj) == 2 and prior is not None:
+        from scipy.spatial.transform import Rotation
+        a = cs[1] - cs[0]
+        a = a / np.linalg.norm(a)                       # the line through the two tags, phone frame
+        Rp = np.asarray(prior, float)[:3, :3]
+        w = Rotation.from_matrix(Rp.T @ T[:3, :3]).as_rotvec()
+        w = w - (w @ a) * a                             # the turn about that line: the prior's
+        R = Rp @ Rotation.from_rotvec(w).as_matrix()
+        T = np.eye(4)
+        T[:3, :3], T[:3, 3] = R, Xc.mean(0) - R @ O.mean(0)
+    return T, len(obj)
 
 
 def fingertip(dets_l: Dict[int, np.ndarray], dets_r: Optional[Dict[int, np.ndarray]], cl: Camera, cr: Optional[Camera],

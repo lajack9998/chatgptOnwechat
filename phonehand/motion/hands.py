@@ -124,14 +124,42 @@ class Hands:
         """Both eyes when they share >= 2 bumper tags (8 triangulated corners, 30-70 mm apart: as good as 4
         tags, ~1.5 mm - e.g. when the phone is turned toward the finger and the far tags leave the view),
         else one eye with >= 3 tags (single-view pose of 2 small tags is ambiguous by several mm)."""
-        st = TR.phone_pose_stereo(dl, dr, self.cams[0], self.cams[1])
-        if st is not None and st[1] >= 2:
-            return st[0]
+        st = self._stereo_phone(dl, dr)
+        if st is not None:
+            return st
         for d, cam in ((dl, self.cams[0]), (dr, self.cams[1])):
             pose = TR.phone_pose(d, cam)
             if pose is not None and pose.n_tags >= 3:
                 return cam.T_world_cam @ pose.T_cam_phone
         return None
+
+    PRIOR_S = 2.0   # s: how long a pose from >= 3 tags lends a 2-tag pose its turn about the tags' line
+
+    def _now(self) -> float:
+        t = getattr(self.robot, "t", None)
+        if t is None:
+            import time
+            return time.monotonic()
+        return float(t)
+
+    def _stereo_phone(self, dl, dr) -> Optional[np.ndarray]:
+        """The phone from both eyes (>= 2 shared bumper tags), a 2-tag pose completed with the last pose from
+        >= 3 tags if it is recent (TR.phone_pose_stereo); a pose from >= 3 tags becomes that prior."""
+        p = getattr(self, "_phone_prior", None)
+        prior = p[1] if p is not None and self._now() - p[0] <= self.PRIOR_S else None
+        st = TR.phone_pose_stereo(dl, dr, self.cams[0], self.cams[1], prior=prior)
+        if st is None or st[1] < 2:
+            return None
+        if st[1] >= 3:
+            self._phone_prior = (self._now(), st[0])
+        return st[0]
+
+    def _prior_presented(self, old, new) -> None:
+        """The holding hand presents the phone differently: the prior pose moves with it (workcell model)."""
+        p = getattr(self, "_phone_prior", None)
+        if p is not None:
+            D = np.linalg.inv(self._presentation_delta(old)) @ self._presentation_delta(new)
+            self._phone_prior = (p[0], p[1] @ D)
 
     def update_phone(self) -> bool:
         T = self.locate_phone()
@@ -149,8 +177,7 @@ class Hands:
         # the phone from both eyes only: the pad is triangulated by both, and a calibration error then moves the
         # glass and the finger together (TR.phone_pose_stereo).  A single eye's pose of the tags it still sees
         # past the finger was found 3.5 deg / 4 mm off, enough to plan the last 4 mm of an approach onto the glass
-        st = TR.phone_pose_stereo(dl, dr, self.cams[0], self.cams[1])
-        T_phone = st[0] if st is not None and st[1] >= 2 else None
+        T_phone = self._stereo_phone(dl, dr)
         self._last_T_phone = T_phone
         if T_phone is None:
             return None        # the phone is not seen in these frames: no measurement (never a stale pose)
@@ -1055,12 +1082,14 @@ class Hands:
         if not self._clear_for_presentation(T_unpresented, cur, c):
             return
         f(c, 0.6)
+        self._prior_presented(cur, c)
         self._settle(0.7)
         if self.update_phone():
             self._presented = c
             return
         # the eyes lost the phone (tags out of view): bring it back where it was
         f(cur, 0.6)
+        self._prior_presented(c, cur)
         self._settle(0.7)
         self.update_phone()
 
