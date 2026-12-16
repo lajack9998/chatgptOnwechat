@@ -462,10 +462,20 @@ class Hands:
         postures), with the plain 3 mm margin."""
         if self._goto(u, v, n, T):
             return True
-        if self.scene.lever_err == 0.0:
-            return False
-        with self._plain_margin():
-            return self._goto(u, v, n, T)
+        if self.scene.lever_err != 0.0:
+            with self._plain_margin():
+                if self._goto(u, v, n, T):
+                    return True
+        # stranded below the glass plane off the screen (beside the charger dock): park first - it can retrace
+        # to where the hand last parked - and plan from there
+        if self.planner.pad_unv(self.q)[2] < 0.0 and not getattr(self, "_unstranding", False):
+            self._unstranding = True
+            try:
+                if self.park() and self.planner.pad_unv(self.q)[2] >= 0.0:
+                    return self.goto(u, v, n, T)
+            finally:
+                self._unstranding = False
+        return False
 
     @contextlib.contextmanager
     def _plain_margin(self):
@@ -1706,6 +1716,12 @@ class Hands:
         # swept-checked against the glass and the holding hand (with a lifted via if needed); if no such
         # move exists the index stays where it is and only the thumb folds in before park() plans the way out
         self._joint_to(q)
+        # still in the pinch shape: back to where the hand parked before the skill, the way a hand retraces
+        # its way from the charger (down at the dock the curled fist would sit beside the holding hand's
+        # wrist, where no move planned for the fist starts clear)
+        qp = getattr(self, "_q_parked", None)
+        if qp is not None:
+            self._joint_to(qp)
         self._set_thumb(None)
         self.park()
 
@@ -1715,6 +1731,18 @@ class Hands:
         Hs = P.PHONE.screen[1]
         for u, v, n in ((0.0, -Hs / 2 - 25.0, 45.0), (0.0, -Hs / 2 - 25.0, 30.0), (0.0, -Hs / 2 - 10.0, 35.0)):
             if self.goto(u, v, n):
+                self._q_parked = np.asarray(self.q, float).copy()
+                return True
+        # from far off the screen (down at the charger dock, the cable put back from an unusual posture) no
+        # straight way up may exist: back in joint space to where the hand last parked, as one retraces the
+        # way one came (swept-checked against the glass and the holding hand, via a posture in between)
+        qp = getattr(self, "_q_parked", None)
+        if qp is not None and np.max(np.abs(np.asarray(self.q) - qp)) > 1.0:
+            traj = self.planner.move(self.q, qp, self.planner.travel_time(self.q, qp, 90.0))
+            # as from rest (see _goto): no clearance term may get worse than where the hand starts
+            tol = np.maximum(0.5, np.asarray(SC.right_clearance(self.scene, self.q), float) + 0.05)
+            if all(np.all(np.asarray(SC.right_clearance(self.scene, q), float) <= tol) for q in traj[::2]):
+                self._run(traj)
                 return True
         w = self._withdraw(rise=30.0, max_side=8.0)
         if w is not None:
