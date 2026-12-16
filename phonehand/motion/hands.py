@@ -58,6 +58,11 @@ def _engaged(method):
     return run
 
 
+class _Touched(Exception):
+    """The fingertip FSR felt the glass on a move meant to stay above it (Hands._guarded): the hand stopped there,
+    as a finger stops on the glass it meets sooner than expected."""
+
+
 class _ContactWatch:
     """Counts fingertip contact episodes from the FSR at every control step: one starts at >= 0.2 N and ends
     only after the force has stayed below 0.03 N for LOW_STEPS steps (100 ms).  A capacitive screen keeps the
@@ -141,7 +146,11 @@ class Hands:
         moves, so the finger is measured against where the phone is now, not where it was."""
         il, ir = self.eyes()
         dl, dr = TR.detect(il), TR.detect(ir)
-        T_phone = self._phone_from(dl, dr)
+        # the phone from both eyes only: the pad is triangulated by both, and a calibration error then moves the
+        # glass and the finger together (TR.phone_pose_stereo).  A single eye's pose of the tags it still sees
+        # past the finger was found 3.5 deg / 4 mm off, enough to plan the last 4 mm of an approach onto the glass
+        st = TR.phone_pose_stereo(dl, dr, self.cams[0], self.cams[1])
+        T_phone = st[0] if st is not None and st[1] >= 2 else None
         self._last_T_phone = T_phone
         if T_phone is None:
             return None        # the phone is not seen in these frames: no measurement (never a stale pose)
@@ -180,9 +189,13 @@ class Hands:
 
     def _run(self, traj: List[np.ndarray]) -> None:
         traj = self._retime(traj)
-        for q in traj:
+        for i, q in enumerate(traj):
             self.robot.command(q)
             self.robot.step(self.dt)
+            if self._felt_glass():
+                self.q = q
+                self._safe_path = getattr(self, "_safe_path", []) + [np.array(x) for x in traj[:i + 1]]
+                raise _Touched()
         self.q = traj[-1] if traj else self.q
         # the way back: every posture since the hand was last safely up (pad >= HOVER - 0.5 above the glass)
         if traj:
@@ -435,6 +448,10 @@ class Hands:
         true pad leaves the glass monotonically - no re-contact on the way.  Verified with the fingertip FSR
         and the height reached; if the straight lift cannot be made, the finger is drawn off another way
         (_lift_free / _withdraw).  Returns False if the finger could not be taken off the glass."""
+        with self._guarded(False):
+            return self._release_()
+
+    def _release_(self) -> bool:
         self._brace(0.3)                                # the hold stays firm until the finger is off
         p1 = self.planner.pad_unv(self.q)
         n_c = getattr(self, "_n_contact", -1e9)
@@ -460,6 +477,27 @@ class Hands:
     def _settle(self, t: float = 0.1) -> None:
         for _ in range(int(round(t / self.dt))):
             self.robot.step(self.dt)
+            if self._felt_glass():                      # the hand-held phone swayed up to the waiting finger
+                raise _Touched()
+
+    def _felt_glass(self) -> bool:
+        """Inside _guarded: the fingertip FSR feels the glass (only then is it read)."""
+        if not getattr(self, "_guard_on", False):
+            return False
+        force = getattr(self.robot, "pad_force", None)
+        return force is not None and force() >= self.CONTACT_N
+
+    @contextlib.contextmanager
+    def _guarded(self, on: bool = True):
+        """Moves that are meant to stay above the glass (the approach and the looks before a press) feel for it
+        with the fingertip FSR at every step and stop on it (raise _Touched): a finger that meets the glass
+        sooner than expected stops there - it does not go on through, nor lift and come down again."""
+        prev = getattr(self, "_guard_on", False)
+        self._guard_on = on
+        try:
+            yield
+        finally:
+            self._guard_on = prev
 
     def goto(self, u: float, v: float, n: float, T: Optional[float] = None) -> bool:
         """Move the pad to (u, v, n) like a finger does: small re-aims directly, larger moves lift to the
@@ -1128,7 +1166,22 @@ class Hands:
         if pb is not None:
             self._set_hand_shift(pb, at=(u, v, 0.0))
         self._brace(1.0)                                # aiming: the holding hand already steadies
-        cu, cv = self.hover_corrected(u, v, rep)
+        try:
+            with self._guarded():
+                cu, cv = self.hover_corrected(u, v, rep)
+        except _Touched:
+            # the glass came sooner than the eyes had it: the finger is on it now - where it meant to tap, that
+            # is the tap (rest and lift as usual); elsewhere, lift off and report (never touch twice)
+            off = self._touched_off(u, v)
+            near = off <= self.TOUCH_ACCEPT_MM
+            if near:
+                self._brace(hold + 0.6)
+                self._dwell(hold)
+            ok = self._release()
+            rep.ok = near and ok
+            rep.note = ("touched on the approach, taken as the tap" if near else
+                        f"touched the glass on the approach {off:.1f} mm off target") + ("" if ok else "; lift-off failed")
+            return rep
         if not rep.ok:
             return rep
         self._brace(0.2 + hold + 0.12)
@@ -1158,6 +1211,17 @@ class Hands:
             rep.ok, rep.note = False, "lift-off failed"
         return rep
 
+    TOUCH_ACCEPT_MM = 2.0   # a touch met on the approach this near the target (as the eyes last placed the pad) is the tap
+
+    def _touched_off(self, u: float, v: float) -> float:
+        """The finger stopped on the glass on its approach (_Touched): brace, and how far from (u, v) it is, as
+        the eyes last saw the pad against where the joints put it (the hand shift)."""
+        self._brace(0.6)
+        p = self.planner.pad_unv(self.q)
+        self._n_contact = float(p[2])
+        b = self.scene.right_shift if self.scene.right_shift is not None else np.zeros(3)
+        return float(math.hypot(p[0] + b[0] - u, p[1] + b[1] - v))
+
     def long_press(self, u: float, v: float, hold: float = 0.8) -> TapReport:
         return self.tap(u, v, hold)
 
@@ -1183,11 +1247,27 @@ class Hands:
         pb = self.predicted_bias(u0, v0)
         if pb is not None:
             self._set_hand_shift(pb, at=(u0, v0, 0.0))
-        cu, cv = self.hover_corrected(u0, v0, rep)
+        touched = False
+        try:
+            with self._guarded():
+                cu, cv = self.hover_corrected(u0, v0, rep)
+        except _Touched:
+            # on the glass sooner than expected (see _tap): near the start of the stroke, stroke from here
+            off = self._touched_off(u0, v0)
+            if off > self.TOUCH_ACCEPT_MM:
+                ok = self._release()
+                rep.ok, rep.note = False, f"touched the glass on the approach {off:.1f} mm off the start"
+                return rep
+            touched, rep.ok, rep.note = True, True, "touched on the approach, stroked from there"
+            p = self.planner.pad_unv(self.q)
+            b = self.scene.right_shift if self.scene.right_shift is not None else np.zeros(3)
+            cu, cv = float(p[0]), float(p[1])
+            u0, v0 = cu + float(b[0]), cv + float(b[1])  # where the stroke starts, as the eyes would see it
+            self._n_contact = float(p[2])
         du, dv = cu - u0, cv - v0                       # keep the measured correction along the stroke
         self._brace(0.2 + T + 0.15)
         depth = self._press_depth(rep)
-        felt = self._press_planned(cu, cv, depth) if rep.ok else None
+        felt = True if touched else (self._press_planned(cu, cv, depth) if rep.ok else None)
         if felt is None and rep.ok and self.scene.lever_err != 0.0:
             with self._plain_margin():
                 felt = self._press_planned(cu, cv, depth)
