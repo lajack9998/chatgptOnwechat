@@ -6,6 +6,8 @@ The robot interface (`command(q7)`, `step(dt)`, `measured_q7()`) is the same for
 """
 from __future__ import annotations
 
+import contextlib
+import copy
 import math
 from dataclasses import dataclass, field, replace
 from typing import Callable, List, Optional, Tuple
@@ -37,6 +39,11 @@ def _engaged(method):
     """Run a hand skill with the holding hand told that this hand is working on the phone (it holds the
     phone steadier meanwhile, as a person does: motion/hold.py, LiveHold.engage)."""
     def run(self, *a, **k):
+        if getattr(self, "_cable_in_hand", False):
+            # the cable is still between the fingers (its dock was out of reach last time): put it away first
+            if not self._put_away(TapReport((0.0, 0.0))):
+                return TapReport((0.0, 0.0), ok=False, note="the cable is still in the hand (dock unreachable)")
+            self._finish_pinch()
         f = getattr(self.robot, "engage", None)
         if f is None or getattr(self, "_engaged_now", False):
             return method(self, *a, **k)
@@ -96,6 +103,7 @@ class Hands:
         from ..model.charger import DOCK_PHI
         self._grasp_phi = DOCK_PHI          # how the cable head sits in the pinch (set at each grasp)
         self._head_off = None       # where this hand put the cable head on, vs the eyes' port (plug_charger)
+        self._cable_in_hand = False  # holding the cable outside a charging skill (its dock was out of reach)
         self._line_dead = 0.0               # axis slack of the head's straight lines in that grasp (None: default)
         self.scene = scene
         self.planner = Planner(scene, dt)
@@ -456,13 +464,18 @@ class Hands:
             return True
         if self.scene.lever_err == 0.0:
             return False
-        import copy
+        with self._plain_margin():
+            return self._goto(u, v, n, T)
+
+    @contextlib.contextmanager
+    def _plain_margin(self):
+        """Plan the hands' clearance with the plain 3 mm margin, without SC.LEVER_ERR, for the block."""
         keep = self.scene
         sc = copy.copy(keep)
         sc.lever_err = 0.0
         self.scene = self.planner.scene = sc
         try:
-            return self._goto(u, v, n, T)
+            yield
         finally:
             if self.scene is sc:                      # (nothing on the way replaced the scene: put the margin back)
                 self.scene = self.planner.scene = keep
@@ -610,6 +623,7 @@ class Hands:
             traj += leg
             q = leg[-1]
         # the posture the finger will press with: from the learned map, solved at the target itself
+        q_up, n_up = q, len(traj)
         transit = self.planner.transit(q, (u, v, h), min_clear=min(8.0, h - 2.0),
                                        prefer=goal.q if goal.ok else None)          # 2. arc across
         if transit is None:
@@ -628,9 +642,37 @@ class Hands:
                 # if the pad stays above the target height and within 2 mm of the vertical line
                 leg = self._descend(q, goal, u, v, n)
             if leg is None:
-                return None
+                # the arc arrived in another posture than the one that reaches down there: plan the way down
+                # backwards - the target posture drawn straight up to the approach height - and arc to its top
+                back = self._down_from_goal(q_up, goal, u, v, n, h)
+                if back is None:
+                    return None
+                return traj[:n_up] + back
             traj += leg
         return traj
+
+    def _down_from_goal(self, q_from, goal, u: float, v: float, n: float, h: float) -> Optional[List[np.ndarray]]:
+        """Arc from q_from to the top of the line the target posture rises along to the approach height h,
+        then down that line: the posture the finger arrives in is the one it can come down in."""
+        if goal is None or not goal.ok:
+            return None
+        pl = self.planner
+        up = pl.cart(goal.q, (u, v, n), (u, v, h), pl.cart_time(h - n))
+        if up is None:
+            return None
+        top = up[-1]
+        arc = pl.transit(q_from, (u, v, h), min_clear=min(8.0, h - 2.0), prefer=top)
+        if arc is None:
+            return None
+        if np.max(np.abs(np.asarray(arc[-1]) - top)) > 0.5:
+            # the arc's own solution there: blend into the top posture in place, the pad staying over the spot
+            blend = pl.move(arc[-1], top, pl.travel_time(arc[-1], top, 90.0))
+            for qb in blend:
+                pu, pv, pn = pl.pad_unv(qb)
+                if pn < h - 3.0 or math.hypot(pu - u, pv - v) > 3.0 or np.any(SC.right_clearance(self.scene, qb) > 0.5):
+                    return None
+            arc = arc + blend
+        return arc + up[-2::-1] + [np.asarray(goal.q, float)]
 
     def _descend(self, q_high: np.ndarray, goal, u: float, v: float, n: float) -> Optional[List[np.ndarray]]:
         if goal is None or not goal.ok:
@@ -847,6 +889,12 @@ class Hands:
             final = p0[2] - n_cmd <= self.APPROACH_STEP + 0.5
             n_step = n_cmd if final else p0[2] - self.APPROACH_STEP
             leg = self.planner.cart(self.q, p0, (cu, cv, n_step), self.planner.cart_time(abs(p0[2] - n_step)))
+            if leg is None and self.scene.lever_err != 0.0:
+                # the lever margin grows as the hand comes down beside the holding fingers (the tucked thumb
+                # over the right edge): the leg with the plain 3 mm margin, as goto does
+                with self._plain_margin():
+                    leg = self.planner.cart(self.q, p0, (cu, cv, n_step),
+                                            self.planner.cart_time(abs(p0[2] - n_step)))
             if leg is None:
                 regrips += 1
                 if regrips > 2 or self._regrip_high(cu, cv, rep) is None:
@@ -930,11 +978,14 @@ class Hands:
         self.update_phone()
 
     def _press_fit(self, u: float, v: float) -> Tuple[bool, bool]:
-        """(the press posture at (u, v) exists, and it keeps HANDS_COMFORT mm more than the planning margin from the
-        holding hand).  A posture only just inside the margin is lost as soon as the hand-held phone sways a
-        little, so a person would rather have the phone tilted toward the finger."""
-        r = self.planner.ik(u, v, PRESS)
-        if not r.ok:
+        """(the press posture at (u, v) exists - and the hover over it, the finger must come down from there -,
+        and it keeps HANDS_COMFORT mm more than the planning margin from the holding hand).  A posture only just
+        inside the margin is lost as soon as the hand-held phone sways a little, so a person would rather have
+        the phone tilted toward the finger."""
+        # as deep as the guarded press may look for the glass, and as low as the hover may be sent, each with
+        # 2 mm for the height bias the eyes will measure there (the joints may believe the pad higher than it is)
+        r = self.planner.ik(u, v, -PRESS_DEPTH - 2.0)
+        if not r.ok or not self.planner.ik(u, v, HOVER - 2.0, r.q).ok:
             return False, False
         c = SC.right_clearance(self.planner.scene, r.q, hands_margin=SC.HANDS_MARGIN + SC.HANDS_COMFORT)
         return True, bool(np.max(np.asarray(c, float)) <= 0.05)
@@ -992,6 +1043,16 @@ class Hands:
         stale = rep.note and ("not measured reliably" in rep.note or "learned bias" in rep.note)
         return PRESS_DEPTH + (2.5 if stale else 0.0)
 
+    def _press_planned(self, cu: float, cv: float, depth: float):
+        """The guarded press from the hover, or from a posture change in place when the straight press does not
+        exist from it; None where neither does."""
+        felt = self._press(cu, cv, depth)
+        if felt is None:
+            plan = self._repose_for_press(cu, cv, depth)
+            if plan is not None:
+                felt = self._press(cu, cv, depth, plan=plan)
+        return felt
+
     def _tap(self, u: float, v: float, hold: float, rep: TapReport) -> TapReport:
         # look at the phone first: while the person was reading it may have wandered a centimetre in the hand
         # (from here on the holding hand keeps it steadier: the skill runs engaged)
@@ -1006,11 +1067,10 @@ class Hands:
             return rep
         self._brace(0.2 + hold + 0.12)
         depth = self._press_depth(rep)
-        felt = self._press(cu, cv, depth)
-        if felt is None:
-            plan = self._repose_for_press(cu, cv, depth)
-            if plan is not None:
-                felt = self._press(cu, cv, depth, plan=plan)
+        felt = self._press_planned(cu, cv, depth)
+        if felt is None and self.scene.lever_err != 0.0:
+            with self._plain_margin():                  # (beside the holding fingers: see goto)
+                felt = self._press_planned(cu, cv, depth)
         if felt is None:
             rep.ok, rep.note = False, "press unreachable"
             return rep
@@ -1061,13 +1121,12 @@ class Hands:
         du, dv = cu - u0, cv - v0                       # keep the measured correction along the stroke
         self._brace(0.2 + T + 0.15)
         depth = self._press_depth(rep)
-        felt = self._press(cu, cv, depth) if rep.ok else None
+        felt = self._press_planned(cu, cv, depth) if rep.ok else None
+        if felt is None and rep.ok and self.scene.lever_err != 0.0:
+            with self._plain_margin():
+                felt = self._press_planned(cu, cv, depth)
         if felt is None and rep.ok:
-            plan = self._repose_for_press(cu, cv, depth)
-            if plan is not None:
-                felt = self._press(cu, cv, depth, plan=plan)
-            if felt is None:
-                rep.note = "press unreachable"
+            rep.note = "press unreachable"
         if felt is None:
             rep.ok = False
             return rep
@@ -1189,18 +1248,24 @@ class Hands:
         """Straight line of the cable head face p0 -> p1 (world) with its axis along `axis`."""
         from ..model import charger as CH
         k = max(2, int(round(T / self.dt)))
-        out, q = [], np.asarray(q4, float)
         p0, p1 = np.asarray(p0, float), np.asarray(p1, float)
-        for i in range(1, k + 1):
-            s_ = i / k
-            b = 10 * s_ ** 3 - 15 * s_ ** 4 + 6 * s_ ** 5
-            r = CH.solve_head(self.scene, p0 + (p1 - p0) * b, axis, phi=phi, seeds=[q], left_pts=self._left_pts(),
-                              axis_dead=axis_dead)
-            if not r.ok or np.max(np.abs(r.q4 - q)) > 8.0:
-                return None
-            q = r.q4
-            out.append(np.r_[q, CH.PINCH_INDEX])
-        return out
+        # the head's axis kept as in the grasp (axis_dead 0: exactly - within a slack the solution wanders and
+        # takes the grip point mm off the line); if there is no such line, with the default slack
+        for dead in ([axis_dead, None] if axis_dead is not None else [None]):
+            out, q = [], np.asarray(q4, float)
+            for i in range(1, k + 1):
+                s_ = i / k
+                b = 10 * s_ ** 3 - 15 * s_ ** 4 + 6 * s_ ** 5
+                r = CH.solve_head(self.scene, p0 + (p1 - p0) * b, axis, phi=phi, seeds=[q], left_pts=self._left_pts(),
+                                  axis_dead=dead)
+                if not r.ok or np.max(np.abs(r.q4 - q)) > 8.0:
+                    out = None
+                    break
+                q = r.q4
+                out.append(np.r_[q, CH.PINCH_INDEX])
+            if out is not None:
+                return out
+        return None
 
     def _left_pts(self):
         from ..model import charger as CH
@@ -1371,7 +1436,7 @@ class Hands:
         # one more look at the phone (it is hand-held and moves), then straight in along the port axis
         self.update_phone()
         pre, seat, ax = self._port_targets()
-        leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, self._grasp_phi, 0.6)
+        leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, self._grasp_phi, 0.6, axis_dead=self._line_dead)
         if leg is None:
             rep.ok, rep.note = False, "insertion path unreachable"
             return self._give_back(rep)
@@ -1390,12 +1455,12 @@ class Hands:
             cur = self._head_cur
             # the magnet did not take it: draw the head back out along the port, look again and try again
             here = cur
-            back = self._head_line(self.q[:4], here, pre, ax, self._grasp_phi, 0.4)
+            back = self._head_line(self.q[:4], here, pre, ax, self._grasp_phi, 0.4, axis_dead=self._line_dead)
             if back is not None:
                 self._run(back)
             self.update_phone()
             pre, seat, ax = self._port_targets()
-            leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, self._grasp_phi, 0.6)
+            leg = self._head_line(self.q[:4], pre, seat + 0.5 * ax, ax, self._grasp_phi, 0.6, axis_dead=self._line_dead)
             if leg is None or k == self.PINCH_TRIES - 1:
                 # never let go of a cable that is not on the phone: it goes back in its dock
                 rep.ok, rep.note = False, "magnet did not catch"
@@ -1407,7 +1472,7 @@ class Hands:
         off = cur - seat
         self._head_off = R.T @ (off - ax * float(off @ ax))
         self._set_thumb(CH.RELEASE_THUMB)                         # let go: the magnet keeps it
-        back = self._head_line(self.q[:4], cur, pre + (cur - seat), ax, self._grasp_phi, 0.4)
+        back = self._head_line(self.q[:4], cur, pre + (cur - seat), ax, self._grasp_phi, 0.4, axis_dead=self._line_dead)
         if back is not None:
             self._run(back)
         self._finish_pinch()
@@ -1448,7 +1513,7 @@ class Hands:
         a = self._head_cur
         for b in pts:
             T = max(0.04, float(np.linalg.norm(b - a)) / self.SLIDE_MM_S)
-            seg = self._head_line(self.q[:4], a, b, ax, self._grasp_phi, T)
+            seg = self._head_line(self.q[:4], a, b, ax, self._grasp_phi, T, axis_dead=self._line_dead)
             if seg is None:
                 continue
             self._run(seg)
@@ -1474,7 +1539,7 @@ class Hands:
         self._tug_drawn = 0.0
         while drawn < self.TUG_MAX_MM - 1e-6:
             nxt = min(drawn + self.TUG_STEP_MM, self.TUG_MAX_MM)
-            seg = self._head_line(self.q[:4], start - drawn * ax, start - nxt * ax, ax, self._grasp_phi, 0.06)
+            seg = self._head_line(self.q[:4], start - drawn * ax, start - nxt * ax, ax, self._grasp_phi, 0.06, axis_dead=self._line_dead)
             if seg is None:
                 break
             self._run(seg)
@@ -1487,7 +1552,7 @@ class Hands:
         if felt < self.TUG_N:
             return False
         self._tug_drawn = 0.0
-        home = self._head_line(self.q[:4], start - drawn * ax, start, ax, self._grasp_phi, 0.2)
+        home = self._head_line(self.q[:4], start - drawn * ax, start, ax, self._grasp_phi, 0.2, axis_dead=self._line_dead)
         if home is not None:
             self._run(home)
         return True
@@ -1497,7 +1562,7 @@ class Hands:
         """Pinch the cable head on the phone, pull it off along the port axis and put it back in the dock.
         The port is aimed at with the hand-to-phone error the eyes measured next to it (_glance_port); the pinch
         is checked by feel (thumb servo), and a miss is retried from a fresh look at the phone with the aim
-        shifted 2 mm round the first one, as a person feels about for the plug."""
+        shifted round the first one (2 mm, then 4 mm), as a person feels about for the plug."""
         from ..model import charger as CH
         rep = TapReport((0.0, -P.PHONE.body[1] / 2))
         self.park()
@@ -1558,16 +1623,39 @@ class Hands:
             self._finish_pinch()
             return rep
         self._head_off = None
-        if not self._dock_place(rep):
+        if not self._put_away(rep):
+            rep.ok = False
+            rep.note = (rep.note + "; " if rep.note else "") + "the cable is still in the hand (dock unreachable)"
             return rep
         self._finish_pinch()
         return rep
 
     def _give_back(self, rep: TapReport) -> TapReport:
-        """Plugging failed with the cable in the hand: put it back in the dock rather than drop it."""
-        self._dock_place(TapReport(rep.target_mm))
-        self._finish_pinch()
+        """Plugging failed with the cable in the hand: put it back in the dock, never drop it (if the dock is out
+        of reach the hand keeps it and puts it away before anything else, _engaged)."""
+        if self._put_away(TapReport(rep.target_mm)):
+            self._finish_pinch()
+        else:
+            rep.note += "; the cable is still in the hand (dock unreachable)"
         return rep
+
+    def _put_away(self, rep: TapReport) -> bool:
+        """The held cable into its dock: from where the arm is, else from it lifted or lowered first (a person
+        holding a cable does not let go of it until it is in its place)."""
+        note = rep.note
+        for dp in (0.0, 12.0, -12.0):
+            if dp:
+                lo, hi = SC.right_index_limits()
+                q = np.asarray(self.q, float).copy()
+                q[1] = float(np.clip(q[1] + dp, lo[1] + 0.5, hi[1] - 0.5))
+                if not self._joint_to(q):
+                    continue
+            if self._dock_place(rep):
+                rep.note = note
+                self._cable_in_hand = False
+                return True
+        self._cable_in_hand = True
+        return False
 
     def _dock_pick(self, rep: TapReport) -> bool:
         from ..model import charger as CH
@@ -1599,13 +1687,13 @@ class Hands:
         if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
             rep.ok, rep.note = False, "dock unreachable"
             return False
-        leg = self._head_line(self.q[:4], pre, seat, ax, self._grasp_phi, 0.5)
+        leg = self._head_line(self.q[:4], pre, seat, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
         if leg is None:
             rep.ok, rep.note = False, "dock path unreachable"
             return False
         self._run(leg)
         self._set_thumb(CH.RELEASE_THUMB)
-        back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.4)
+        back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.4, axis_dead=self._line_dead)
         if back is not None:
             self._run(back)
         return True
