@@ -268,8 +268,11 @@ class Hands:
             if n_first is not None and i > 0:
                 # on the glass: go on a third of a step at a time (0.1 mm, ~0.3 N), so the press stops close
                 # to TOUCH_N instead of a whole step past it, as a finger slows when it feels the glass
+                # (only while it feels the glass: where the contact faded - the hand-held phone swaying off the
+                # pad at a few mm/s - creeping on a third of a step left the pad grazing it for 0.3 s with the FSR
+                # below its turn-on force; a finger goes on at its pressing speed until it feels the glass again)
                 q_prev = np.asarray(self.q, float)
-                for k in (1, 2, 3):
+                for k in ((1, 2, 3) if f >= self.CONTACT_N else (3,)):
                     qk = q_prev + (np.asarray(q, float) - q_prev) * k / 3.0
                     self.robot.command(qk)
                     self.robot.step(self.dt)
