@@ -244,6 +244,11 @@ class Hands:
         fast, slow = plan
         peak, n_first = 0.0, None
         path = self._retime(fast) + slow
+        # the holding hand stays braced for the whole press as planned (a glass found deeper than believed makes
+        # the slow leg longer than the brace asked for before it: once the brace lapsed in mid-press, the sway
+        # came back and carried the phone 3 mm off a grazing touch the FSR had not felt - the phone saw a tap,
+        # the hand pressed again)
+        self._brace(len(path) * self.dt + 0.3)
         i = 0
         while i < len(path):
             q = path[i]
@@ -270,6 +275,7 @@ class Hands:
                 peak = max(peak, f)
                 if f >= self.CONTACT_N and n_first is None:
                     n_first = float(self.planner.pad_unv(q)[2])
+                    self._brace(0.6)                    # on the glass: stay braced through the dwell and lift
             i += 1
             if f >= self.TOUCH_N:
                 self._n_contact = float(self.planner.pad_unv(self.q)[2])
@@ -404,6 +410,7 @@ class Hands:
         if force is None or hold <= 0:
             self._settle(hold)
             return
+        self._brace(hold + 0.3)                         # firm hold while the finger rests on the glass
         p = self.planner.pad_unv(self.q)
         lo_f, hi_f = self.F_HOLD
         f_set = 0.5 * (lo_f + hi_f)
@@ -428,6 +435,7 @@ class Hands:
         true pad leaves the glass monotonically - no re-contact on the way.  Verified with the fingertip FSR
         and the height reached; if the straight lift cannot be made, the finger is drawn off another way
         (_lift_free / _withdraw).  Returns False if the finger could not be taken off the glass."""
+        self._brace(0.3)                                # the hold stays firm until the finger is off
         p1 = self.planner.pad_unv(self.q)
         n_c = getattr(self, "_n_contact", -1e9)
         n_up = max(HOVER, n_c + 5.0, p1[2] + 2.0)
@@ -462,6 +470,11 @@ class Hands:
         postures), with the plain 3 mm margin."""
         if self._goto(u, v, n, T):
             return True
+        if self.scene.shift_at is not None and self.scene.lever_err != 0.0:
+            # the lever margin about the fingertip, as before the hand was seen elsewhere
+            with self._scene_patch(shift_at=None):
+                if self._goto(u, v, n, T):
+                    return True
         if self.scene.lever_err != 0.0:
             with self._plain_margin():
                 if self._goto(u, v, n, T):
@@ -480,19 +493,27 @@ class Hands:
         return False
 
     @contextlib.contextmanager
-    def _plain_margin(self):
-        """Plan the hands' clearance with the plain 3 mm margin, without SC.LEVER_ERR, for the block."""
+    def _scene_patch(self, **attrs):
+        """Plan with these scene attributes changed, for the block (put back afterwards, also on a scene that a
+        look replaced meanwhile)."""
         keep = self.scene
         sc = copy.copy(keep)
-        sc.lever_err = 0.0
+        for k, v in attrs.items():
+            setattr(sc, k, v)
         self.scene = self.planner.scene = sc
         try:
             yield
         finally:
-            if self.scene is sc:                      # (nothing on the way replaced the scene: put the margin back)
+            if self.scene is sc:                      # (nothing on the way replaced the scene: put it back)
                 self.scene = self.planner.scene = keep
             else:
-                self.scene.lever_err = None
+                for k in attrs:
+                    if k == "lever_err":
+                        self.scene.lever_err = None
+
+    def _plain_margin(self):
+        """Plan the hands' clearance with the plain 3 mm margin, without SC.LEVER_ERR, for the block."""
+        return self._scene_patch(lever_err=0.0)
 
     def _goto(self, u: float, v: float, n: float, T: Optional[float] = None) -> bool:
         p0 = self.planner.pad_unv(self.q)
@@ -723,7 +744,7 @@ class Hands:
                 e = replace(e, pad_phone=e.pad_phone + (believed - self.planner.pad_unv(self.q)))
             self._believed_at_look = np.asarray(believed, float)
             if abs(e.pad_phone[2] - expect_n) < tol:
-                self._set_hand_shift(e.pad_phone - believed)
+                self._set_hand_shift(e.pad_phone - believed, at=believed)
                 # where the eyes see the pad vs where the joints say it is (servo zero errors, smooth over the
                 # screen): remembered per place, as a person knows how their aim is off
                 self._aim_bias.append((float(believed[0]), float(believed[1]), e.pad_phone - believed,
@@ -732,13 +753,14 @@ class Hands:
                 return e
         return None
 
-    def _set_hand_shift(self, b) -> None:
+    def _set_hand_shift(self, b, at=None) -> None:
         """Plan the hands' clearance for the tapping hand where the eyes last saw it against the phone (seen -
         believed, phone frame): the phone estimate is off by up to several mm near its bottom edge, and the
-        holding hand is placed from it.  None forgets it."""
-        import copy
+        holding hand is placed from it.  at: where (phone frame) it was seen - the lever margin grows from
+        there (SC.right_clearance).  None forgets it."""
         sc = copy.copy(self.scene)                  # never change a scene object shared with anyone else
         sc.right_shift = None if b is None else np.asarray(b, float).copy()
+        sc.shift_at = None if (b is None or at is None) else np.asarray(at, float).copy()
         self.scene = sc
         self.planner.scene = sc
 
@@ -951,6 +973,11 @@ class Hands:
             return
         from . import motor_map as MM
         cur = np.asarray(getattr(self, "_presented", np.zeros(4)), float)
+        # the finger will be sent where the eyes' experience says it lands on (u, v): judge the reach there (a
+        # 6 mm learned bias once put the believed aim at the top of the screen out of the arm's reach)
+        pb = self.predicted_bias(u, v)
+        if pb is not None:
+            u, v = u - float(pb[0]), v - float(pb[1])
         ok_here, comfy_here = self._press_fit(u, v)
         if comfy_here:
             return
@@ -1099,7 +1126,7 @@ class Hands:
         self._present_for(u, v)
         pb = self.predicted_bias(u, v)                  # where this hand was seen against the phone near here
         if pb is not None:
-            self._set_hand_shift(pb)
+            self._set_hand_shift(pb, at=(u, v, 0.0))
         self._brace(1.0)                                # aiming: the holding hand already steadies
         cu, cv = self.hover_corrected(u, v, rep)
         if not rep.ok:
@@ -1155,7 +1182,7 @@ class Hands:
         self._present_for(u0, v0)
         pb = self.predicted_bias(u0, v0)
         if pb is not None:
-            self._set_hand_shift(pb)
+            self._set_hand_shift(pb, at=(u0, v0, 0.0))
         cu, cv = self.hover_corrected(u0, v0, rep)
         du, dv = cu - u0, cv - v0                       # keep the measured correction along the stroke
         self._brace(0.2 + T + 0.15)

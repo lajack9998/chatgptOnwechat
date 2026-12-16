@@ -104,6 +104,9 @@ class Scene:
     # where the eyes saw the tapping hand against the phone vs where the joints and the phone estimate put
     # it (phone frame, mm): the hands' clearance is checked for the hand where it really is
     right_shift: Optional[np.ndarray] = None
+    # where (phone frame, mm) the eyes measured right_shift: the shift holds there, and the error of the phone
+    # estimate's orientation grows with the distance from there (right_clearance); None: the index fingertip
+    shift_at: Optional[np.ndarray] = None
     # planning margin per mm from the measured fingertip (right_clearance); None: LEVER_ERR, 0: the plain margin
     lever_err: Optional[float] = None
 
@@ -300,7 +303,8 @@ LEVER_ERR = 0.044      # mm of planning margin per mm from the measured fingerti
 def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_MARGIN, truth: bool = False) -> np.ndarray:
     """Penalties (mm, >= 0): fist / digits / index proximal segments too close to the glass (first
     N_GLASS_TERMS), the tapping hand within hands_margin of the holding hand, then the index abduction coupling.
-    Planning (truth False) adds LEVER_ERR mm per mm of each point's distance from the index fingertip: the
+    Planning (truth False) adds LEVER_ERR mm per mm of each point's distance from where the shift was measured
+    (sc.shift_at; the index fingertip when unset): the
     eyes measure the fingertip (the shift right_shift corrects the believed hand there), but a point of the
     fist 50 mm away is also off by the rotation errors about it - the stereo phone orientation (~2.5 deg under
     calibration error) and the wrist servos' zero offsets - which once put the tucked thumb 4 mm nearer the
@@ -319,7 +323,11 @@ def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_M
     r[:len(PALM_PROBES)] = R_RIGHT_PALM
     lev = 0.0 if truth else (LEVER_ERR if sc.lever_err is None else sc.lever_err)
     if lev:
-        r = r + lev * np.linalg.norm(allp - F[-1][:3, 3], axis=1)
+        # about the point the shift was measured at (the hand may have moved far from it since, e.g. to park
+        # beside the holding hand: once a 6.4 mm shift measured on the screen put the parked thumb 0.9 mm into
+        # the holding fingers), else about the index fingertip
+        c = F[-1][:3, 3] if sc.shift_at is None else apply(sc.phone_world(), sc.shift_at)
+        r = r + lev * np.linalg.norm(allp - c, axis=1)
     hp = allp if sc.right_shift is None else allp + sc.phone_world()[:3, :3] @ np.asarray(sc.right_shift, float)
     pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM, np.inf), _above_glass(sc, np.array(idx), 6.0, np.inf),
                 hands_gap(sc, hp, r + hands_margin),
