@@ -138,6 +138,7 @@ class SimRightArm:
         if self.cable is not None:
             self._pinch_physics()
             self.cable.update(self, self.t)
+        self.peak_pad_n = max(getattr(self, "peak_pad_n", 0.0), self.true_pad_force())   # scoring only
         if hasattr(self.phone, "tick"):
             self.phone.tick(self.t)
         self._touch()

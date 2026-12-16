@@ -162,6 +162,17 @@ def _contact_stats(results) -> Dict:
             for k, v in by.items()}
 
 
+def _force_stats(results) -> Dict:
+    """Peak fingertip force on the glass per gesture kind (N, true contact force): a person's tap ~0.5-1.5 N."""
+    by: Dict[str, list] = {}
+    for r in results:
+        for sc in r["step_scores"]:
+            if sc.get("peak_force_n") is not None and not sc.get("stray") and sc.get("hand_ok", True):
+                by.setdefault(sc["kind"], []).append(sc["peak_force_n"])
+    return {k: {"n": len(v), "median": round(float(np.median(v)), 2), "p95": round(float(np.percentile(v, 95)), 2),
+                "max": round(max(v), 2)} for k, v in by.items()}
+
+
 def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks: List[Task] = TASKS,
         max_steps: int = 25, verbose: bool = True) -> Dict:
     world = World(seed=seed, calib_err_steps=calib,
@@ -175,9 +186,11 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
         ok_loop, scores = False, []
         for _ in range(max_steps):
             n0 = len(world.arm.touches)
+            world.arm.peak_pad_n = 0.0
             a = agent.step(t.text)
             sc = score_step(a, world.arm.touches[n0:])
             sc["hand_ok"] = agent.log[-1].ok
+            sc["peak_force_n"] = round(float(world.arm.peak_pad_n), 2) if sc["downs"] else None
             scores.append(sc)
             if a.action in ("done", "fail"):
                 ok_loop = a.action == "done"
@@ -201,7 +214,7 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
                "tap_err_mean_mm": float(np.mean(all_err)) if all_err else None,
                "tap_err_p95_mm": float(np.percentile(all_err, 95)) if all_err else None,
                "tap_err_max_mm": float(np.max(all_err)) if all_err else None, "stray_touches": all_stray,
-               "contact_s": _contact_stats(results),
+               "contact_s": _contact_stats(results), "peak_force_n": _force_stats(results),
                "fist_glass_min_mm": round(float(world.arm.fist_glass_min_mm), 2),
                "hands_overlap_max_mm": round(float(world.arm.hands_overlap_max_mm), 2), "results": results}
     return summary
@@ -349,6 +362,7 @@ def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
            "tap_err_p95_mm": float(np.percentile(errs, 95)) if errs else None,
            "tap_err_max_mm": float(np.max(errs)) if errs else None,
            "contact_s": _contact_stats([t for r in runs for t in r["results"]]),
+           "peak_force_n": _force_stats([t for r in runs for t in r["results"]]),
            "fist_glass_min_mm": min(r["fist_glass_min_mm"] for r in runs),
            "hands_overlap_max_mm": max(r["hands_overlap_max_mm"] for r in runs),
            "per_seed": [{k: r[k] for k in ("seed", "phone_err", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",

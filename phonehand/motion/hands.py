@@ -7,7 +7,7 @@ The robot interface (`command(q7)`, `step(dt)`, `measured_q7()`) is the same for
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Callable, List, Optional, Tuple
 
 import numpy as np
@@ -130,6 +130,7 @@ class Hands:
         il, ir = self.eyes()
         dl, dr = TR.detect(il), TR.detect(ir)
         T_phone = self._phone_from(dl, dr)
+        self._last_T_phone = T_phone
         if T_phone is None:
             return None        # the phone is not seen in these frames: no measurement (never a stale pose)
         return TR.fingertip(dl, dr, self.cams[0], self.cams[1], T_phone,
@@ -230,17 +231,36 @@ class Hands:
             return None
         fast, slow = plan
         peak, n_first = 0.0, None
-        for i, q in enumerate(self._retime(fast) + slow):
-            self.robot.command(q)
-            self.robot.step(self.dt)
-            self.q = q
-            self._safe_path = getattr(self, "_safe_path", []) + [np.array(q)]
-            f = force()
-            if f >= self.CONTACT_N and n_first is None:
-                n_first = float(self.planner.pad_unv(q)[2])
-            peak = max(peak, f)
+        path = self._retime(fast) + slow
+        i = 0
+        while i < len(path):
+            q = path[i]
+            if n_first is not None and i > 0:
+                # on the glass: go on a third of a step at a time (0.1 mm, ~0.3 N), so the press stops close
+                # to TOUCH_N instead of a whole step past it, as a finger slows when it feels the glass
+                q_prev = np.asarray(self.q, float)
+                for k in (1, 2, 3):
+                    qk = q_prev + (np.asarray(q, float) - q_prev) * k / 3.0
+                    self.robot.command(qk)
+                    self.robot.step(self.dt)
+                    self.q = qk
+                    f = force()
+                    peak = max(peak, f)
+                    if f >= self.TOUCH_N:
+                        break
+                self._safe_path = getattr(self, "_safe_path", []) + [np.array(self.q)]
+            else:
+                self.robot.command(q)
+                self.robot.step(self.dt)
+                self.q = q
+                self._safe_path = getattr(self, "_safe_path", []) + [np.array(q)]
+                f = force()
+                peak = max(peak, f)
+                if f >= self.CONTACT_N and n_first is None:
+                    n_first = float(self.planner.pad_unv(q)[2])
+            i += 1
             if f >= self.TOUCH_N:
-                self._n_contact = float(self.planner.pad_unv(q)[2])
+                self._n_contact = float(self.planner.pad_unv(self.q)[2])
                 return True
         self._settle(0.05)
         peak = max(peak, force())
@@ -608,11 +628,21 @@ class Hands:
     def _measure_reliable(self, expect_n: float, tol: float = 8.0):
         """Pad as the eyes see it: trusted only when both eyes see the nail tag (a single view of a 6 mm tag
         can flip) and the height is within `tol` of where the pad was sent (wider before any bias is known)."""
-        believed = self.planner.pad_unv(self.q)
         for look in range(3):
             self._settle(0.08)
+            believed = self.planner.pad_unv(self.q)
             e = self.measure_tip()
-            if e is not None and e.n_views >= 2 and abs(e.pad_phone[2] - expect_n) < tol:
+            if e is None or e.n_views < 2:
+                continue
+            # the same frames show where the hand-held phone is now: the hand keeps track of it (clearances
+            # and paths are planned against it); the estimate is handed back relative to the phone as the hand
+            # believed it when it moved, so the aim errors below are the hand's own (servo zero) errors only
+            T = getattr(self, "_last_T_phone", None)
+            if T is not None:
+                self.scene = self.scene.with_phone(T)
+                self.planner.scene = self.scene
+                e = replace(e, pad_phone=e.pad_phone + (believed - self.planner.pad_unv(self.q)))
+            if abs(e.pad_phone[2] - expect_n) < tol:
                 # where the eyes see the pad vs where the joints say it is (servo zero errors, smooth over the
                 # screen): remembered per place, as a person knows how their aim is off
                 self._aim_bias.append((float(believed[0]), float(believed[1]), e.pad_phone - believed,
@@ -908,6 +938,9 @@ class Hands:
         return PRESS_DEPTH + (2.5 if stale else 0.0)
 
     def _tap(self, u: float, v: float, hold: float, rep: TapReport) -> TapReport:
+        # look at the phone first: while the person was reading it may have wandered a centimetre in the hand
+        # (from here on the holding hand keeps it steadier: the skill runs engaged)
+        self.update_phone()
         self._present_for(u, v)
         self._brace(1.0)                                # aiming: the holding hand already steadies
         cu, cv = self.hover_corrected(u, v, rep)
@@ -961,6 +994,7 @@ class Hands:
 
     def _swipe(self, u0: float, v0: float, u1: float, v1: float, T: float) -> TapReport:
         rep = TapReport((u0, v0))
+        self.update_phone()                             # where the phone is now (see _tap)
         self._present_for(u0, v0)
         cu, cv = self.hover_corrected(u0, v0, rep)
         du, dv = cu - u0, cv - v0                       # keep the measured correction along the stroke
@@ -990,7 +1024,9 @@ class Hands:
             rep.ok, rep.note = False, "lift-off failed"
         return rep
 
-    F_SWIPE = (0.4, 1.6)    # N: contact force kept during a stroke (a person's swipe is ~0.5-1.5 N)
+    F_SWIPE = (0.3, 1.0)    # N: band the stroke force is trimmed toward (aim 0.65 N; stick-slip of the pad on the glass
+                            # adds ~+-0.8 N peaks: a person's swipe is ~0.5-1.5 N)
+    PAD_K_N_MM = 3.0        # fingertip pad contact stiffness (TPU-85A pad over the distal phalanx), for the trim
 
     def _stroke(self, nominal: List[np.ndarray], p0, p1_uv) -> None:
         """Run a stroke on the glass keeping the pad force in F_SWIPE with the fingertip FSR (the glass is not
@@ -1044,6 +1080,22 @@ class Hands:
         n_end = max(2, int(round(T * Lt / L / self.dt)))
         lo_f, hi_f = self.F_SWIPE
         rise0, h_end = self.FLICK_LIFT
+        # no faster than the servos can follow (as every planned move, see _retime): a stroke commanded faster
+        # trails ~15 mm behind its command and bounces on the glass
+        qs, qq = [np.asarray(self.q, float)], self.q
+        for i in range(1, n_end + 1):
+            tau = i / n_end
+            s_ = Lt * tau * tau * (2.0 - tau)
+            lift = 0.0 if s_ < L - rise0 else h_end * (s_ - (L - rise0)) / rise0
+            r = self.planner.ik_near(*(p0[:2] + e * s_), p0[2] + lift, qq)
+            if r is None:
+                break
+            qq = r.q
+            qs.append(np.asarray(qq, float))
+        if len(qs) > 2:
+            stretch = (len(self._retime(qs)) - 1) / (len(qs) - 1)
+            if stretch > 1.0:
+                n_end = int(math.ceil(n_end * stretch))
         dz, q = 0.0, self.q
         for i in range(1, n_end + 1):
             tau = i / n_end
@@ -1057,11 +1109,10 @@ class Hands:
             self.robot.command(q)
             self.robot.step(self.dt)
             if force is not None and s_ < L - rise0:
+                # proportional depth trim toward the middle of F_SWIPE (pad ~3 N/mm: half the error per step)
                 f = force()
-                if f < lo_f:
-                    dz = max(-2.0, dz - 0.08)
-                elif f > hi_f:
-                    dz = min(0.8, dz + 0.15)
+                f_mid = 0.5 * (lo_f + hi_f)
+                dz = float(np.clip(dz + np.clip(0.5 * (f - f_mid) / self.PAD_K_N_MM, -0.12, 0.3), -2.0, 0.8))
         self.q = q
         self._n_contact = float(p0[2] + dz)
 
