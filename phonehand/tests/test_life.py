@@ -100,16 +100,33 @@ def test_habit_plugs_when_low_and_unplugs_eventually():
     assert min(l for a, l in acts if a == "plug") > 0.05      # never left to run flat
 
 
+def test_pinch_on_a_head_lying_still_is_exact():
+    # the grasp angle free and the axis met exactly put the sleeve flag between the pads (an axis slack of a
+    # few degrees alone puts it ~2 mm off, 23 mm behind the face)
+    import math
+    from phonehand.model import charger as CH, scene as SC
+    sc = SC.build_scene()
+    _, seat, ax = CH.dock_targets()
+    r = CH.solve_head(sc, seat, ax, phi=None, axis_dead=0.0, phi_seed=CH.DOCK_PHI)
+    assert r.ok and r.axis_err_deg < 0.5
+    H, T, g = CH.head_world(sc, r.q4, r.phi), CH.DOCK_HEAD, CH.grip_point_in_head()
+    assert np.linalg.norm((H[:3, :3] @ g + H[:3, 3]) - (T[:3, :3] @ g + T[:3, 3])) < 0.5
+
+
 @pytest.mark.slow
-def test_plug_and_unplug_in_the_loop():
+@pytest.mark.parametrize("seed", [0, 2])
+def test_plug_and_unplug_in_the_loop(seed):
+    # seed 2: the phone estimate puts the port 5 mm off across the phone's thickness; the glance at the port
+    # (fingertip and phone seen together) corrects it
     from phonehand.sim.e2e import World
-    w = World(seed=0)
+    w = World(seed=seed)
     assert w.hands.plug_charger().ok
     w.hands._settle(1.0)
     assert w.cable.attached and w.phone.battery.charging
     assert w.hands.unplug_charger().ok
     w.hands._settle(0.5)
     assert w.cable.state == "docked" and not w.phone.battery.plugged
+    assert not any("dropped" in l for l in w.cable.log)
 
 
 def test_battery_charges_to_full_and_full_habit_lingers():

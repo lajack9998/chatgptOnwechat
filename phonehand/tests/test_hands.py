@@ -23,7 +23,8 @@ def _gesture(w, fn):
     return rep, w.arm.touches[n0:], w.arm.peak_pad_n
 
 
-@pytest.mark.parametrize("uv", [(0.0, 0.0), (-15.0, 30.0), (20.0, -40.0)])
+# (-22.8, -43.9): the calculator's "C", where the tucked thumb of the tapping fist passes the holding fingers
+@pytest.mark.parametrize("uv", [(0.0, 0.0), (-15.0, 30.0), (20.0, -40.0), (-22.8, -43.9)])
 def test_tap_is_one_clean_touch_at_human_force(world, uv):
     rep, touches, peak = _gesture(world, lambda: world.hands.tap(*uv))
     assert rep.ok, rep.note
