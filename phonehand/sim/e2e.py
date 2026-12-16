@@ -187,9 +187,12 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
         for _ in range(max_steps):
             n0 = len(world.arm.touches)
             world.arm.peak_pad_n = 0.0
+            world.arm.step_hands_overlap_mm = 0.0
             a = agent.step(t.text)
             sc = score_step(a, world.arm.touches[n0:])
             sc["hand_ok"] = agent.log[-1].ok
+            sc["note"] = agent.log[-1].note
+            sc["hands_overlap_mm"] = round(float(world.arm.step_hands_overlap_mm), 2)
             sc["peak_force_n"] = round(float(world.arm.peak_pad_n), 2) if sc["downs"] else None
             scores.append(sc)
             if a.action in ("done", "fail"):
@@ -216,7 +219,8 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
                "tap_err_max_mm": float(np.max(all_err)) if all_err else None, "stray_touches": all_stray,
                "contact_s": _contact_stats(results), "peak_force_n": _force_stats(results),
                "fist_glass_min_mm": round(float(world.arm.fist_glass_min_mm), 2),
-               "hands_overlap_max_mm": round(float(world.arm.hands_overlap_max_mm), 2), "results": results}
+               "hands_overlap_max_mm": round(float(world.arm.hands_overlap_max_mm), 2),
+               "hands_overlap_at": getattr(world.arm, "hands_overlap_at", None), "results": results}
     return summary
 
 

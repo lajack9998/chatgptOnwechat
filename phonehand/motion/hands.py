@@ -1181,7 +1181,7 @@ class Hands:
         via = 0.5 * (np.asarray(self.q) + q7)
         for dp in (12.0, 22.0):
             v = via.copy()
-            v[1] = min(v[1] + dp, 30.0)
+            v[1] = min(v[1] + dp, SC.SHOULDER_PITCH[1] - 0.5)
             a = self.planner.move(self.q, v, self.planner.travel_time(self.q, v, 90.0))
             b = self.planner.move(v, q7, self.planner.travel_time(v, q7, 90.0))
             if self._swept_clear(a) and self._swept_clear(b):
@@ -1528,7 +1528,7 @@ class Hands:
     def _finish_pinch(self) -> None:
         """Back to the tapping hand: thumb into the fist, index back to its rest curl, then park."""
         q = np.asarray(self.q, float).copy()
-        q[1] = min(q[1] + 10.0, 30.0)                                  # lift away first
+        q[1] = min(q[1] + 10.0, SC.SHOULDER_PITCH[1] - 0.5)            # lift away first (within the joint range)
         q[4:7] = (0.0, 40.0, 45.0)
         # swept-checked against the glass and the holding hand (with a lifted via if needed); if no such
         # move exists the index stays where it is and only the thumb folds in before park() plans the way out
