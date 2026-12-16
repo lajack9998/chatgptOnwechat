@@ -129,7 +129,9 @@ def native_px_to_mm(x: float, y: float) -> Tuple[float, float]:
 
 
 def triangulate(c1: Camera, c2: Camera, uv1: np.ndarray, uv2: np.ndarray) -> np.ndarray:
-    """Linear triangulation of matched pixels -> world points (N x 3)."""
+    """Linear triangulation of matched pixels -> world points (N x 3).  Pinhole model: the pixels must be free
+    of lens distortion - real frames are undistorted when they are grabbed (camera.CvCamera(..., calib=)),
+    so the detections passed here already are."""
     P1 = c1.K @ c1.T_cam_world[:3, :]
     P2 = c2.K @ c2.T_cam_world[:3, :]
     X = cv2.triangulatePoints(P1, P2, uv1.T.astype(np.float64), uv2.T.astype(np.float64))

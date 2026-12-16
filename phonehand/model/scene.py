@@ -285,9 +285,13 @@ def hands_gap(sc: Scene, pts: np.ndarray, r: np.ndarray) -> np.ndarray:
 N_GLASS_TERMS = len(PALM_PROBES) + 12 + 2      # right_clearance: glass terms first, then hands, then abduction
 
 
-def right_clearance(sc: Scene, q: Sequence[float]) -> np.ndarray:
+HANDS_MARGIN = 2.0     # mm kept between the two hands' flesh when planning (the hand-held phone moves ~1-2 mm
+                       # between looks); 0 to measure true contact (sim/robot.py)
+
+
+def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_MARGIN) -> np.ndarray:
     """Penalties (mm, >= 0): fist / digits / index proximal segments too close to the glass (first
-    N_GLASS_TERMS), the tapping hand overlapping the holding hand, then the index abduction coupling."""
+    N_GLASS_TERMS), the tapping hand within hands_margin of the holding hand, then the index abduction coupling."""
     hk = HandKin("right", right_mount_q(sc, q[0], q[1]))
     pose = HandPose(wrist=(q[2], q[3]), index=(q[4], q[5], q[6]), **FIST_POSE)
     Pm = hk.palm_world(pose)
@@ -301,7 +305,7 @@ def right_clearance(sc: Scene, q: Sequence[float]) -> np.ndarray:
     r = np.full(len(allp), R_RIGHT_DIGIT)
     r[:len(PALM_PROBES)] = R_RIGHT_PALM
     pen = np.r_[_above_glass(sc, np.array(pts), CLEAR_PALM, np.inf), _above_glass(sc, np.array(idx), 6.0, np.inf),
-                hands_gap(sc, allp, r),
+                hands_gap(sc, allp, r + hands_margin),
                 FingerKin(FINGERS["index"]).abd_excess((q[4], q[5], q[6]))]
     return pen
 

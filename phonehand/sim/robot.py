@@ -154,7 +154,7 @@ class SimRightArm:
         if self.thumb is not None or self._n_mon % 3:
             return                                   # the cable pinch has its own geometry (model/charger.py)
         sc = self.true_scene.with_phone(self.true_phone_world())
-        c = SC.right_clearance(sc, self.true_q7())
+        c = SC.right_clearance(sc, self.true_q7(), hands_margin=0.0)
         npb = len(SC.PALM_PROBES)
         g = SC.N_GLASS_TERMS
         d_palm = SC.CLEAR_PALM - float(c[:npb].max())
@@ -169,6 +169,11 @@ class SimRightArm:
         """Ask the holding arm to bring part of the screen toward this hand (holding-joint offsets, deg)."""
         if self.hold is not None:
             self.hold.present(offset, T)
+
+    def engage(self, on: bool) -> None:
+        """Tell the holding hand that this hand starts / stops working on the screen."""
+        if self.hold is not None:
+            self.hold.engage(on)
 
     def brace(self, t0: float, t1: float) -> None:
         """Tell the holding hand that this hand will touch the screen between t0 and t1 (absolute time)."""

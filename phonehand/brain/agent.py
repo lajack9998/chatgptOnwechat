@@ -285,6 +285,8 @@ class OracleBrain:
     def decide(self, task: str, screen: np.ndarray, history: List[Action]) -> Action:
         if self.gave_up:
             return Action("fail", thought=self.gave_up)
+        if self.phone.screen == "home":
+            self._home_fails = 0
         if getattr(self.phone, "dialog", None):
             x0, y0, x1, y1 = self.phone.elements()[0].box
             return Action("tap", (x0 + x1) / 2, (y0 + y1) / 2, thought=f"close the system dialog: {self.phone.dialog}")
@@ -310,6 +312,7 @@ class OracleBrain:
     retries: int = 0
     gave_up: Optional[str] = None
     _fail_i: int = -1
+    _home_fails: int = 0
 
     def on_failed(self, a: Action, note: str = "") -> None:
         """A tap the hand reported as not done (nothing was pressed): try the same step again, twice at most;
@@ -317,6 +320,13 @@ class OracleBrain:
         than once, the phone may have taken a double tap: a plan cannot know, so it gives up."""
         if "contacts felt" in note:
             self.gave_up = f"{a.action} at ({a.x:.0f}, {a.y:.0f}): {note}"
+            return
+        if a.action == "home":
+            # the go-home gesture is asked again by the next decide() while the screen is not home: three
+            # failed attempts in a row and the task is given up
+            self._home_fails += 1
+            if self._home_fails >= 3:
+                self.gave_up = f"home gesture failed 3 times: {note}"
             return
         if a.action in ("tap", "long_press", "swipe") and self.i > 0:
             if self._fail_i != self.i:               # a new step failing: it gets its own two retries

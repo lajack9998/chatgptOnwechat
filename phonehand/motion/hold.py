@@ -14,7 +14,8 @@ the human hold as five superposed layers, each produced by the actuator that can
                      wrist: two piezo stacks (5x5x18 mm, 15 um at 150 V, DRV2700 driver), one in series
                      with the wrist-flexion sheath stop, one inline in the deviation pushrod.  A palm IMU
                      closes the loop (the transmission resonance sits near 20 Hz).
-4. tap interaction   anticipatory bracing (sway scaled down before the other hand's tap, as people do) and
+4. tap interaction   a steadier hold while the other hand works on the screen (sway x0.5, no re-orientation),
+                     anticipatory bracing just before each touch (sway x0.4, as people do) and
                      the reactive dip of the hand under the tap force through the arm compliance.
 
 Axes: the holding arm has no elbow and no forearm pronation/supination, the joints with which a person
@@ -68,6 +69,7 @@ class HoldProfile:
     reorient_every_s: Tuple[float, float] = (4.0, 20.0)
     reorient_deg: Tuple[float, float] = (0.5, 3.0)
     brace_factor: float = 0.4               # sway scale while bracing for a tap
+    engage_factor: float = 0.5              # sway scale while the other hand works on the screen
     brace_lead_s: float = 0.35
     hold_stiffness_n_mm: float = 1.2        # hold stiffness along the screen normal, arm + grip (N/mm): 1 N -> ~0.8 mm
     # how the phone is held this session (a person does not hold it the same way every time): offsets of the
@@ -76,7 +78,7 @@ class HoldProfile:
     session_posture_deg: Tuple[float, float, float, float] = (1.0, 1.0, 5.0, 2.0)
     # screen tilt (pitch about the phone's x axis) through the joint combination that pitches the phone with
     # the least bodily motion (pitch_joint_vec): sway RMS, re-orientation steps and per-session offset, deg
-    pitch_sway_rms_deg: float = 0.2
+    pitch_sway_rms_deg: float = 0.15
     pitch_reorient_deg: Tuple[float, float] = (0.3, 1.2)
     session_tilt_deg: float = 1.5
 
@@ -293,6 +295,7 @@ class LiveHold:
         self.reo_now = np.zeros(4)                    # re-orientation actually commanded (held while braced)
         self._pres = (np.zeros(4), np.zeros(4), 0.0, 1.0)     # presentation move: from, to, t0, T
         self.braces: List[Tuple[float, float]] = []
+        self.engaged = False                          # the other hand is working on the phone
         self.x, self.v = 0.0, 0.0                     # tap dip along -normal (mm) and its rate
         self.xy, self.vxy = np.zeros(2), np.zeros(2)  # in-plane displacement (u, v) under a pull (mm)
         self.q4 = np.zeros(4)
@@ -357,6 +360,12 @@ class LiveHold:
         self.braces.append((t0 - self.p.brace_lead_s, t1 + 0.15))
         self.braces = [b for b in self.braces if b[1] > self.t - 1.0]
 
+    def engage(self, on: bool) -> None:
+        """The other hand starts / stops working on the screen (a tap, a swipe, the cable).  While it does, a
+        person holds the phone steadier (co-contraction: sway down) and does not turn the screen to read;
+        a re-orientation that falls due waits and is caught up smoothly afterwards."""
+        self.engaged = bool(on)
+
     def present(self, offset: Sequence[float], T: float = 0.6) -> None:
         """Bring part of the screen toward the operating finger: move the holding joints (shoulder yaw,
         pitch, wrist flex, dev) by `offset` deg from the hold, min-jerk over T s, and stay there."""
@@ -376,8 +385,9 @@ class LiveHold:
         a_env = 1.0 - math.exp(-2 * math.pi * 3.0 * dt)
         while self.i < int(round(t_to * fs)):
             t = self.t
-            braced = any(a <= t < b for a, b in self.braces)
-            self.env_tgt = p.brace_factor if braced else 1.0
+            touch = any(a <= t < b for a, b in self.braces)
+            braced = touch or self.engaged
+            self.env_tgt = p.brace_factor if touch else (p.engage_factor if self.engaged else 1.0)
             self.env += a_env * (self.env_tgt - self.env)
             sway, reo, trem = self._layers(self.i)
             # a person does not turn the screen while the other hand is about to touch it: a re-orientation

@@ -33,6 +33,24 @@ class TapReport:
     peak_force_n: float = 0.0
 
 
+def _engaged(method):
+    """Run a hand skill with the holding hand told that this hand is working on the phone (it holds the
+    phone steadier meanwhile, as a person does: motion/hold.py, LiveHold.engage)."""
+    def run(self, *a, **k):
+        f = getattr(self.robot, "engage", None)
+        if f is None or getattr(self, "_engaged_now", False):
+            return method(self, *a, **k)
+        self._engaged_now = True
+        f(True)
+        try:
+            return method(self, *a, **k)
+        finally:
+            f(False)
+            self._engaged_now = False
+    run.__name__, run.__doc__ = method.__name__, method.__doc__
+    return run
+
+
 class _ContactWatch:
     """Counts fingertip contact episodes from the FSR at every control step: one starts at >= 0.2 N and ends
     only after the force has stayed below 0.03 N for LOW_STEPS steps (100 ms).  A capacitive screen keeps the
@@ -86,9 +104,11 @@ class Hands:
         return self._phone_from(TR.detect(il), TR.detect(ir))
 
     def _phone_from(self, dl, dr) -> Optional[np.ndarray]:
-        """Both eyes when they share >= 3 bumper tags (same stereo geometry as the fingertip), else one eye."""
+        """Both eyes when they share >= 2 bumper tags (8 triangulated corners, 30-70 mm apart: as good as 4
+        tags, ~1.5 mm - e.g. when the phone is turned toward the finger and the far tags leave the view),
+        else one eye with >= 3 tags (single-view pose of 2 small tags is ambiguous by several mm)."""
         st = TR.phone_pose_stereo(dl, dr, self.cams[0], self.cams[1])
-        if st is not None and st[1] >= 3:
+        if st is not None and st[1] >= 2:
             return st[0]
         for d, cam in ((dl, self.cams[0]), (dr, self.cams[1])):
             pose = TR.phone_pose(d, cam)
@@ -202,7 +222,6 @@ class Hands:
                 leg = self._descend(self.q, self.planner.ik(cu, cv, n_end, self.q), cu, cv, n_end)
             if leg is None:
                 return None
-            self._press_path = [np.asarray(self.q, float)] + list(leg)
             self._run(leg)
             return True
         if plan is None:
@@ -210,13 +229,11 @@ class Hands:
         if plan is None:
             return None
         fast, slow = plan
-        self._press_path = [np.asarray(self.q, float)]
         peak, n_first = 0.0, None
         for i, q in enumerate(self._retime(fast) + slow):
             self.robot.command(q)
             self.robot.step(self.dt)
             self.q = q
-            self._press_path.append(q)
             self._safe_path = getattr(self, "_safe_path", []) + [np.array(q)]
             f = force()
             if f >= self.CONTACT_N and n_first is None:
@@ -369,7 +386,6 @@ class Hands:
             if r is not None:
                 self.robot.command(r.q)
                 self.q = r.q
-                self._press_path.append(r.q)
                 self._safe_path = getattr(self, "_safe_path", []) + [np.array(r.q)]
             self.robot.step(self.dt)
 
@@ -869,6 +885,7 @@ class Hands:
                 return True
         return False
 
+    @_engaged
     def tap(self, u: float, v: float, hold: float = 0.05) -> TapReport:
         rep = TapReport((u, v))
         self._dn = 0.0
@@ -927,6 +944,7 @@ class Hands:
     def long_press(self, u: float, v: float, hold: float = 0.8) -> TapReport:
         return self.tap(u, v, hold)
 
+    @_engaged
     def swipe(self, u0: float, v0: float, u1: float, v1: float, T: float = 0.35) -> TapReport:
         self._dn = 0.0
         try:
@@ -1125,6 +1143,7 @@ class Hands:
         self._presented = np.zeros(4)
         self.update_phone()
 
+    @_engaged
     def plug_charger(self) -> TapReport:
         """Pick the magnetic cable from its dock and snap it onto the phone's port, like a person does."""
         from ..model import charger as CH
@@ -1154,7 +1173,8 @@ class Hands:
             if self._magnet_caught(seat, ax):
                 break
             # the magnet did not take it: draw the head back out along the port, look again and try again
-            back = self._head_line(self.q[:4], seat + 0.5 * ax, pre, ax, CH.DOCK_PHI, 0.4)
+            here = seat + (0.5 - self._tug_drawn) * ax          # where the tug test left the head
+            back = self._head_line(self.q[:4], here, pre, ax, CH.DOCK_PHI, 0.4)
             if back is not None:
                 self._run(back)
             self.update_phone()
@@ -1171,28 +1191,45 @@ class Hands:
         self._finish_pinch()
         return rep
 
-    TUG_MM = 0.6            # draw-back of the tug test (the magnetic joint breaks away at PULL_MM = 2 mm)
-    TUG_N = 0.4             # felt pull that means the magnet holds the head (0.9 N expected at 0.6 mm)
+    TUG_STEP_MM = 0.3       # draw-back per step of the tug test
+    TUG_MAX_MM = 6.0        # longest draw-back: the stroke may have pushed on past where the magnet took the head
+    TUG_N = 0.4             # felt pull that means the magnet holds the head
 
     def _magnet_caught(self, seat: np.ndarray, ax: np.ndarray) -> bool:
-        """Tug test, as a person feels the magnetic plug snap on: with the pinch still closed draw the head back
-        TUG_MM along the port; if the magnet holds it the pinch feels the pull, then the head is pushed home
-        again.  Without a pull sensor the hand trusts the insertion."""
+        """Tug test, as a person feels the magnetic plug hold: with the pinch still closed draw the head back
+        along the port a little at a time until the pinch feels the magnet pulling (it took the head somewhere
+        along the stroke, and the stroke may have pushed on past that point - the head slides in the soft pads),
+        then push it home again.  The pull grows from 0 to the 3 N break-away over 2 mm of draw-back, so the
+        first step that feels >= TUG_N is at most ~0.6 mm behind the catch point: far from pulling it off.
+        Nothing felt over the whole draw: it is not on.  Without a pull sensor the hand trusts the insertion."""
         from ..model import charger as CH
         f = getattr(self.robot, "pinch_pull_n", None)
         if f is None:
             return True
-        tug = self._head_line(self.q[:4], seat + 0.5 * ax, seat - self.TUG_MM * ax, ax, CH.DOCK_PHI, 0.2)
-        if tug is None:
+        start = seat + 0.5 * ax                       # where the insertion stroke ended
+        drawn, felt = 0.0, 0.0
+        self._tug_drawn = 0.0
+        while drawn < self.TUG_MAX_MM - 1e-6:
+            nxt = min(drawn + self.TUG_STEP_MM, self.TUG_MAX_MM)
+            seg = self._head_line(self.q[:4], start - drawn * ax, start - nxt * ax, ax, CH.DOCK_PHI, 0.06)
+            if seg is None:
+                break
+            self._run(seg)
+            self._settle(0.04)
+            drawn = nxt
+            felt = f()
+            if felt >= self.TUG_N:
+                break
+        self._tug_drawn = drawn
+        if felt < self.TUG_N:
             return False
-        self._run(tug)
-        self._settle(0.06)
-        felt = f()
-        home = self._head_line(self.q[:4], seat - self.TUG_MM * ax, seat + 0.5 * ax, ax, CH.DOCK_PHI, 0.2)
+        self._tug_drawn = 0.0
+        home = self._head_line(self.q[:4], start - drawn * ax, start, ax, CH.DOCK_PHI, 0.2)
         if home is not None:
             self._run(home)
-        return felt >= self.TUG_N
+        return True
 
+    @_engaged
     def unplug_charger(self) -> TapReport:
         """Pinch the cable head on the phone, pull it off along the port axis and put it back in the dock.
         The pinch is checked by feel (thumb servo); a miss is retried from a fresh look at the phone."""
