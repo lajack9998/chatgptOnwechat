@@ -285,6 +285,14 @@ class OracleBrain:
     def decide(self, task: str, screen: np.ndarray, history: List[Action]) -> Action:
         if self.gave_up:
             return Action("fail", thought=self.gave_up)
+        # a tap the hand reported as not done is retried only if the screen shows it did nothing: the finger
+        # may have touched the glass more lightly than the fingertip sensor can feel, and the phone took it
+        # (a person looks before tapping the key again)
+        before, self._before = self._before, None
+        if before is not None and _screen_changed(before, screen):
+            self.i += 1
+            self.retries = max(0, self.retries - 1)
+        self._last_screen = screen
         if self.phone.screen == "home":
             self._home_fails = 0
         if getattr(self.phone, "dialog", None):
@@ -337,6 +345,8 @@ class OracleBrain:
     _scrolls: int = 0
     gave_up: Optional[str] = None
     _fail_i: int = -1
+    _before: Optional[np.ndarray] = None         # the screen when a failed tap was decided
+    _last_screen: Optional[np.ndarray] = None
     _home_fails: int = 0
 
     def on_failed(self, a: Action, note: str = "") -> None:
@@ -359,8 +369,26 @@ class OracleBrain:
             if self.retries < 2:
                 self.i -= 1
                 self.retries += 1
+                if a.action != "swipe":
+                    self._before = self._last_screen
             else:
                 self.gave_up = f"{a.action} at ({a.x:.0f}, {a.y:.0f}) failed 3 times: {a.thought}"
+
+
+def _screen_changed(a: Optional[np.ndarray], b: Optional[np.ndarray], status_frac: float = 0.06) -> bool:
+    """Did the screen content change (below the status bar, whose clock and battery change on their own)?
+    Compared in coarse blocks (~1/30 of the width) so that the sub-pixel jitter of two rectified camera views
+    of the same screen does not count, while a new digit or a toggled switch does."""
+    if a is None or b is None or a.shape != b.shape:
+        return False
+    y0 = int(a.shape[0] * status_frac)
+    k = max(4, a.shape[1] // 30)
+    def blocks(im):
+        g = im[y0:].astype(np.float32)
+        g = g.mean(axis=-1) if g.ndim == 3 else g
+        h, w = (g.shape[0] // k) * k, (g.shape[1] // k) * k
+        return g[:h, :w].reshape(h // k, k, w // k, k).mean(axis=(1, 3))
+    return int(np.sum(np.abs(blocks(a) - blocks(b)) > 12.0)) >= 2
 
 
 # ----------------------------------------------------------------------------- agent loop

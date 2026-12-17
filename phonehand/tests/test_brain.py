@@ -112,3 +112,28 @@ def test_oracle_notices_an_app_that_did_not_open():
     # a third failure gives the task up
     a = b.decide("t", img, [a])
     assert a.action == "fail"
+
+
+def test_a_tap_reported_failed_is_not_repeated_if_the_screen_took_it():
+    """The finger can touch the glass more lightly than the fingertip sensor feels: the hand reports the tap as
+    not done while the phone took it.  The plan looks at the screen before tapping the key again."""
+    from phonehand.brain.agent import OracleBrain
+    from phonehand.sim.phone_ui import Phone
+    ph = Phone()
+    ph.screen = "Calculator"
+    b = OracleBrain(ph, ["1", "2", "="])
+    before = ph.render(0.5)
+    a = b.decide("t", before, [])
+    assert a.thought == "tap 1"
+    b.on_failed(a, "glass not felt")
+    # the phone took it after all: the display changed -> on to the next key
+    e = {x.label: x for x in ph.elements()}["1"]
+    x0, y0, x1, y1 = e.box
+    ph.touch("down", (x0 + x1) / 2, (y0 + y1) / 2, 1.0)
+    ph.touch("up", (x0 + x1) / 2, (y0 + y1) / 2, 1.1)
+    a = b.decide("t", ph.render(0.5), [a])
+    assert a.thought == "tap 2"
+    # this one really did nothing: same screen -> the same key again
+    b.on_failed(a, "glass not felt")
+    a = b.decide("t", ph.render(0.5), [a])
+    assert a.thought == "tap 2"
