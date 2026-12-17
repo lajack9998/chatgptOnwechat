@@ -941,8 +941,11 @@ class Hands:
                     continue
                 # close to the glass a re-aim only goes in a straight line in the same posture: the height bias
                 # just measured belongs to this posture, and a new posture can carry the pad several mm lower
-                n_cmd = self.APPROACH - self._dn
                 p0 = self.planner.pad_unv(self.q)
+                # sideways only: never lower here - a fresh look can move the believed glass by a few mm, and a
+                # graze below the FSR's turn-on force is a touch the phone counts but the finger cannot feel
+                # (charging seed 0); whatever height is left is taken by the slow, force-guarded press
+                n_cmd = max(self.APPROACH - self._dn, float(p0[2]))
                 leg = self.planner.cart(self.q, p0, (cu, cv, n_cmd), 0.15)
                 if leg is not None:
                     self._run(leg)

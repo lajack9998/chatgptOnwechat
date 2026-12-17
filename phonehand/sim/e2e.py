@@ -259,7 +259,7 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                        "cable_after": world.cable.state, "powered_after": bool(bat.plugged),
                        "level_after": round(bat.level, 3)})
 
-    k = 0
+    k, strays = 0, 0
     for day in range(days):
         bed, wake = habit.night(day)
         for j in range(tasks_per_day):
@@ -270,7 +270,13 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
             brain = LLMBrain(make_provider()) if llm else OracleBrain(world.phone, list(t.plan))
             agent = Agent(world.hands, brain, world.see, habit=habit, battery_clock=clock)
             for _ in range(30):
+                n0 = sum(1 for e in world.arm.touches if e[0] == "down")
                 a = agent.step(t.text)
+                downs = sum(1 for e in world.arm.touches if e[0] == "down") - n0
+                if a.action in ("tap", "long_press", "swipe", "home"):
+                    strays += max(0, downs - 1)           # the phone saw more than the one touch asked for
+                elif a.action not in ("plug_charger", "unplug_charger"):
+                    strays += downs
                 if a.action in ("plug_charger", "unplug_charger"):
                     record(agent, a)
                 if a.action in ("done", "fail"):
@@ -325,7 +331,8 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
            "consistent": consistent, "events": events, "task_log": task_log, "habit_log": list(habit.log),
            "cable_log": list(world.cable.log), "sim_time_s": round(world.arm.t, 1),
            "battery_clock_h": round(clock() / 3600.0, 2),
-           "overnight_charges": sum(1 for l in habit.log if l.startswith("plug: bedtime"))}
+           "overnight_charges": sum(1 for l in habit.log if l.startswith("plug: bedtime")),
+           "stray_touches": strays}
     # the hand's own report must be true: every plug / unplug it reported done ended in the state asked for
     # (exactly one magnet snap / one break-away each); one it reported failed changed nothing.  A fumble is
     # allowed (the habit tries again a few minutes later, as a person does) but not more than 1 in 3.
@@ -338,7 +345,7 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                 "hand_reports_true": truthful})
     out["pass"] = bool(ok_plugs >= 1 and ok_unplugs >= 1 and plugs == ok_plugs and breaks == ok_unplugs
                        and truthful and len(fumbled) * 3 <= len(events) and not dropped and consistent
-                       and min_level > 0.02 and ok_tasks == n_tasks)
+                       and min_level > 0.02 and ok_tasks == n_tasks and strays == 0)
     if verbose:
         print(json.dumps({k: v for k, v in out.items() if k not in ("events", "cable_log", "task_log")}, indent=1,
                          ensure_ascii=False))

@@ -1,7 +1,7 @@
 {
  "summary": {
   "printability": {
-   "PASS": 63,
+   "PASS": 67,
    "WARN": 0,
    "FAIL": 0
   },
@@ -16,7 +16,7 @@
    "FAIL": 0
   },
   "force": {
-   "PASS": 23,
+   "PASS": 27,
    "WARN": 0,
    "FAIL": 0
   },
@@ -36,7 +36,7 @@
    "FAIL": 0
   },
   "hold": {
-   "PASS": 10,
+   "PASS": 11,
    "WARN": 0,
    "FAIL": 0
   },
@@ -46,7 +46,7 @@
    "FAIL": 0
   },
   "interference": {
-   "PASS": 9,
+   "PASS": 11,
    "WARN": 0,
    "FAIL": 0
   },
@@ -611,8 +611,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0005,
-     "vol_frac_below_0.8mm": 0.0019,
+     "vol_frac_below_0.4mm": 0.0004,
+     "vol_frac_below_0.8mm": 0.0017,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -625,7 +625,7 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0005,
+     "vol_frac_below_0.4mm": 0.0004,
      "vol_frac_below_0.8mm": 0.0018,
      "material": "PETG"
     },
@@ -639,8 +639,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0009,
-     "vol_frac_below_0.8mm": 0.0029,
+     "vol_frac_below_0.4mm": 0.001,
+     "vol_frac_below_0.8mm": 0.0033,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -653,8 +653,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0008,
-     "vol_frac_below_0.8mm": 0.0026,
+     "vol_frac_below_0.4mm": 0.001,
+     "vol_frac_below_0.8mm": 0.003,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -668,7 +668,7 @@
      "solids": 1,
      "fits_bed": true,
      "vol_frac_below_0.4mm": 0.0009,
-     "vol_frac_below_0.8mm": 0.0037,
+     "vol_frac_below_0.8mm": 0.0038,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -724,7 +724,7 @@
      "solids": 1,
      "fits_bed": true,
      "vol_frac_below_0.4mm": 0.0001,
-     "vol_frac_below_0.8mm": 0.0004,
+     "vol_frac_below_0.8mm": 0.0005,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -738,7 +738,7 @@
      "solids": 1,
      "fits_bed": true,
      "vol_frac_below_0.4mm": 0.0001,
-     "vol_frac_below_0.8mm": 0.0004,
+     "vol_frac_below_0.8mm": 0.0005,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -752,7 +752,7 @@
      "solids": 1,
      "fits_bed": true,
      "vol_frac_below_0.4mm": 0.0002,
-     "vol_frac_below_0.8mm": 0.0008,
+     "vol_frac_below_0.8mm": 0.0009,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -765,8 +765,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0002,
-     "vol_frac_below_0.8mm": 0.0008,
+     "vol_frac_below_0.4mm": 0.0003,
+     "vol_frac_below_0.8mm": 0.0011,
      "material": "PA12-CF"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -815,14 +815,70 @@
     "detail": ""
    },
    {
-    "name": "print/pinion_12t",
+    "name": "print/pinion_yaw",
     "status": "PASS",
     "value": {
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0018,
-     "vol_frac_below_0.8mm": 0.0085,
+     "vol_frac_below_0.4mm": 0.0029,
+     "vol_frac_below_0.8mm": 0.0132,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/pinion_pitch",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.0015,
+     "vol_frac_below_0.8mm": 0.007,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/yaw_retainer",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.0016,
+     "vol_frac_below_0.8mm": 0.0065,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/pitch_spacer_sector",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.008,
+     "vol_frac_below_0.8mm": 0.0319,
+     "material": "PA12-CF"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/pitch_spacer_plain",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.0027,
+     "vol_frac_below_0.8mm": 0.0107,
      "material": "PA12-CF"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -877,8 +933,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0002,
-     "vol_frac_below_0.8mm": 0.0007,
+     "vol_frac_below_0.4mm": 0.0001,
+     "vol_frac_below_0.8mm": 0.0006,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -1386,7 +1442,7 @@
     "status": "WARN",
     "value": 0.83,
     "limit": ">= 0.9 (torque limit is the primary protection)",
-    "detail": "if the firmware limit were lost the crimp is the weak link; barrel adjusters allow re-tensioning"
+    "detail": "the cap is written to EEPROM by feetech.Bus.configure_tendons (survives power cycles); were it lost, the crimp is the weak link - barrel adjusters allow re-tensioning"
    },
    {
     "name": "tendon/index_mcp",
@@ -1536,8 +1592,8 @@
     "name": "tendon/abduction_loop_take_up",
     "status": "PASS",
     "value": 1.39,
-    "limit": "<= half the sprung-ferrule travel (2.8 mm)",
-    "detail": "loop length change from crossing the MCP abduction hinge off-axis"
+    "limit": "tension rise k x take-up <= 25 % of the capped tendon tension (24 N)",
+    "detail": "loop length change from crossing the MCP abduction hinge off-axis at full abduction: ~21 N extra tension with an estimated 15 N/mm loop stiffness (line stretch + sheath; measure on the built hand) - absorbed by the line, no spring element"
    }
   ],
   "force": [
@@ -1625,26 +1681,26 @@
     "name": "gear/shoulder_pinion_bending",
     "status": "PASS",
     "value": {
-     "servo_torque_limit": "31% of stall = 0.92 N.m",
-     "stress_at_limit_mpa": 34.9,
-     "stress_at_stall_without_limit_mpa": 111.2
+     "servo_torque_limit": "49% of stall = 1.44 N.m",
+     "stress_at_limit_mpa": 35.0,
+     "stress_at_stall_without_limit_mpa": 71.5
     },
-    "limit": "Lewis bending <= 35.0 MPa (printed PA12-CF), 12T m1.5 x 8.0 mm",
+    "limit": "Lewis bending <= 35.0 MPa (printed PA12-CF), 12T m2.0 x 7.0 mm",
     "detail": "the limit is written to each shoulder servo's EEPROM by motion/feetech.Bus.configure_shoulder"
    },
    {
     "name": "torque/right_shoulder_pitch_gravity_no_spring",
     "status": "PASS",
-    "value": 1.852,
+    "value": 1.856,
     "limit": "info",
-    "detail": "peak gravity torque over pitch -42..28 deg; capacity 2.50 N.m"
+    "detail": "peak gravity torque over pitch -42..16 deg; capacity 2.65 N.m"
    },
    {
     "name": "torque/right_shoulder_pitch_with_spring",
     "status": "PASS",
-    "value": 3.09,
+    "value": 3.27,
     "limit": ">= 1.5 (servo torque, capped for the pinion, x gear / worst residual torque)",
-    "detail": "residual 0.48..0.81 N.m (same sign = no backlash crossing)"
+    "detail": "residual 0.59..0.81 N.m (same sign = no backlash crossing)"
    },
    {
     "name": "spring/right_extension",
@@ -1664,8 +1720,8 @@
     "name": "spring/right_no_sign_change",
     "status": "PASS",
     "value": [
-     0.479,
-     0.806
+     0.586,
+     0.811
     ],
     "limit": "residual keeps one sign",
     "detail": ""
@@ -1673,16 +1729,16 @@
    {
     "name": "torque/left_shoulder_pitch_gravity_no_spring",
     "status": "PASS",
-    "value": 2.495,
+    "value": 2.499,
     "limit": "info",
-    "detail": "peak gravity torque over pitch -40..-2 deg; capacity 2.50 N.m"
+    "detail": "peak gravity torque over pitch -40..-2 deg; capacity 2.65 N.m"
    },
    {
     "name": "torque/left_shoulder_pitch_with_spring",
     "status": "PASS",
-    "value": 1.74,
+    "value": 1.84,
     "limit": ">= 1.5 (servo torque, capped for the pinion, x gear / worst residual torque)",
-    "detail": "residual 1.31..1.43 N.m (same sign = no backlash crossing)"
+    "detail": "residual 1.31..1.44 N.m (same sign = no backlash crossing)"
    },
    {
     "name": "spring/left_extension",
@@ -1702,11 +1758,45 @@
     "name": "spring/left_no_sign_change",
     "status": "PASS",
     "value": [
-     1.306,
-     1.434
+     1.309,
+     1.439
     ],
     "limit": "residual keeps one sign",
     "detail": ""
+   },
+   {
+    "name": "joint/right_forearm_split",
+    "status": "PASS",
+    "value": 17.9,
+    "limit": ">= 3 (tie capacity / tie force)",
+    "detail": "moment 1.88 N.m (x2.0) over a 42 mm tie lever -> 45 N; top tie 1200 N (deck + 2 deck screws + 2 rear-cover screws), floor splice 800 N (2 x M3 bolt on PETG lugs)"
+   },
+   {
+    "name": "joint/left_forearm_split",
+    "status": "PASS",
+    "value": 11.6,
+    "limit": ">= 3 (tie capacity / tie force)",
+    "detail": "moment 2.90 N.m (x2.0) over a 42 mm tie lever -> 69 N; top tie 1200 N (deck + 2 deck screws + 2 rear-cover screws), floor splice 800 N (2 x M3 bolt on PETG lugs)"
+   },
+   {
+    "name": "joint/shoulder_cross_bolt_yaw_play",
+    "status": "PASS",
+    "value": {
+     "deg": 0.091,
+     "mm_at_fingertip": 0.63
+    },
+    "limit": "<= 1.0 mm at the fingertip (about half the tap-error p95; match-drilled bolt hole)",
+    "detail": "it can shift only while the yaw servo's reaction torque reverses (arm accelerating), i.e. between the hover look and the press at most by this much; a 4.4 mm clearance hole would give 0.61 deg / 4.2 mm"
+   },
+   {
+    "name": "joint/shoulder_spigot_tilt",
+    "status": "PASS",
+    "value": {
+     "deg": 0.38,
+     "mm_at_fingertip": 2.7
+    },
+    "limit": "steady: the arm's weight keeps it seated one way",
+    "detail": "the weight moment (~3 N.m) is >10x any tap or acceleration moment, so the spigot stays against the same side of the bore and the offset is a fixed one the eyes correct"
    },
    {
     "name": "mass/hand",
@@ -1812,8 +1902,8 @@
     "status": "PASS",
     "value": [
      9.75,
-     8.75,
-     8.75
+     10.0,
+     9.75
     ],
     "limit": [
      8.0,
@@ -1825,9 +1915,9 @@
     "name": "hold/tremor_gyro_rms_dps",
     "status": "PASS",
     "value": [
-     0.6126,
-     0.606,
-     0.6333
+     0.6254,
+     0.6019,
+     0.5824
     ],
     "limit": [
      0.3,
@@ -1839,9 +1929,9 @@
     "name": "hold/tremor_acc_rms_ms2",
     "status": "PASS",
     "value": [
-     0.0735,
-     0.0741,
-     0.0791
+     0.0701,
+     0.0681,
+     0.0664
     ],
     "limit": [
      0.005,
@@ -1853,9 +1943,9 @@
     "name": "hold/sway_angle_rms_deg",
     "status": "PASS",
     "value": [
-     0.3917,
-     0.4947,
-     0.4601
+     0.4887,
+     0.4932,
+     0.5107
     ],
     "limit": [
      0.2,
@@ -1867,9 +1957,9 @@
     "name": "hold/sway_pos_rms_mm",
     "status": "PASS",
     "value": [
-     1.0324,
-     1.0728,
-     0.9898
+     1.8905,
+     1.5249,
+     1.5245
     ],
     "limit": [
      0.3,
@@ -1881,15 +1971,26 @@
     "name": "hold/screen_tilt_deg",
     "status": "PASS",
     "value": [
-     35.7762,
-     35.8679,
-     34.9397
+     36.3974,
+     36.3368,
+     35.358
     ],
     "limit": [
      20.0,
      70.0
     ],
     "detail": "phone IMU (200 Hz MEMS model), 3 seeds x 30 s"
+   },
+   {
+    "name": "hold/gyro_axis_share",
+    "status": "PASS",
+    "value": [
+     0.245,
+     0.473,
+     0.282
+    ],
+    "limit": "pitch (x) >= 0.15 of the sway-band gyro RMS",
+    "detail": "x pitch / y roll / z turn; a person pitches a phone with the elbow and forearm, which this arm does not have, so pitch is weakly actuated (motion/hold.py docstring)"
    },
    {
     "name": "hold/piezo_saturation",
@@ -2081,6 +2182,42 @@
     },
     "limit": "14 servo bodies, horns, capstan and pushrod-horn swept envelopes, pushrod over the deviation stroke, fork screws and the roll wedge vs trays, covers, deck and fork: 0 overlaps > 0.5 mm^3",
     "detail": "[]"
+   },
+   {
+    "name": "interference/right_shoulder_sweep",
+    "status": "PASS",
+    "value": {
+     "free_pitch_deg": [
+      -40.0,
+      25.0
+     ],
+     "joint_range_deg": [
+      -35.0,
+      22.5
+     ],
+     "yaw_gear_overlap_mm3": 0.34,
+     "pitch_gear_overlap_mm3": 1.31
+    },
+    "limit": "joint range inside the collision-free pitch interval (yaw -45/0/+45, 2.5 deg steps); gears in mesh overlap <= 6 mm^3 (tessellated flanks) at the best phase",
+    "detail": "[]"
+   },
+   {
+    "name": "interference/left_shoulder_sweep",
+    "status": "PASS",
+    "value": {
+     "free_pitch_deg": [
+      -37.5,
+      40.0
+     ],
+     "joint_range_deg": [
+      -18.0,
+      20.0
+     ],
+     "yaw_gear_overlap_mm3": 0.34,
+     "pitch_gear_overlap_mm3": 0.32
+    },
+    "limit": "joint range inside the collision-free pitch interval (yaw -45/0/+45, 2.5 deg steps); gears in mesh overlap <= 6 mm^3 (tessellated flanks) at the best phase",
+    "detail": "[]"
    }
   ],
   "reach": [
@@ -2110,7 +2247,7 @@
    {
     "name": "reach/left_thumb_coverage",
     "status": "PASS",
-    "value": 0.214,
+    "value": 0.245,
     "limit": ">= 0.20 (one-handed thumb zone of a 6.1 in phone)",
     "detail": ""
    }
