@@ -1875,11 +1875,24 @@ class Hands:
             rep.ok, rep.note = False, "dock path unreachable"
             return False
         self._run(leg)
+        # let go only with the head seen seated (the arm's own encoder readings through the grasp model): a
+        # person does not open their fingers on a cable that has not clicked into its place
+        H = CH.head_world(self.scene, self.q[:4], self._grasp_phi)
+        d = float(np.linalg.norm(H[:3, 3] - seat))
+        a = math.degrees(math.acos(float(np.clip(H[:3, 2] @ ax, -1.0, 1.0))))
+        if d > self.SEAT_TOL_MM or a > self.SEAT_TOL_DEG:
+            out = self._head_line(self.q[:4], H[:3, 3], pre, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
+            if out is not None:
+                self._run(out)
+            rep.ok, rep.note = False, f"head not seated ({d:.1f} mm, {a:.0f} deg): kept in hand"
+            return False
         self._set_thumb(CH.RELEASE_THUMB)
         back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.4, axis_dead=self._line_dead)
         if back is not None:
             self._run(back)
         return True
+
+    SEAT_TOL_MM, SEAT_TOL_DEG = 2.0, 12.0     # inside the dock's capture (4 mm / 20 deg in sim/charger.py)
 
     def _dock_line_back(self, pre, seat, ax) -> Optional[List[np.ndarray]]:
         """The line into the dock planned backwards, as for a tap (_down_from_goal): the arm posture that holds

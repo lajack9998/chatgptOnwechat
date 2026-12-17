@@ -402,7 +402,15 @@ class LiveHold:
             else:
                 if not braced:
                     self.reo_tgt = reo
-                wr = 2 * math.pi * 0.7
+                    wr = 2 * math.pi * 0.7
+                else:
+                    # the other hand is about to work on the phone: a turn under way is stopped promptly (in
+                    # ~0.2 s, smoothly) where it has got to - a slow follower let it drift on for ~1 s and carried
+                    # the port 4 mm sideways under a cable being plugged in
+                    if not getattr(self, "_was_braced", False):
+                        self.reo_tgt = self.reo_now + self.reo_v / (2 * 2 * math.pi * 2.5)
+                    wr = 2 * math.pi * 2.5
+                self._was_braced = braced
                 self.reo_v = self.reo_v + (wr * wr * (self.reo_tgt - self.reo_now) - 2 * wr * self.reo_v) * dt
                 self.reo_now = self.reo_now + self.reo_v * dt
             cmd = self.posture + self.reo_now + self.env * sway + self.presentation_now()

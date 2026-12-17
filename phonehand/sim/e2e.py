@@ -253,6 +253,8 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
     min_level = 1.0
 
     def record(agent, a):
+        nonlocal min_level
+        min_level = min(min_level, bat.level)   # sampled at each agent step, where habits act
         s_ = agent.log[-1]
         events.append({"t": round(world.arm.t, 2), "clock_h": round(start_hour + clock() / 3600.0, 2),
                        "action": a.action, "why": a.thought, "hand_ok": s_.ok, "note": s_.note,
