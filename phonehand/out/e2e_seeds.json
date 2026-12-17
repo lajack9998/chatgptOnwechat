@@ -12,50 +12,50 @@
  "tasks_ok": 24,
  "tasks": 24,
  "stray_touches": 0,
- "tap_err_mean_mm": 1.1065,
- "tap_err_p95_mm": 1.9308,
- "tap_err_max_mm": 3.137,
+ "tap_err_mean_mm": 0.9141441441441442,
+ "tap_err_p95_mm": 1.9979999999999998,
+ "tap_err_max_mm": 2.735,
  "contact_s": {
   "tap": {
-   "n": 112,
+   "n": 111,
    "median": 0.14,
    "min": 0.08,
-   "max": 0.36
+   "max": 0.46
   },
   "home": {
    "n": 16,
-   "median": 0.3,
+   "median": 0.28,
    "min": 0.24,
-   "max": 0.44
+   "max": 0.38
   },
   "swipe": {
    "n": 8,
-   "median": 0.38,
+   "median": 0.4,
    "min": 0.34,
    "max": 0.46
   }
  },
  "peak_force_n": {
   "tap": {
-   "n": 112,
-   "median": 0.93,
-   "p95": 1.33,
-   "max": 1.68
+   "n": 111,
+   "median": 0.88,
+   "p95": 1.34,
+   "max": 1.6
   },
   "home": {
    "n": 16,
-   "median": 1.73,
-   "p95": 2.16,
-   "max": 2.36
+   "median": 2.02,
+   "p95": 2.66,
+   "max": 3.17
   },
   "swipe": {
    "n": 8,
-   "median": 1.56,
-   "p95": 2.23,
-   "max": 2.24
+   "median": 1.55,
+   "p95": 2.1,
+   "max": 2.14
   }
  },
- "fist_glass_min_mm": 2.94,
+ "fist_glass_min_mm": 3.64,
  "hands_overlap_max_mm": 0.0,
  "per_seed": [
   {
@@ -71,8 +71,8 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 0.989737101969746,
-   "tap_err_max_mm": 2.42585678764836,
+   "tap_err_mean_mm": 0.9268179975264765,
+   "tap_err_max_mm": 2.2388834069297205,
    "fist_glass_min_mm": 5.5,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
@@ -92,9 +92,9 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.146664257733139,
-   "tap_err_max_mm": 1.9331619395184019,
-   "fist_glass_min_mm": 4.37,
+   "tap_err_mean_mm": 0.9221199061002004,
+   "tap_err_max_mm": 2.3992559500630963,
+   "fist_glass_min_mm": 5.5,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
    "why": [],
@@ -113,8 +113,8 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.1178216844670286,
-   "tap_err_max_mm": 1.9577617752152876,
+   "tap_err_mean_mm": 0.8788756716402242,
+   "tap_err_max_mm": 2.2264131074058495,
    "fist_glass_min_mm": 5.5,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
@@ -134,8 +134,8 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.1159484366273136,
-   "tap_err_max_mm": 1.9294869518070092,
+   "tap_err_mean_mm": 0.894277486551956,
+   "tap_err_max_mm": 2.1338797776648346,
    "fist_glass_min_mm": 5.5,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
@@ -155,8 +155,8 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.081447672585171,
-   "tap_err_max_mm": 1.9244132866381904,
+   "tap_err_mean_mm": 0.9812569325230359,
+   "tap_err_max_mm": 2.7351321630255248,
    "fist_glass_min_mm": 5.5,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
@@ -176,8 +176,8 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.1539840855636698,
-   "tap_err_max_mm": 3.1369598971346297,
+   "tap_err_mean_mm": 0.8532920587543144,
+   "tap_err_max_mm": 1.844971321629732,
    "fist_glass_min_mm": 5.5,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
@@ -197,8 +197,8 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.0505772824968427,
-   "tap_err_max_mm": 1.913724795129826,
+   "tap_err_mean_mm": 0.8506381971516571,
+   "tap_err_max_mm": 1.7929375587832779,
    "fist_glass_min_mm": 5.5,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
@@ -218,9 +218,9 @@
    "tasks_ok": 3,
    "tasks": 3,
    "stray_touches": 0,
-   "tap_err_mean_mm": 1.1956229108632874,
-   "tap_err_max_mm": 3.0931102785331936,
-   "fist_glass_min_mm": 2.94,
+   "tap_err_mean_mm": 1.0064161881303506,
+   "tap_err_max_mm": 1.8286885151738885,
+   "fist_glass_min_mm": 3.64,
    "hands_overlap_max_mm": 0.0,
    "failed": [],
    "why": [],
