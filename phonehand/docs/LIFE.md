@@ -80,6 +80,8 @@
 
 * Elble R. J. Characteristics of physiologic tremor in young and elderly adults. *Clinical Neurophysiology* 114 (2003) 624–635. ——生理性震颤 8–12 Hz 主峰。
 * Santos et al. *Scientific Reports* 2022（PMC9547012）——手持手机时的震颤频谱。
+以上习惯参数（阈值 40%±15%、55% 充到满等）是参照这些研究**手工选定**的数值，不是从它们的数据拟合出来的分布。
+
 * Ferreira D., Dey A. K., Kostakos V. Understanding human-smartphone concerns: a study of battery life. *Pervasive* 2011. ——充电起点、过夜充电、短时补电。
 * Banerjee N., Rahmati A., Corner M. D., Rollins S., Zhong L. Users and batteries: interactions and adaptive energy management in mobile systems. *UbiComp* 2007. ——用户的充电习惯分布。
 

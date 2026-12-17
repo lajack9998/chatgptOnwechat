@@ -43,7 +43,8 @@ HEAD_L = 22.0                 # head body length behind the face (cable strain r
 # and the magnet face is HEAD_FWD mm ahead of that point along the (tilted) head axis
 FLAG_REACH = 16.0
 HEAD_FWD = 8.0
-CAPTURE_MM = 3.0              # magnetic capture distance (face to tip) ...
+CAPTURE_MM = 3.0              # magnetic capture distance (face to tip) - ASSUMED for a typical round magnetic
+                              # USB-C cable, not measured: measure yours (docs/ASSEMBLY.md) ...
 CAPTURE_DEG = 15.0            # ... and angle
 BREAKAWAY_N = 3.0
 PULL_MM = 2.0                 # pull-back that breaks the magnetic joint

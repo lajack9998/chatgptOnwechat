@@ -293,6 +293,7 @@ class LiveHold:
         self.zi = np.zeros((4, 2))
         self.env, self.env_tgt = 1.0, 1.0
         self.reo_now = np.zeros(4)                    # re-orientation actually commanded (held while braced)
+        self.reo_v = np.zeros(4)                      # its rate (deg/s)
         self._pres = (np.zeros(4), np.zeros(4), 0.0, 1.0)     # presentation move: from, to, t0, T
         self.braces: List[Tuple[float, float]] = []
         self.engaged = False                          # the other hand is working on the phone
@@ -392,8 +393,18 @@ class LiveHold:
             sway, reo, trem = self._layers(self.i)
             # a person does not turn the screen while the other hand is about to touch it: a re-orientation
             # due then waits until the touch is over, and is caught up smoothly afterwards
-            if not braced:
-                self.reo_now = reo if self.i == 0 else self.reo_now + a_env * (reo - self.reo_now)
+            # the turn is followed like a reach: critically damped, 0.7 Hz - a reading turn passes through with
+            # ~0.4 s lag; while braced the target is held (a turn under way comes smoothly to rest) and a turn
+            # deferred meanwhile is caught up as one smooth ~1 s move, its rate starting from zero (a first-order
+            # catch-up started at full speed gave gyro peaks twice the free hold's)
+            if self.i == 0:
+                self.reo_now, self.reo_tgt = reo.copy(), reo.copy()
+            else:
+                if not braced:
+                    self.reo_tgt = reo
+                wr = 2 * math.pi * 0.7
+                self.reo_v = self.reo_v + (wr * wr * (self.reo_tgt - self.reo_now) - 2 * wr * self.reo_v) * dt
+                self.reo_now = self.reo_now + self.reo_v * dt
             cmd = self.posture + self.reo_now + self.env * sway + self.presentation_now()
             qz = np.round(cmd / self.step_deg) * self.step_deg
             if self.i == 0:                           # the servos start settled at the first set-point

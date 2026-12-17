@@ -526,7 +526,9 @@ def shoulder_saddle() -> cq.Workplane:
     sector = involute_gear(GEAR_M, GEAR_T, SECTOR_Y[1] - SECTOR_Y[0])
     sector = place(sector, _rx90()).translate((0, SECTOR_Y[0], 0))
     sector = sector.intersect(box(-BIG, BIG, -BIG, BIG, -BIG, 18.0))
-    lug = lug.union(sector)
+    # the sector's face starts 0.2 mm past the lug (y 9.0): a hub bridges the gap, or the sector would be a loose
+    # disc on the shaft (a separate solid)
+    lug = lug.union(sector).union(cyl_y(12.0, 8.5, SECTOR_Y[0] + 0.5))
     lug = lug.cut(cyl_y(4.05, -BIG, BIG))
     plate = box(-40, 40, -30, 30, 30, 36).edges("|Z").fillet(6)
     s = lug.union(plate)

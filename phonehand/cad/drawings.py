@@ -52,7 +52,7 @@ def key_dims(name: str) -> List[str]:
     if name.startswith("pinion") or name.startswith("shoulder"):
         S = P.SHOULDER
         d.append(f"Gears: module {S.gear_module:g}, 20 deg pressure angle, {S.pinion_teeth}T : {3 * S.pinion_teeth}T (3:1), "
-                 f"centre distance {S.gear_module * 4 * S.pinion_teeth / 2:.1f} mm, backlash 0.10")
+                 f"centre distance {S.gear_module * 4 * S.pinion_teeth / 2:.1f} mm, backlash 0.25 (printed gears)")
     if name == "wrist_ring":
         d.append(f"Hollow cardan OD{P.WRIST.ring_od} ID{P.WRIST.ring_id} x 10; 4 x D{P.WRIST.pin_d} press holes (3.9)")
     return d

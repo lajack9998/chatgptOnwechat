@@ -240,3 +240,24 @@ def test_phone_tells_tap_long_press_and_resting_swipe_apart():
         ph.touch("move", 600, NY - 60 - 60 * k, 2.0 + 0.02 * k)
     ph.touch("up", 600, NY - 600, 2.18)
     assert ph.screen == "home"
+
+
+def test_release_of_the_other_hand_makes_no_gyro_spike():
+    """A re-orientation deferred while the other hand worked is caught up smoothly: the gyro peak in the 0.5 s
+    after the release stays within the free hold's own maximum (a first-order catch-up gave twice that)."""
+    import numpy as np
+    from phonehand.motion.hold import LiveHold, PhoneIMU
+    peaks = {}
+    for eng in (False, True):
+        h, rel, t = LiveHold(seed=0), [], 0.0
+        while t < 60.0:
+            on = eng and (t % 9.0) < 6.0
+            if h.engaged and not on:
+                rel.append(t)
+            h.engage(on)
+            t += 0.05
+            h.advance(t)
+        w = np.linalg.norm(PhoneIMU().sense(h.poses(), h.fs, np.random.default_rng(0))["gyro_dps"], axis=1)
+        fs = len(w) / 60.0
+        peaks[eng] = (float(w.max()), max([float(w[int(r * fs):int((r + 0.5) * fs)].max()) for r in rel] or [0.0]))
+    assert peaks[True][1] <= peaks[False][0]

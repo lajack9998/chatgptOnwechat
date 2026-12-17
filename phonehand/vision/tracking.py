@@ -162,8 +162,8 @@ def phone_pose_stereo(dets_l: Dict[int, np.ndarray], dets_r: Dict[int, np.ndarra
     n_tags) or None.  Measured with the same two eyes as the fingertip, a calibration error moves the glass
     and the finger together, so the pad height above the glass stays right (a single-eye pose would not).
 
-    Two tags fix the phone only up to a turn about the line through them: each tag's corners span 6 mm, so
-    0.1 mm of corner noise is ~1 deg of that turn (2-3 deg were seen in the simulation, 3-6 mm at the far end
+    Two tags fix the phone only up to a turn about the line through them: each tag's corners span 10 mm, so
+    0.1 mm of corner noise is ~0.6 deg of that turn (2-3 deg were seen in the simulation, 3-6 mm at the far end
     of the screen).  With `prior` (a recent pose from >= 3 tags, world), that one turn is carried over from it
     and the rest - the other two turns and the position - comes from these two tags."""
     obj, X, cs = [], [], []

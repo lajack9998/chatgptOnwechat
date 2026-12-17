@@ -135,7 +135,7 @@ def place(wp: cq.Workplane, T) -> cq.Workplane:
 
 
 def involute_gear(module: float, teeth: int, width: float, bore: float = 0.0, pressure_deg: float = 20.0,
-                  backlash: float = 0.10, pts_per_flank: int = 7) -> cq.Workplane:
+                  backlash: float = 0.25, pts_per_flank: int = 7) -> cq.Workplane:
     """Spur gear (z-extruded) with true involute flanks; standard addendum 1.0 m, dedendum 1.25 m."""
     import numpy as np
 

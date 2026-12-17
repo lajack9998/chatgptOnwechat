@@ -389,13 +389,14 @@ def main():
     ap.add_argument("--llm", action="store_true", help="use the configured vision LLM instead of the oracle")
     ap.add_argument("--max-steps", type=int, default=25)
     ap.add_argument("--charging", action="store_true", help="two days of use with the charging habit")
+    ap.add_argument("--start-level", type=float, default=0.45, help="--charging: battery level at the start (0-1)")
     a = ap.parse_args()
     if a.llm:
         make_provider()                     # fail now, not after the world is built, if no key / model is set
     os.makedirs(OUT, exist_ok=True)
     tag = "_llm" if a.llm else ""
     if a.charging:
-        s = run_charging(a.seed, llm=a.llm)
+        s = run_charging(a.seed, start_level=a.start_level, llm=a.llm)
         with open(os.path.join(OUT, f"e2e_charging{tag}.json"), "w") as f:
             json.dump(s, f, indent=1, default=str, ensure_ascii=False)
         return
