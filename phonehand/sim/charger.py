@@ -152,10 +152,17 @@ class CableSim:
         else:
             # held and attached: pulling back loads the joint until it breaks away
             back = d_axis                          # face pulled back behind the port tip
+            if back < 0:
+                # pushed on into the port's stop: the head cannot go further, it slides back in the soft pinch
+                # pads (as the magnet seat comes home) - the grasp moves, not the phone
+                Hs = Hh.copy()
+                Hs[:3, 3] = Hh[:3, 3] + port[:3, 2] * back
+                self.T_palm_head = np.linalg.inv(arm.palm_world()) @ Hs
+                back = 0.0
             if back > 0:
                 self.pull_n = min(CH.BREAKAWAY_N, CH.BREAKAWAY_N * back / CH.PULL_MM)
             if back > CH.PULL_MM or lat > 4.0:
                 self.attached = False
                 self._rearm = False
                 arm.phone.set_power(False, t)
-                self.log.append(f"broke away (pulled {back:.1f} mm)")
+                self.log.append(f"broke away (pulled {back:.1f} mm, lateral {lat:.1f} mm)")
