@@ -12,8 +12,8 @@
   ],
   "range_ok": true,
   "static_overlaps": [],
-  "max_yaw_mesh": 0.29,
-  "max_pitch_mesh_in_range": 1.21
+  "max_yaw_mesh": 0.34,
+  "max_pitch_mesh_in_range": 1.31
  },
  "left": {
   "side": "left",
@@ -28,7 +28,7 @@
   ],
   "range_ok": true,
   "static_overlaps": [],
-  "max_yaw_mesh": 0.29,
-  "max_pitch_mesh_in_range": 0.57
+  "max_yaw_mesh": 0.34,
+  "max_pitch_mesh_in_range": 0.32
  }
 }
