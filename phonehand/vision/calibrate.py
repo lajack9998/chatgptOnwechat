@@ -99,13 +99,27 @@ def _capture(left: int, right: int, n: int, outdir: Optional[str]) -> List[Tuple
     from .camera import CvCamera
     cl, cr = CvCamera(left), CvCamera(right)
     pairs = []
-    print(f"show the board to both eyes; SPACE = take a pair ({n} wanted), ESC = done")
+    # a headless OpenCV build (opencv-contrib-python-headless) has no preview window: then a pair is taken on
+    # ENTER in the terminal instead of SPACE in the window ("q" + ENTER = done)
+    try:
+        cv2.namedWindow("left | right")
+        gui = True
+    except cv2.error:
+        gui = False
+    print(f"show the board to both eyes; {'SPACE' if gui else 'ENTER'} = take a pair ({n} wanted), "
+          f"{'ESC' if gui else 'q + ENTER'} = done")
     while len(pairs) < n:
         il, ir = cl.read(), cr.read()
         if il is None or ir is None:
             continue
-        cv2.imshow("left | right", cv2.resize(np.hstack([il, ir]), None, fx=0.25, fy=0.25))
-        k = cv2.waitKey(1) & 0xFF
+        if gui:
+            cv2.imshow("left | right", cv2.resize(np.hstack([il, ir]), None, fx=0.25, fy=0.25))
+            k = cv2.waitKey(1) & 0xFF
+        else:
+            k = 27 if input().strip().lower() == "q" else 32
+            il, ir = cl.read(), cr.read()               # the frames at the key press, not before it
+            if il is None or ir is None:
+                continue
         if k == 27:
             break
         if k == 32:
@@ -115,7 +129,8 @@ def _capture(left: int, right: int, n: int, outdir: Optional[str]) -> List[Tuple
                 cv2.imwrite(os.path.join(outdir, f"pair{len(pairs):02d}_L.png"), il)
                 cv2.imwrite(os.path.join(outdir, f"pair{len(pairs):02d}_R.png"), ir)
             print(f"  pair {len(pairs)}")
-    cv2.destroyAllWindows()
+    if gui:
+        cv2.destroyAllWindows()
     return pairs
 
 

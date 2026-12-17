@@ -4,13 +4,15 @@ PhoneHand 不是从零发明的。下表列出它借用的成熟开源方案，�
 
 | 来源 | 借用了什么 | 在 PhoneHand 里改了什么 |
 |---|---|---|
-| **ORCA Hand**（ETH Zürich, 开源, arXiv 2504.04259）| 腱驱动、拮抗腱对、伺服电机放在前臂、绞盘收放；PIP/DIP 耦合；可 3D 打印的指节 | 指节尺寸按成年人手（第 50 百分位）重新参数化；腱用 UHMWPE 0.5 mm + PTFE 波顿管；加入人手的耦合关节限位（拇指 CMC 回旋锥、食指外展随 MCP 屈曲收窄） |
-| **LEAP Hand**（CMU, 开源）| 低成本舵机手的整体思路、MCP 外展+屈曲的分轴结构 | 外展改为掌内 SCS0009 小舵机，屈伸用腱，减轻手指质量 |
-| **LeRobot SO-101**（Hugging Face, Apache-2.0）| 全部使用飞特 STS3215 总线舵机；12 V 版 STS3215 用在高负载关节；USB-TTL 总线；标定流程 | 肩部（偏航+俯仰）两臂都用 12 V STS3215 + 3:1 齿轮 + 重力弹簧；前臂 14 个 7.4 V STS3215 驱动腱 |
-| **InMoov**（开源仿人机器人）| 仿人前臂/手腕的外形与腱管走线思路 | 手腕改为万向节：屈伸用腱环，偏斜用推杆 |
+| **ORCA Hand**（ETH Zürich, arXiv 2504.04259, https://www.orcahand.com ；许可证以其仓库为准）| 腱驱动、拮抗腱对、伺服电机放在前臂、绞盘收放；PIP/DIP 耦合；可 3D 打印的指节 | 指节尺寸按成年人手（第 50 百分位）重新参数化；腱用 UHMWPE 0.5 mm + PTFE 波顿管；加入人手的耦合关节限位（拇指 CMC 回旋锥、食指外展随 MCP 屈曲收窄） |
+| **LEAP Hand**（CMU, https://leaphand.com ；许可证以其仓库为准）| 低成本舵机手的整体思路、MCP 外展+屈曲的分轴结构 | 外展改为掌内 SCS0009 小舵机，屈伸用腱，减轻手指质量 |
+| **LeRobot SO-101**（Hugging Face / TheRobotStudio, Apache-2.0）| 全部使用飞特 STS3215 总线舵机；12 V 版 STS3215 用在高负载关节；USB-TTL 总线；标定流程 | 肩部（偏航+俯仰）两臂都用 12 V STS3215 + 3:1 齿轮 + 重力弹簧；前臂 14 个 7.4 V STS3215 驱动腱 |
+| **InMoov**（Gaël Langevin, https://inmoov.fr ；CC BY-NC，仅限非商业）| 仿人前臂/手腕的外形与腱管走线思路 | 手腕改为万向节：屈伸用腱环，偏斜用推杆 |
 | 生理学文献 | 生理性震颤主峰 8–12 Hz；手持手机会改变震颤频谱（Santos et al., Sci Rep 2022, PMC9547012） | 用于 `motion/hold.py` 的人体参考区间（见 `docs/LIFE.md`） |
 | 充电行为研究 | Ferreira et al., Pervasive 2011；Banerjee et al., UbiComp 2007：充电起点分散在 30–50% 附近、很多短时补电、相当比例充到满 | `brain/habits.py` 的随机充电习惯 |
 | 现成配件 | 圆头磁吸 USB-C 充电线（磁吸头留在手机里，线头吸附 / 拉脱） | 打印 `charger_sleeve`（夹持旗片）和 `charger_dock`（线座），让手指可以像人一样捏住线头插拔 |
+
+**本仓库不包含上述项目的任何 CAD 文件或代码**：所有零件都在 `cad/` 里用 CadQuery 从参数重新建模，借用的只是设计思路。若你改用这些项目的原始文件，须遵守它们各自的许可证（例如 InMoov 的非商业条款）。
 
 ## 与成熟方案相比，本设计“没做到”的地方（诚实声明）
 

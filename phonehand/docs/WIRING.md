@@ -91,3 +91,15 @@ IMU 测掌部角速度，闭环让 8–12 Hz 的生理性震颤幅度保持在�
 ## 6. 手机充电
 
 圆头磁吸 USB-C 线：磁吸头常驻在手机充电口里，线端装在打印的 `charger_sleeve`（TPU-95A 夹套，带一个 9 mm 旗片供手指捏住）中，不用时吸在 `charger_dock` 的钢片上。机器人用拇指和食指捏住旗片，把线头送到手机底部，磁铁在 ≤3 mm、≤15° 以内自动吸合；拔线时沿轴向拉约 2 mm（约 3 N）即脱开。充电器是普通 20 W PD 充电器。机器人只做物理插拔，不修改手机软件。
+
+## 打开舵机总线（真机）
+
+`pip install pyserial` 后，USB-TTL 总线适配器（一臂一个）这样接到控制程序：
+
+```python
+import serial
+from phonehand.motion.feetech import Bus
+port = serial.Serial("/dev/ttyUSB0", 1_000_000, timeout=0.02)   # Windows 上是 "COM3" 之类；STS 默认 1 Mbps
+bus = Bus(port, models)   # models: {舵机 ID: ServoModel}，见 motion/feetech.py 和 motion/tendon.py 的 SERVO_IDS
+```
+

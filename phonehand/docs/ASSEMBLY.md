@@ -104,7 +104,7 @@ CMC 的回旋锥（屈曲上限随外展变化）由腱的走向和机械限位�
 装好后用自带的标定脚本标两只眼睛：
 
 1. `python -m phonehand.vision.calibrate --board board.png` 生成 ChArUco 标定板，按 100 % 打印，量一下方格的实际边长（米）。
-2. `python -m phonehand.vision.calibrate --left 0 --right 2 --square <实测边长> --out eyes_calib.json`：在两只眼睛前面换不同位置和角度举标定板，按空格拍 15–25 对，ESC 结束。得到两只眼睛的内参、畸变和左右相对姿态。
+2. `python -m phonehand.vision.calibrate --left 0 --right 2 --square <实测边长> --out eyes_calib.json`：在两只眼睛前面换不同位置和角度举标定板，按空格拍 15–25 对，ESC 结束（装的是无界面的 opencv-contrib-python-headless 时没有预览窗口：在终端按回车拍一对，输入 q 回车结束；想要预览就改装 opencv-contrib-python）。得到两只眼睛的内参、畸变和左右相对姿态。
 3. 运行时用 `vision/camera.py` 的 `stereo_from_calibration("eyes_calib.json", T_world_left)` 生成两个相机模型（`T_world_left` 是左眼在工作台坐标系里的位姿，即手眼标定），并把同一个相机模型传给 `CvCamera(index, calib=cam)`，这样采到的图像会先去畸变。手机位姿由保护套上的 ArUco 码实时求出（`vision/tracking.py`）。
 
 ## 9. 上电检查
