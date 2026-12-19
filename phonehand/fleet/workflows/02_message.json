@@ -1,0 +1,6 @@
+{"name": "发送消息检查", "goal": "给测试联系人 Bob 发送消息 hi",
+ "steps": [
+  {"text": "打开信息 App（Messages）", "sim_plan": ["Messages"]},
+  {"text": "打开和 Bob 的对话", "sim_plan": ["Bob"]},
+  {"text": "输入 hi 并发送", "sim_plan": ["h", "i", "Send"]}
+ ]}
