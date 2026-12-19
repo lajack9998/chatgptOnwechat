@@ -35,6 +35,7 @@ class CableSim:
     T_port_head: np.ndarray = field(default_factory=lambda: np.eye(4))   # roll of the head about the port axis
     _rearm: bool = True                            # capture possible (False right after a break-away)
     snapped: bool = False                          # a capture since the hand last felt for one
+    slip_mm: float = 0.0                           # largest distance of the pinch point from the pads' centre so far
 
     def head_pose(self, arm) -> np.ndarray:
         if self.attached:                       # the magnet holds it on the port (the hand may hold it too)
@@ -109,6 +110,21 @@ class CableSim:
         self.log.append(f"released -> {self.state}")
         return self.state
 
+    def _check_slip(self) -> bool:
+        """The pads can only slide so far over the sleeve's flag: past PAD_SLIP_MAX_MM from the pinch point the head
+        has been pushed out of the pinch (it stays on the magnet, if attached, but the hand no longer holds it)."""
+        if self.state != "held" or self.T_palm_head is None:
+            return False
+        g = CH.grip_point_in_head()
+        d = float(np.linalg.norm(self.T_palm_head[:3, :3] @ g + self.T_palm_head[:3, 3] - CH._PINCH[0]))
+        self.slip_mm = max(self.slip_mm, d)
+        if d <= CH.PAD_SLIP_MAX_MM:
+            return False
+        self.T_palm_head = None
+        self.state = "attached"                    # only ever called with the head on the magnet
+        self.log.append(f"slid out of the pinch ({d:.1f} mm from the pinch point) -> {self.state}")
+        return True
+
     @staticmethod
     def _near(H: np.ndarray, T: np.ndarray, d_mm: float, a_deg: float) -> bool:
         d = np.linalg.norm(H[:3, 3] - T[:3, 3])
@@ -149,6 +165,7 @@ class CableSim:
                 arm.phone.set_power(True, t)
                 self.snapped = True
                 self.log.append(f"magnet captured (gap {d_axis:.1f} mm, lateral {lat:.1f} mm, {ang:.0f} deg)")
+                self._check_slip()
         else:
             # held and attached: pulling back loads the joint until it breaks away
             back = d_axis                          # face pulled back behind the port tip
@@ -159,6 +176,8 @@ class CableSim:
                 Hs[:3, 3] = Hh[:3, 3] + port[:3, 2] * back
                 self.T_palm_head = np.linalg.inv(arm.palm_world()) @ Hs
                 back = 0.0
+                if self._check_slip():
+                    return
             if back > 0:
                 self.pull_n = min(CH.BREAKAWAY_N, CH.BREAKAWAY_N * back / CH.PULL_MM)
             if back > CH.PULL_MM or lat > 4.0:

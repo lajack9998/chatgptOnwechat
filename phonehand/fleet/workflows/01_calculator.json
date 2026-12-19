@@ -3,4 +3,5 @@
   {"text": "打开计算器（如果不在桌面，先回到桌面）", "sim_plan": ["Calculator"]},
   {"text": "按 C 清零", "sim_plan": ["C"]},
   {"text": "依次按 1、2、+、7、=", "sim_plan": ["1", "2", "+", "7", "="]}
- ]}
+ ],
+ "expect": {"calc_display": "19"}}

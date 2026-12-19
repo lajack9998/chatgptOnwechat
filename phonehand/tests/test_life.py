@@ -294,3 +294,23 @@ def test_a_night_glance_keeps_the_overnight_charge_and_a_failed_bedtime_plug_is_
     assert h.decide(60.0, 0.5, False, hour=23.0) is None                # waits a few minutes first
     assert h.decide(1300.0, 0.5, False, hour=23.4) == "plug"            # then plugs in for the night
     assert h.decide(5 * 3600.0, 0.9, True, hour=4.0) is None
+
+
+def test_the_head_slides_in_the_pads_only_as_far_as_the_sleeve_flag_reaches():
+    """Pushed on into the port's stop the head slides back in the soft pinch - but only while the pads are still
+    on the sleeve's flag (PAD_SLIP_MAX_MM): beyond, the hand has lost it (it stays on the magnet)."""
+    import numpy as np
+    from phonehand.model import charger as CH
+    from phonehand.sim.charger import CableSim
+    g = CH.grip_point_in_head()
+    for shift, held in ((1.0, True), (CH.PAD_SLIP_MAX_MM + 0.5, False)):
+        c = CableSim(state="held", attached=True)
+        T = CH.head_in_palm(0.0)
+        T[:3, 3] = T[:3, 3] + shift * T[:3, 2]              # slid back along the head axis
+        c.T_palm_head = T
+        out = c._check_slip()
+        assert out is (not held)
+        assert c.state == ("held" if held else "attached")
+        assert abs(c.slip_mm - shift) < 1e-6
+        if not held:
+            assert c.T_palm_head is None and any("slid out of the pinch" in l for l in c.log)

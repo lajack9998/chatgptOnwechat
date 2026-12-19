@@ -3,4 +3,5 @@
   {"text": "打开设置（Settings）", "sim_plan": ["Settings"]},
   {"text": "向下滑动找到“深色模式 / Dark mode”", "sim_plan": ["@scroll:Dark mode"]},
   {"text": "点一下深色模式开关", "sim_plan": ["Dark mode"]}
- ]}
+ ],
+ "expect": {"toggled": "dark_mode"}}

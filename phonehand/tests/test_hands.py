@@ -74,3 +74,28 @@ def test_engaged_hold_keeps_the_phone_within_a_few_mm(world):
         assert max(d) < 5.0
     finally:
         arm.engage(False)
+
+
+def test_glass_nearer_than_the_eyes_think_is_met_by_the_guarded_press():
+    """The eyes put the glass 2 mm too far away (a pose bias along the screen normal): the finger meets it early,
+    in the force-guarded part of the press, and stops there - one touch at a light force, no poke, no second
+    touch.  (Larger biases may make the hand give the tap up, reported as failed, but never touch twice.)"""
+    w = e2e.World(seed=0)
+    h = w.hands
+    orig = h.locate_phone
+
+    def biased():
+        T = orig()
+        if T is None:
+            return T
+        T = T.copy()
+        T[:3, 3] = T[:3, 3] - 2.0 * T[:3, 2]
+        return T
+    h.locate_phone = biased
+    assert h.update_phone()
+    h.park()
+    for uv in ((0.0, 0.0), (-15.0, 30.0)):
+        rep, touches, peak = _gesture(w, lambda: h.tap(*uv))
+        assert rep.ok, rep.note
+        assert [t[0] for t in touches] == ["down", "up"]
+        assert peak <= 1.5

@@ -3,8 +3,10 @@
     python -m phonehand.fleet                 # 打开 http://127.0.0.1:8766
     python -m phonehand.fleet --run 01_calculator --stations 8     # 不开网页，直接跑一轮并写报告
 
-工位并行数默认等于 CPU 核数（仿真工位很吃 CPU）；台数可以是几十上百，排队依次执行。
-报告写到 out/fleet/run_<时间>/report.json。API Key 只在内存里。
+台数可以填几十上百，按并行数排队执行。仿真工位很吃 CPU：在一台 4 核电脑上，一个工位跑一个 3 步流程约要
+6–14 分钟（每核），所以仿真里“上百台”要几个小时；真机工位各自有自己的机器人，并行数受电脑和网络限制。
+报告写到 out/fleet/run_<时间>/report.json。API Key 只在内存里。网页只接受本机这个页面自己的请求
+（见 phonehand/localweb.py），页面上显示的所有文字都按纯文本显示。
 """
 from __future__ import annotations
 
@@ -12,10 +14,11 @@ import json
 import os
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from multiprocessing import Manager, Pool
 from typing import Dict, List, Optional
 
+from ..localweb import LocalHandler
 from .memory import OUT, Experience
 from .station import run_station
 from .workflow import HERE, Workflow, library
@@ -37,20 +40,30 @@ class Fleet:
         self.running = False
         self.brain: Optional[dict] = None
         self.brain_name = "仿真演示大脑（不用大模型）"
+        self.brain_preset = "仿真演示大脑（不用大模型）"
         self.summary: dict = {}
+        self.lock = threading.Lock()
+        self.echo = False                       # headless: print progress as it happens
 
     def say(self, s):
-        self.log.append(time.strftime("%H:%M:%S ") + s)
+        line = time.strftime("%H:%M:%S ") + s
+        self.log.append(line)
         del self.log[:-200]
+        if self.echo:
+            print(line, flush=True)
 
-    def start(self, wf: Workflow, n: int, workers: int = 0) -> str:
-        if self.running:
-            raise RuntimeError("上一轮还没结束")
+    def start(self, wf: Workflow, n: int, workers: int = 0, background: bool = True) -> str:
         n = max(1, min(int(n), 500))
-        self.running = True
+        with self.lock:                          # check-and-set in one step: two clicks cannot start two runs
+            if self.running:
+                raise RuntimeError("上一轮还没结束")
+            self.running = True
         self.st = {f"工位{i + 1:03d}": {"status": "排队", "step": "", "msg": "", "img": "", "i": 0, "n": len(wf.steps)}
                    for i in range(n)}
-        threading.Thread(target=self._run, args=(wf, n, workers), daemon=True).start()
+        if background:
+            threading.Thread(target=self._run, args=(wf, n, workers), daemon=True).start()
+        else:
+            self._run(wf, n, workers)
         return f"已下发「{wf.name}」到 {n} 个工位"
 
     def _run(self, wf: Workflow, n: int, workers: int):
@@ -63,6 +76,7 @@ class Fleet:
         jobs = [dict(station=sid, seed=i, workflow=wf.to_dict(), brain=self.brain, q=q)
                 for i, sid in enumerate(self.st)]
         stop = threading.Event()
+        st = self.st                              # this run's board: a late event never lands on the next run's
 
         def drain():
             while not stop.is_set() or not q.empty():
@@ -70,7 +84,7 @@ class Fleet:
                     e = q.get(timeout=0.3)
                 except Exception:                     # noqa: BLE001 - queue.Empty
                     continue
-                s = self.st.get(e["sid"])
+                s = st.get(e["sid"])
                 if s is None:
                     continue
                 if e["type"] == "start":
@@ -78,7 +92,8 @@ class Fleet:
                 elif e["type"] == "step":
                     s["i"], s["step"] = e["i"] + 1, e["msg"]
                 elif e["type"] == "end":
-                    s["status"] = "完成" if e["ok"] else "失败"
+                    s["status"] = {"verified": "完成", "reported": "完成", "error": "出错"}.get(
+                        e.get("status"), "完成" if e["ok"] else "失败")
                     self.say(f"{e['sid']}：{e['msg']}")
                 if e.get("img"):
                     s["img"] = e["img"]
@@ -91,18 +106,34 @@ class Fleet:
             with Pool(workers or os.cpu_count() or 2, maxtasksperchild=1) as pool:
                 for r in pool.imap_unordered(run_station, jobs):
                     results.append(r)
+                    self._write(run_dir, wf, n, t0, results, final=False)    # a partial report survives a stop
         finally:
             stop.set()
-            th.join(5)
-            ok = sum(r["ok"] for r in results)
-            self.summary = {"workflow": wf.name, "stations": n, "ok": ok, "failed": n - ok,
-                            "minutes": round((time.time() - t0) / 60, 1), "brain": self.brain_name,
-                            "report": os.path.relpath(os.path.join(run_dir, "report.json"), os.path.dirname(OUT))}
-            with open(os.path.join(run_dir, "report.json"), "w", encoding="utf-8") as f:
-                json.dump({"summary": self.summary, "workflow": wf.to_dict(),
-                           "stations": sorted(results, key=lambda r: r["station"])}, f, ensure_ascii=False, indent=1)
-            self.say(f"本轮结束：{ok}/{n} 个工位完成，用时 {self.summary['minutes']} 分钟；报告 {self.summary['report']}")
+            th.join()                             # ends once the queue is drained
+            self._write(run_dir, wf, n, t0, results, final=True)
+            c = self.summary["count"]
+            self.say(f"本轮结束：{n} 个工位，结果已核对 {c['verified']}、大脑报告完成未核对 {c['reported']}、"
+                     f"失败 {c['failed']}、出错 {c['error']}、没跑完 {c['not_run']}；用时 {self.summary['minutes']} 分钟；"
+                     f"报告 {self.summary['report']}")
+            try:
+                mgr.shutdown()
+            except Exception:                     # noqa: BLE001
+                pass
             self.running = False
+
+    def _write(self, run_dir: str, wf: Workflow, n: int, t0: float, results: List[dict], final: bool) -> None:
+        count = {k: sum(1 for r in results if r.get("status") == k) for k in ("verified", "reported", "failed", "error")}
+        count["not_run"] = n - len(results)
+        self.summary = {"workflow": wf.name, "stations": n, "count": count,
+                        "ok": count["verified"] + count["reported"], "finished": final,
+                        "minutes": round((time.time() - t0) / 60, 1), "brain": self.brain_name,
+                        "report": os.path.relpath(os.path.join(run_dir, "report.json"), os.path.dirname(OUT)),
+                        "note": "verified = 核对了手机真实状态；reported = 只有大脑自己说完成；error = 大模型或程序问题"}
+        tmp = os.path.join(run_dir, "report.json.tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"summary": self.summary, "workflow": wf.to_dict(),
+                       "stations": sorted(results, key=lambda r: r["station"])}, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, os.path.join(run_dir, "report.json"))
 
 
 F = Fleet()
@@ -115,7 +146,7 @@ label{display:block;font-size:13px;color:#555;margin:7px 0 3px}input,select,text
 button{margin-top:9px;padding:8px 14px;border:0;border-radius:7px;background:#2563eb;color:#fff;font-size:14px;cursor:pointer}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .st{background:#fff;border-radius:9px;padding:8px;font-size:12px;box-shadow:0 1px 2px #0002}.st img{width:100%;border-radius:6px;background:#ddd;min-height:60px}
-.b{display:inline-block;padding:1px 7px;border-radius:9px;color:#fff;font-size:11px}.排队{background:#9ca3af}.进行中{background:#2563eb}.完成{background:#16a34a}.失败{background:#dc2626}
+.b{display:inline-block;padding:1px 7px;border-radius:9px;color:#fff;font-size:11px}.排队{background:#9ca3af}.进行中{background:#2563eb}.完成{background:#16a34a}.失败{background:#dc2626}.出错{background:#a16207}
 .bar{height:5px;background:#e5e7eb;border-radius:3px;margin:4px 0}.bar i{display:block;height:5px;background:#2563eb;border-radius:3px}
 #log{font:12px monospace;white-space:pre-wrap;max-height:180px;overflow:auto;background:#111827;color:#d1fae5;padding:8px;border-radius:7px}
 #exp{font-size:12px;max-height:260px;overflow:auto}.sum{font-size:15px}</style>
@@ -130,74 +161,82 @@ button{margin-top:9px;padding:8px 14px;border:0;border-radius:7px;background:#25
 <div class="card"><b>经验库</b>（所有工位共享，越用越熟）<div id="exp"></div></div></div>
 <div style="flex:1"><div class="card sum" id="sum">还没有开始</div><div id="grid"></div><div class="card" style="margin-top:12px"><div id="log"></div></div></div></main>
 <script>const P=__PRESETS__;const W=__WORKFLOWS__;
+const esc=v=>String(v??'').replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';');
+const B64=/^[A-Za-z0-9+\\/=]*$/;const ST=['排队','进行中','完成','失败','出错'];
 for(const k in P)p.add(new Option(k,k));p.onchange=()=>{const v=P[p.value];base.value=v[1];model.value=v[2]};p.onchange();
-W.forEach((w,i)=>wf.add(new Option(w.name+'（'+w.steps.length+' 步）',i)));
-async function post(u,d){return (await fetch(u,{method:'POST',body:JSON.stringify(d)})).json()}
+W.forEach((w,i)=>wf.add(new Option(w.name+'（'+w.steps.length+' 步）',i)));let first=true;
+async function post(u,d){return (await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})).json()}
 async function conn(){const r=await post('/brain',{name:p.value,kind:P[p.value][0],base:base.value,model:model.value,key:key.value});cs.textContent=r.ok?'✅ '+r.msg:'❌ '+r.error}
 async function go(){const r=await post('/run',{wf:+wf.value,text:wft.value,n:+n.value});if(!r.ok)alert(r.error)}
 async function tick(){const r=await (await fetch('/state')).json();
- const s=r.st, ks=Object.keys(s);let c={排队:0,进行中:0,完成:0,失败:0};ks.forEach(k=>c[s[k].status]++);
- sum.innerHTML=`大脑：${r.brain}　工位 ${ks.length}　<span class="b 进行中">进行中 ${c.进行中}</span> <span class="b 完成">完成 ${c.完成}</span> <span class="b 失败">失败 ${c.失败}</span> <span class="b 排队">排队 ${c.排队}</span>`+(r.summary.report?`　报告：${r.summary.report}`:'');
- grid.innerHTML=ks.map(k=>{const x=s[k];return `<div class="st"><b>${k}</b> <span class="b ${x.status}">${x.status}</span><div class="bar"><i style="width:${100*x.i/x.n}%"></i></div>${x.img?'<img src="data:image/png;base64,'+x.img+'">':''}<div>第 ${x.i}/${x.n} 步：${x.step}</div><div style="color:#555">${x.msg}</div></div>`}).join('');
+ if(first){first=false;if(r.preset in P){p.value=r.preset;p.onchange()}if(r.problems.length)alert('有流程文件读不了：\\n'+r.problems.join('\\n'))}
+ const s=r.st, ks=Object.keys(s);let c={排队:0,进行中:0,完成:0,失败:0,出错:0};ks.forEach(k=>{if(s[k].status in c)c[s[k].status]++});
+ sum.innerHTML=`大脑：${esc(r.brain)}　工位 ${ks.length}　<span class="b 进行中">进行中 ${c.进行中}</span> <span class="b 完成">完成 ${c.完成}</span> <span class="b 失败">失败 ${c.失败}</span> <span class="b 出错">出错 ${c.出错}</span> <span class="b 排队">排队 ${c.排队}</span>`+(r.summary.report?`　报告：${esc(r.summary.report)}`:'');
+ grid.innerHTML=ks.map(k=>{const x=s[k];const stc=ST.includes(x.status)?x.status:'';const w=x.n?Math.round(100*(+x.i||0)/(+x.n)):0;
+  return `<div class="st"><b>${esc(k)}</b> <span class="b ${stc}">${esc(x.status)}</span><div class="bar"><i style="width:${w}%"></i></div>${x.img&&B64.test(x.img)?'<img src="data:image/png;base64,'+x.img+'">':''}<div>第 ${+x.i||0}/${+x.n||0} 步：${esc(x.step)}</div><div style="color:#555">${esc(x.msg)}</div></div>`}).join('');
  log.textContent=r.log.join('\\n');log.scrollTop=1e9;
- exp.innerHTML=Object.entries(r.exp).map(([k,e])=>`<p><b>${k}</b><br>成功 ${e.ok}/${e.runs}　${e.good.length?'做法：'+e.good.join(' → '):''}${e.tips.length?'<br>注意：'+e.tips.join('；'):''}</p>`).join('')||'（还没有经验）'}
+ exp.innerHTML=Object.entries(r.exp).map(([k,e])=>{const g=Array.isArray(e.good)?e.good:[],t=Array.isArray(e.tips)?e.tips:[];
+  return `<p><b>${esc(k)}</b><br>成功 ${+e.ok||0}/${+e.runs||0}　${g.length?'做法：'+g.map(esc).join(' → '):''}${t.length?'<br>注意：'+t.map(esc).join('；'):''}</p>`}).join('')||'（还没有经验）'}
 setInterval(tick,1500);tick()</script></html>"""
 
 
-class H(BaseHTTPRequestHandler):
-    def log_message(self, *a):
-        pass
-
-    def _send(self, code, body: bytes, ctype="application/json; charset=utf-8"):
-        self.send_response(code)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _json(self, d):
-        self._send(200, json.dumps(d, ensure_ascii=False).encode())
-
-    def do_GET(self):
-        if self.path == "/":
+class H(LocalHandler):
+    def get(self, path):
+        if path == "/":
             page = PAGE.replace("__PRESETS__", json.dumps(PRESETS, ensure_ascii=False)) \
-                       .replace("__WORKFLOWS__", json.dumps([w.to_dict() for w in library()], ensure_ascii=False))
-            self._send(200, page.encode(), "text/html; charset=utf-8")
-        elif self.path == "/state":
-            self._json({"st": F.st, "log": F.log, "brain": F.brain_name, "summary": F.summary, "exp": Experience().all()})
+                       .replace("__WORKFLOWS__", json.dumps([w.to_dict() for w in library()], ensure_ascii=False)
+                                .replace("</", "<\\/"))
+            self.send(200, page.encode(), "text/html; charset=utf-8")
+        elif path == "/state":
+            problems: List[str] = []
+            library(problems)
+            self.json({"st": F.st, "log": F.log, "brain": F.brain_name, "preset": F.brain_preset,
+                       "summary": F.summary, "exp": Experience().all(), "problems": problems})
         else:
-            self._send(404, b"")
+            self.send(404, b"")
 
-    def do_POST(self):
-        d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
-        try:
-            if self.path == "/brain":
-                if d["kind"] == "demo":
-                    F.brain, F.brain_name = None, d["name"]
-                    return self._json({"ok": True, "msg": "用仿真演示大脑（按流程里的 sim_plan 点界面，不调用大模型）"})
-                if not (d["base"] and d["model"] and d["key"]):
-                    raise ValueError("请填写接口地址、模型名和 API Key")
-                from .station import make_brain                    # noqa: F401 - same config path the stations use
-                from ..brain.agent import AnthropicMessages, LLMConfig, OpenAICompatible
-                import numpy as np
-                c = LLMConfig(d["kind"], d["model"], d["key"], d["base"].rstrip("/"))
-                prov = AnthropicMessages(c) if c.provider == "anthropic" else OpenAICompatible(c)
-                reply = prov.complete("Reply with the single word OK.", [], "Say OK.", np.full((64, 32, 3), 255, np.uint8))
-                F.brain = {k: d[k] for k in ("kind", "model", "key", "base")}
-                F.brain_name = f"{d['name']} / {d['model']}"
-                self._json({"ok": True, "msg": f"已连接（回复：{reply.strip()[:30]}）"})
-            elif self.path == "/run":
-                if d.get("text", "").strip():
-                    wf = Workflow.from_text("自定义流程", d["text"])
-                    if F.brain is None:
-                        raise ValueError("自定义流程需要大模型大脑（演示大脑只会按内置流程的 sim_plan 点）")
-                else:
-                    wf = library()[int(d.get("wf", 0))]
-                self._json({"ok": True, "msg": F.start(wf, d.get("n", 8))})
+    def post(self, path, d):
+        if path == "/brain":
+            name = str(d.get("name") or "")
+            kind, base, model, key = (str(d.get(k) or "").strip() for k in ("kind", "base", "model", "key"))
+            if kind == "demo":
+                F.brain, F.brain_name, F.brain_preset = None, name or "仿真演示大脑", name
+                return self.json({"ok": True, "msg": "用仿真演示大脑（按流程里的 sim_plan 点界面，不调用大模型）"})
+            if kind not in ("openai", "anthropic"):
+                raise ValueError("请选择一个大模型")
+            if not (base and model and key):
+                raise ValueError("请填写接口地址、模型名和 API Key")
+            if not base.startswith(("https://", "http://")):
+                raise ValueError("接口地址要以 https:// 开头")
+            from ..brain.agent import AnthropicMessages, LLMConfig, OpenAICompatible
+            import numpy as np
+            c = LLMConfig(kind, model, key, base.rstrip("/"), timeout_s=20.0)   # a dead host fails in ~1 min
+            prov = AnthropicMessages(c) if c.provider == "anthropic" else OpenAICompatible(c)
+            reply = prov.complete("Reply with the single word OK.", [], "Say OK.", np.full((64, 32, 3), 255, np.uint8))
+            F.brain = {"kind": kind, "model": model, "key": key, "base": base}
+            F.brain_name, F.brain_preset = f"{name} / {model}", name
+            self.json({"ok": True, "msg": f"已连接（回复：{' '.join(reply.split())[:30]}）"})
+        elif path == "/run":
+            if str(d.get("text") or "").strip():
+                wf = Workflow.from_text("自定义流程", str(d["text"]))
+                if F.brain is None:
+                    raise ValueError("自定义流程需要大模型大脑（演示大脑只会按内置流程的 sim_plan 点）")
             else:
-                self._send(404, b"")
-        except Exception as e:                                # noqa: BLE001 - shown on the page
-            self._json({"ok": False, "error": str(e)})
+                lib = library()
+                try:
+                    k = int(d.get("wf", 0))
+                except (TypeError, ValueError):
+                    raise ValueError("请选择一个流程") from None
+                if not 0 <= k < len(lib):
+                    raise ValueError("请选择一个流程")
+                wf = lib[k]
+            try:
+                n = int(d.get("n", 8))
+            except (TypeError, ValueError):
+                raise ValueError("工位数量要是 1–500 的整数") from None
+            self.json({"ok": True, "msg": F.start(wf, n)})
+        else:
+            self.send(404, b"")
 
 
 def main(argv=None) -> None:
@@ -210,10 +249,8 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     if a.run:
         wf = Workflow.load(os.path.join(HERE, a.run if a.run.endswith(".json") else a.run + ".json"))
-        F.start(wf, a.stations, a.workers)
-        while F.running:
-            time.sleep(2)
-        print("\n".join(F.log))
+        F.echo = True                             # progress lines as they happen; a partial report is kept
+        F.start(wf, a.stations, a.workers, background=False)
         return
     print(f"打开 http://127.0.0.1:{a.port}")
     ThreadingHTTPServer(("127.0.0.1", a.port), H).serve_forever()

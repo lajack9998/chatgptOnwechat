@@ -3,4 +3,5 @@
   {"text": "打开信息 App（Messages）", "sim_plan": ["Messages"]},
   {"text": "打开和 Bob 的对话", "sim_plan": ["Bob"]},
   {"text": "输入 hi 并发送", "sim_plan": ["h", "i", "Send"]}
- ]}
+ ],
+ "expect": {"sent": ["Bob", "hi"]}}

@@ -278,8 +278,8 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                 downs = sum(1 for e in world.arm.touches if e[0] == "down") - n0
                 if a.action in ("tap", "long_press", "swipe", "home"):
                     strays += max(0, downs - 1)           # the phone saw more than the one touch asked for
-                elif a.action not in ("plug_charger", "unplug_charger"):
-                    strays += downs
+                else:
+                    strays += downs                       # plugging, unplugging, reading: no touch on the glass at all
                 if a.action in ("plug_charger", "unplug_charger"):
                     record(agent, a)
                 if a.action in ("done", "fail"):
@@ -304,14 +304,18 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
             world.phone.idle(gap_h * 3600.0)
             min_level = min(min_level, bat.level)
             if left:
+                n0 = sum(1 for e in world.arm.touches if e[0] == "down")
                 a = agent.check_habit(day=day)      # picks the phone up again
+                strays += sum(1 for e in world.arm.touches if e[0] == "down") - n0    # plugging touches no glass
                 if a is not None:
                     record(agent, a)
         # bedtime: put the phone away, maybe on the charger
         agent = Agent(world.hands, OracleBrain(world.phone, []), world.see, habit=habit, battery_clock=clock,
                       hour_of_day=hour)
         world.phone.idle(((bed - hour()) % 24.0) * 3600.0)
+        n0 = sum(1 for e in world.arm.touches if e[0] == "down")
         a = agent.check_habit(bedtime=True, day=day)
+        strays += sum(1 for e in world.arm.touches if e[0] == "down") - n0
         if a is not None:
             record(agent, a)
         world.phone.idle(((wake - hour()) % 24.0) * 3600.0)     # asleep
@@ -336,7 +340,8 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
            "cable_log": list(world.cable.log), "sim_time_s": round(world.arm.t, 1),
            "battery_clock_h": round(clock() / 3600.0, 2),
            "overnight_charges": sum(1 for l in habit.log if l.startswith("plug: bedtime")),
-           "stray_touches": strays}
+           "stray_touches": strays, "max_pad_slip_mm": round(world.cable.slip_mm, 2),
+           "slid_out_of_pinch": sum(1 for l in world.cable.log if l.startswith("slid out of the pinch"))}
     # the hand's own report must be true: every plug / unplug it reported done ended in the state asked for
     # (exactly one magnet snap / one break-away each); one it reported failed changed nothing.  A fumble is
     # allowed (the habit tries again a few minutes later, as a person does) but not more than 1 in 3.
@@ -408,6 +413,7 @@ def main():
     tag = "_llm" if a.llm else ""
     if a.charging:
         s = run_charging(a.seed, start_level=a.start_level, llm=a.llm)
+        tag += "" if a.seed == 0 else f"_seed{a.seed}"
         with open(os.path.join(OUT, f"e2e_charging{tag}.json"), "w") as f:
             json.dump(s, f, indent=1, default=str, ensure_ascii=False)
         return
