@@ -297,20 +297,44 @@ def test_a_night_glance_keeps_the_overnight_charge_and_a_failed_bedtime_plug_is_
 
 
 def test_the_head_slides_in_the_pads_only_as_far_as_the_sleeve_flag_reaches():
-    """Pushed on into the port's stop the head slides back in the soft pinch - but only while the pads are still
-    on the sleeve's flag (PAD_SLIP_MAX_MM): beyond, the hand has lost it (it stays on the magnet)."""
+    """Pushed on into the port's stop (or pulled home by the magnet) the head slides in the soft pinch - but only
+    while the pads are still on the sleeve's flag (9 mm behind the pinch point, 16 mm ahead, 7 mm to either side,
+    less a 2 mm pad margin): beyond, the hand has lost it (it stays on the magnet)."""
     import numpy as np
     from phonehand.model import charger as CH
     from phonehand.sim.charger import CableSim
-    g = CH.grip_point_in_head()
-    for shift, held in ((1.0, True), (CH.PAD_SLIP_MAX_MM + 0.5, False)):
+    F = CH.flag_frame_in_head()
+    for dw, dv, held in ((-5.0, 0.0, True), (-7.5, 0.0, False), (0.0, 4.5, True), (0.0, -5.5, False),
+                         (13.0, 0.0, True), (14.5, 0.0, False)):
         c = CableSim(state="held", attached=True)
         T = CH.head_in_palm(0.0)
-        T[:3, 3] = T[:3, 3] + shift * T[:3, 2]              # slid back along the head axis
+        d = dw * F[:3, 0] + dv * F[:3, 1]                  # the pinch point moved this far over the flag (head frame)
+        T[:3, 3] = T[:3, 3] - T[:3, :3] @ d
         c.T_palm_head = T
-        out = c._check_slip()
-        assert out is (not held)
+        on, w, v = CH.pads_on_flag(T)
+        assert abs(w - dw) < 1e-6 and abs(v - dv) < 1e-6 and on is held
+        assert c._check_slip() is (not held)
         assert c.state == ("held" if held else "attached")
-        assert abs(c.slip_mm - shift) < 1e-6
         if not held:
             assert c.T_palm_head is None and any("slid out of the pinch" in l for l in c.log)
+
+
+@pytest.mark.slow
+def test_a_head_that_slips_out_onto_the_magnet_is_reported_from_the_status_bar():
+    """The head slides out of the pinch at the port (the magnet pulled it on): the hand says so, the agent looks
+    at the status bar and finds the phone charging - plugged, reported true; no cable dropped."""
+    from phonehand.brain.agent import Action, Agent, OracleBrain
+    from phonehand.sim.e2e import World
+    w = World(seed=0)
+    real = w.arm.pinch_holding
+
+    def slips():
+        if w.cable.attached and w.cable.state == "held":
+            w.cable.release(w.arm)                       # the pads lost the flag as the magnet took the head
+        return real()
+    w.arm.pinch_holding = slips
+    ag = Agent(w.hands, OracleBrain(w.phone, []), w.see)
+    rep = ag.execute(Action("plug_charger"))
+    assert w.cable.attached and w.cable.state == "attached"
+    assert rep.ok and "slipped out of the pinch" in rep.note and "went on" in rep.note
+    assert not any("dropped" in l for l in w.cable.log)

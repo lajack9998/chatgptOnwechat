@@ -109,6 +109,11 @@ class SimRightArm:
             return 0.0
         return float(self.cable.pull_n)
 
+    def pinch_holding(self) -> bool:
+        """Is there still something between the pads?  On the hardware: the thumb servo's position - closed on the
+        9 mm sleeve flag it stalls short of its goal, with nothing between it closes on to the index finger."""
+        return self.cable is not None and self.cable.state == "held"
+
     def _pinch_physics(self) -> None:
         """The pads close on / open from the cable sleeve once the thumb has had 0.2 s to get there."""
         from ..model.charger import PINCH_THUMB

@@ -111,18 +111,19 @@ class CableSim:
         return self.state
 
     def _check_slip(self) -> bool:
-        """The pads can only slide so far over the sleeve's flag: past PAD_SLIP_MAX_MM from the pinch point the head
-        has been pushed out of the pinch (it stays on the magnet, if attached, but the hand no longer holds it)."""
+        """The pads can only slide as far as the sleeve's flag reaches (9 mm behind the pinch point, 16 mm ahead,
+        7 mm to either side, less the pads' contact margin): beyond, the head has been pushed out of the pinch (it
+        stays on the magnet, if attached, but the hand no longer holds it)."""
         if self.state != "held" or self.T_palm_head is None:
             return False
-        g = CH.grip_point_in_head()
-        d = float(np.linalg.norm(self.T_palm_head[:3, :3] @ g + self.T_palm_head[:3, 3] - CH._PINCH[0]))
+        on, w, v = CH.pads_on_flag(self.T_palm_head)
+        d = math.hypot(w, v)
         self.slip_mm = max(self.slip_mm, d)
-        if d <= CH.PAD_SLIP_MAX_MM:
+        if on:
             return False
         self.T_palm_head = None
         self.state = "attached"                    # only ever called with the head on the magnet
-        self.log.append(f"slid out of the pinch ({d:.1f} mm from the pinch point) -> {self.state}")
+        self.log.append(f"slid out of the pinch (pads {w:+.1f} mm along / {v:+.1f} mm across the flag) -> {self.state}")
         return True
 
     @staticmethod

@@ -1625,8 +1625,12 @@ class Hands:
             self._run(leg)
             self._settle(0.2)
             cur = seat + 0.5 * ax                               # where the insertion stroke ended
+            if self._lost_head():
+                return self._slipped(rep, pre, seat, ax)
             if self._magnet_caught(cur, ax):
                 break
+            if self._lost_head():
+                return self._slipped(rep, pre, seat, ax)
             cur = cur - self._tug_drawn * ax                    # where the tug test left the head
             # not on: feel for it, sliding the face over the port until the magnet clicks
             hit = self._feel_for_port(cur, seat, ax)
@@ -1808,6 +1812,24 @@ class Hands:
             rep.ok = False
             rep.note = (rep.note + "; " if rep.note else "") + "the cable is still in the hand (dock unreachable)"
             return rep
+        self._finish_pinch()
+        return rep
+
+    def _lost_head(self) -> bool:
+        """The thumb servo closed on past the sleeve flag: nothing is between the pads any more."""
+        f = getattr(self.robot, "pinch_holding", None)
+        return f is not None and not f()
+
+    def _slipped(self, rep: TapReport, pre, seat, ax) -> TapReport:
+        """The head slid out of the fingers at the port (the magnet pulled it on, or the push did): the hand does not
+        know where it is now, so it says so - the brain looks at the phone (charging bolt) to find out."""
+        from ..model import charger as CH
+        rep.ok, rep.note = False, "head slipped out of the pinch at the port"
+        self._cable_in_hand = False
+        self._set_thumb(CH.RELEASE_THUMB)
+        back = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.4, axis_dead=self._line_dead)
+        if back is not None:
+            self._run(back)
         self._finish_pinch()
         return rep
 

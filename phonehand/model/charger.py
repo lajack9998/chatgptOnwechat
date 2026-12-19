@@ -48,8 +48,9 @@ CAPTURE_MM = 3.0              # magnetic capture distance (face to tip) - ASSUME
 CAPTURE_DEG = 15.0            # ... and angle
 BREAKAWAY_N = 3.0
 PULL_MM = 2.0                 # pull-back that breaks the magnetic joint
-PAD_SLIP_MAX_MM = 4.0         # the pinch point may wander this far over the sleeve's flag (it reaches >= 7 mm from the
-                              # pinch point every way, the pads' contact patch is ~3 mm across): beyond, the pads are off it
+FLAG_BACK = 9.0               # the sleeve's flag reaches this far behind the pinch point (along w, see flag_frame_in_head)
+FLAG_HALF_W = 7.0             # ... and this far to either side (along v)
+PAD_MARGIN = 2.0              # the pads' contact patch (~3 mm across) must stay this far inside the flag's edge
 DRAPE_N = 0.08                # weight of the free cable span hanging from the port (~0.3 m of a 25 g/m cable)
 
 # port on the phone (phone frame: origin screen centre, +v up, +n out of the glass): bottom edge centre,
@@ -110,6 +111,29 @@ def head_in_palm(phi_deg: float, tilt_deg: Optional[float] = None) -> np.ndarray
 def pinch_axis_in_palm() -> np.ndarray:
     """Unit pinch axis (thumb pad -> index pad) in the palm frame."""
     return _PINCH[1].copy()
+
+
+def flag_frame_in_head() -> np.ndarray:
+    """The sleeve flag's frame in the head frame (cad.arm_parts.charger_sleeve): origin at the pinch point,
+    x = w (in the flag plane, toward the magnet face), y = v (across), z = flag normal (the pinch axis)."""
+    g = grip_point_in_head()
+    a_h = head_in_palm(0.0)[:3, :3].T @ _PINCH[1]
+    w = (np.array([0, 0, 1.0]) - math.sin(math.radians(SLEEVE_TILT)) * a_h) / math.cos(math.radians(SLEEVE_TILT))
+    w /= np.linalg.norm(w)
+    F = np.eye(4)
+    F[:3, 0], F[:3, 1], F[:3, 2], F[:3, 3] = w, np.cross(a_h, w), a_h, g
+    return F
+
+
+def pads_on_flag(T_palm_head: np.ndarray) -> Tuple[bool, float, float]:
+    """Where the pinch point (between the pads) is on the sleeve's flag, for a grasp T_palm_head: (still on it
+    with the pads' margin, w, v in mm from the flag's own pinch point)."""
+    F = flag_frame_in_head()
+    p = (np.linalg.inv(T_palm_head) @ np.r_[_PINCH[0], 1.0])[:3]
+    d = F[:3, :3].T @ (p - F[:3, 3])
+    w, v = float(d[0]), float(d[1])
+    on = (-FLAG_BACK + PAD_MARGIN <= w <= FLAG_REACH - PAD_MARGIN) and abs(v) <= FLAG_HALF_W - PAD_MARGIN
+    return on, w, v
 
 
 def grip_point_in_head() -> np.ndarray:

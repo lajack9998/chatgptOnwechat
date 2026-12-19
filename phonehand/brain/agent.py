@@ -483,7 +483,18 @@ class Agent:
             u1, v1 = native_px_to_mm(a.x2, a.y2)
             return h.swipe(u0, v0, u1, v1)
         if a.action == "plug_charger":
-            return h.plug_charger()
+            rep = h.plug_charger()
+            if rep is not None and not rep.ok and "slipped out of the pinch" in (rep.note or ""):
+                # the head left the fingers at the port: a person looks at the phone - is it charging?
+                h.park()
+                getattr(h, "_settle", lambda t: None)(1.5)        # the phone shows the bolt after the PD handshake
+                from ..vision.statusbar import read_battery
+                scr = self.see()
+                rd = read_battery(scr) if scr is not None else None
+                if rd is not None and rd.charging:
+                    rep.ok = True
+                    rep.note += "; the status bar shows charging: it went on"
+            return rep
         if a.action == "unplug_charger":
             return h.unplug_charger()
         if a.action == "home":
