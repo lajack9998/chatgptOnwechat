@@ -1,6 +1,12 @@
+"""Chinese labels on the presentation renders of tools/render_pbr.py: run in the directory holding a_full.png,
+b_close.png, c_side.png and h1.png; writes out/img_cn-style 设计图*.png next to them.  Needs a CJK font: WenQuanYi
+Zen Hei (apt install fonts-wqy-zenhei) or any CJK .ttf/.ttc given in PHONEHAND_CJK_FONT.  The label positions
+are pixel positions in those particular renders."""
+import os
 from PIL import Image, ImageDraw, ImageFont
-F = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
-def ann(src, dst, title, items):
+F = os.environ.get("PHONEHAND_CJK_FONT", "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc")
+CONCEPT = ["外观概念图：躯干、头、上臂外壳还不是可打印的 CAD", "手、前臂、眼睛和支架是可打印零件"]
+def ann(src, dst, title, items, concept=False):
     im = Image.open(src).convert("RGB"); d = ImageDraw.Draw(im)
     f, ft = ImageFont.truetype(F, 46), ImageFont.truetype(F, 64)
     d.rectangle((0,0,im.width,110), fill=(30,34,40)); d.text((40,22), title, font=ft, fill="white")
@@ -10,6 +16,12 @@ def ann(src, dst, title, items):
         d.ellipse((tx-12,ty-12,tx+12,ty+12), fill=(220,60,40), outline="white", width=3)
         d.rounded_rectangle((lx-18,ly-10,lx+w+18,ly+68), radius=14, fill=(255,255,255), outline=(220,60,40), width=4)
         d.text((lx,ly), text, font=f, fill=(25,25,25))
+    if concept:                                   # bottom right: clear of the labels in this render
+        fc = ImageFont.truetype(F, 34); w = max(d.textlength(t, font=fc) for t in CONCEPT)
+        x, y = im.width - w - 40, im.height - 110
+        d.rounded_rectangle((x-14,y-6,x+w+14,y+84), radius=10, fill=(255,243,205), outline=(180,120,0), width=3)
+        for i, t in enumerate(CONCEPT):
+            d.text((x,y+i*42), t, font=fc, fill=(90,60,0))
     im.save(dst)
 ann("a_full.png","设计图1_整机.png","整机：左手悬空拿手机，右手食指点屏幕，头顶双目摄像头当眼睛",[
  ("双目摄像头（眼睛）",(1245,255),(1500,150)),
@@ -43,4 +55,4 @@ ann("h1.png","设计图4_人形机器人.png","人形机器人：大模型当大
  ("左手：悬空握住手机",(1000,1000),(120,1440)),
  ("右手食指：点屏幕",(1170,830),(820,1500)),
  ("右前臂（舵机+肌腱）",(1900,960),(1700,620)),
- ("肩膀 / 上臂外壳",(1650,620),(1800,420))])
+ ("肩膀 / 上臂外壳",(1650,620),(1800,420))], concept=True)

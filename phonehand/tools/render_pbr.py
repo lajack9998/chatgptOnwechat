@@ -1,3 +1,15 @@
+"""Presentation renders (PBR, pyvista) of the assembled workcell - pictures for people, not engineering data.
+
+    pip install pyvista                    # optional, not in requirements.txt
+    python -m phonehand.cad.build          # writes out/phonehand_workcell.glb
+    python phonehand/tools/render_pbr.py phonehand/out/phonehand_workcell.glb <out_dir> '<views json>'
+
+<views json> is a list of {"name": "a_full.png", "view": [camera position, focal point, view up], "zoom": 1.3,
+"focus": optional, "hide": optional, "humanoid": optional}.  "humanoid": true adds a concept torso / head /
+upper-arm shell made of simple capsules - an appearance concept only, not printable CAD.  The camera views
+used for out/img_cn/ were chosen by eye and not recorded, so a re-render looks similar, not identical.
+Then tools/annotate_cn.py adds the Chinese labels.
+"""
 import sys, numpy as np, trimesh, pyvista as pv
 pv.OFF_SCREEN = True
 glb, out = sys.argv[1], sys.argv[2]
