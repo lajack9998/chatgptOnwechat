@@ -108,14 +108,14 @@ def part_defs() -> List[PartDef]:
         PartDef("forearm_deck", A.forearm_deck, "PETG", 1, "arm", True, orient="plate down, sheath-stop bars up",
                 fill=0.6, settings="0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)"),
         PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn recess up (flat top down)", fill=0.9),
-        PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, fill=1.0),
+        PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, orient="upside down vs the model (no overhangs that way)", fill=1.0),
         # both arms hang from identical powered 2-DOF shoulders (the holding arm is not on a fixed stand)
         PartDef("stand_base", A.stand_base, "PETG", 2, "shoulders", False, fill=0.35),
         PartDef("stand_column_left", lambda: A.stand_column(LEFT_COLUMN_H), "PETG", 1, "shoulders", False, fill=0.5),
         PartDef("stand_column_r", lambda: A.stand_column(RIGHT_COLUMN_H), "PETG", 1, "shoulders", False, fill=0.5),
-        PartDef("shoulder_yaw_housing", A.shoulder_yaw_housing, "PETG", 2, "shoulders", False, fill=0.5),
+        PartDef("shoulder_yaw_housing", A.shoulder_yaw_housing, "PETG", 2, "shoulders", False, orient="upside down vs the model: the large flat face on the bed", fill=0.5),
         PartDef("shoulder_turret", A.shoulder_turret, "PA12-CF", 2, "shoulders", False, fill=0.6),
-        PartDef("shoulder_saddle", A.shoulder_saddle, "PA12-CF", 2, "shoulders", False, fill=0.7),
+        PartDef("shoulder_saddle", A.shoulder_saddle, "PA12-CF", 2, "shoulders", False, orient="upside down vs the model: the large flat face on the bed (as modelled it stands on one gear tooth / an edge)", fill=0.7),
         PartDef("roll_wedge", lambda: A.roll_wedge(SC.RIGHT_ROLL), "PETG", 1, "shoulders", False, fill=0.5),
         PartDef("roll_wedge_left", lambda: A.roll_wedge_left(SC.build_scene().left_cfg[5], SC.LEFT_FACE_Z), "PETG", 1,
                 "shoulders", False, orient="saddle face down", fill=0.35),
@@ -135,8 +135,8 @@ def part_defs() -> List[PartDef]:
             eh.update(A.eye_housing())
         return eh[n]
     d += [
-        PartDef("eye_housing_front", lambda: eye("eye_housing_front"), "PETG", 1, "head", False, fill=0.5),
-        PartDef("eye_housing_back", lambda: eye("eye_housing_back"), "PETG", 1, "head", False, fill=0.5),
+        PartDef("eye_housing_front", lambda: eye("eye_housing_front"), "PETG", 1, "head", False, orient="upside down vs the model: the large flat face on the bed", fill=0.5),
+        PartDef("eye_housing_back", lambda: eye("eye_housing_back"), "PETG", 1, "head", False, orient="upside down vs the model: the large flat face on the bed", fill=0.5),
         PartDef("neck_yoke", A.neck_yoke, "PETG", 1, "head", False, fill=0.6),
         PartDef("neck_base", A.neck_base, "PETG", 1, "head", False, fill=0.6),
         PartDef("mast_base", A.mast_base, "PETG", 1, "head", False, fill=0.4),

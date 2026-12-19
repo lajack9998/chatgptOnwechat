@@ -44,13 +44,13 @@ printed,forearm_cover_front,PETG,2,14.4,"0.24 mm layers, 3 walls, 20% gyroid",op
 printed,forearm_cover_rear,PETG,2,26.1,"0.24 mm layers, 3 walls, 20% gyroid",open side up (tray) / outer face down (cover),stl/right/forearm_cover_rear.stl / stl/left/forearm_cover_rear.stl
 printed,forearm_deck,PETG,2,56.1,"0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)","plate down, sheath-stop bars up",stl/right/forearm_deck.stl / stl/left/forearm_deck.stl
 printed,capstan,PA12-CF,26,4.1,"0.16 mm layers, 4 walls, 30% gyroid",horn recess up (flat top down),stl/common/capstan.stl
-printed,pushrod_horn,PA12-CF,2,1.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pushrod_horn.stl
+printed,pushrod_horn,PA12-CF,2,1.8,"0.16 mm layers, 4 walls, 30% gyroid",upside down vs the model (no overhangs that way),stl/common/pushrod_horn.stl
 printed,stand_base,PETG,2,135.5,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_base.stl
 printed,stand_column_left,PETG,1,27.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_left.stl
 printed,stand_column_r,PETG,1,29.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/stand_column_r.stl
-printed,shoulder_yaw_housing,PETG,2,61.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_yaw_housing.stl
+printed,shoulder_yaw_housing,PETG,2,61.8,"0.16 mm layers, 4 walls, 30% gyroid",upside down vs the model: the large flat face on the bed,stl/common/shoulder_yaw_housing.stl
 printed,shoulder_turret,PA12-CF,2,114.0,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_turret.stl
-printed,shoulder_saddle,PA12-CF,2,66.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/shoulder_saddle.stl
+printed,shoulder_saddle,PA12-CF,2,66.7,"0.16 mm layers, 4 walls, 30% gyroid",upside down vs the model: the large flat face on the bed (as modelled it stands on one gear tooth / an edge),stl/common/shoulder_saddle.stl
 printed,roll_wedge,PETG,1,58.4,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/roll_wedge.stl
 printed,roll_wedge_left,PETG,1,59.7,"0.16 mm layers, 4 walls, 30% gyroid",saddle face down,stl/common/roll_wedge_left.stl
 printed,pinion_yaw,PA12-CF,2,4.5,"0.16 mm layers, 4 walls, 30% gyroid",gear face down,stl/common/pinion_yaw.stl
@@ -58,8 +58,8 @@ printed,pinion_pitch,PA12-CF,2,8.4,"0.16 mm layers, 4 walls, 30% gyroid",gear fa
 printed,yaw_retainer,PA12-CF,2,3.8,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/yaw_retainer.stl
 printed,pitch_spacer_sector,PA12-CF,2,0.2,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pitch_spacer_sector.stl
 printed,pitch_spacer_plain,PA12-CF,2,0.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/pitch_spacer_plain.stl
-printed,eye_housing_front,PETG,1,22.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/eye_housing_front.stl
-printed,eye_housing_back,PETG,1,8.1,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/eye_housing_back.stl
+printed,eye_housing_front,PETG,1,22.1,"0.16 mm layers, 4 walls, 30% gyroid",upside down vs the model: the large flat face on the bed,stl/common/eye_housing_front.stl
+printed,eye_housing_back,PETG,1,8.1,"0.16 mm layers, 4 walls, 30% gyroid",upside down vs the model: the large flat face on the bed,stl/common/eye_housing_back.stl
 printed,neck_yoke,PETG,1,25.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_yoke.stl
 printed,neck_base,PETG,1,40.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_base.stl
 printed,mast_base,PETG,1,70.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/mast_base.stl
@@ -98,7 +98,9 @@ purchased,M2.5 x 25 socket head (self-tapping into PETG),,8,~0.3,"palm lugs: 2 p
 purchased,M3 x 10/16 socket head + M3 x 5.7 brass heat-set insert (knurled OD ~4.6; CAD hole dia 4.0),,80,~0.3,"forearm deck (10/arm), covers (10/arm), wrist flange (4/arm)",
 purchased,"M3 ball link + ball stud, M3 threaded rod 60 mm (cut: 53.6 mm ball to ball)",RC car type,2,~6,wrist deviation pushrod (1 per arm),
 purchased,M3 grub screw 4 mm,,56,~0.2,"capstan cable clamps (2 per capstan, 26 capstans) + spares",
-purchased,M2 x 5 socket head,,130,~0.1,"capstans, pushrod horns and pinions onto the stock servo horns (4 each: 32 horns)",
+purchased,M2 x 12 socket head,,110,~0.1,"capstans onto the stock servo horns: 4 per capstan through the 9.5 mm long holes (26 capstans) + spares",
+purchased,M3 x 12 socket head,,30,~0.2,"capstan centre screw (replaces the stock horn screw: it sits in a 9 mm deep counterbore), 26 + spares",
+purchased,M2 x 5 socket head,,30,~0.1,"pushrod horns and pinions onto the stock servo horns (4 each: 6 horns) + spares",
 purchased,M3 x 10 socket head + M3 nyloc nut,,16,~0.2,"shoulder servo tabs (4 per servo, 4 servos)",
 purchased,M3 x 20 socket head + M3 nyloc nut,,4,~0.2,"forearm floor splice: 2 per arm, across the tray split",
 purchased,M3 x 8 socket head + M3 x 5.7 brass heat-set insert (knurled OD ~4.6; CAD hole dia 4.0),,6,~0.3,yaw retainers -> turret journals (3 per shoulder),

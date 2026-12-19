@@ -3,8 +3,9 @@
 Field studies of smartphone charging (e.g. Ferreira et al., "Understanding human-smartphone concerns: a
 study of battery life", Pervasive 2011; Banerjee et al., "Users and batteries: interactions and adaptive
 energy management in mobile systems", UbiComp 2007) report that:
-  * charging is started at widely spread battery levels, typically around 30-50 %, rarely waiting for
-    the low-battery warning, and many sessions are short opportunistic top-ups;
+  * charging is started at widely spread battery levels, typically around 30-50 % when the person sets
+    out to charge, rarely waiting for the low-battery warning, and many sessions are short opportunistic
+    top-ups (with those included the median plug level of this policy is ~60 %, 10-90 % range ~35-80 %);
   * a large share of sessions run to (or past) full, others are interrupted at a random level because
     the person has to go;
   * the low-battery warning makes most people plug in soon after;
@@ -49,6 +50,8 @@ class ChargingHabit:
         self._night_charge = False                   # plugged in for the night
         self._night_decided: Optional[int] = None    # which night the bedtime decision was drawn for
         self._retry_after = -1e18                    # after a fumbled plug / unplug, wait before trying again
+        self._last_night_plug = False                # the last 'plug' was the bedtime one
+        self._night_plug_due = False                 # the bedtime plug failed: plug at the next glance
 
     def _new_cycle(self) -> None:
         r = self.rng
@@ -62,10 +65,12 @@ class ChargingHabit:
         return float(r.uniform(*self.bedtime_h)), float(r.uniform(*self.wake_h))
 
     def decide(self, t_battery_s: float, level: float, charging: bool, dialog: Optional[str] = None,
-               day: int = 0, bedtime: bool = False) -> Optional[str]:
+               day: int = 0, bedtime: bool = False, hour: Optional[float] = None) -> Optional[str]:
         """t_battery_s: battery-clock time (s, includes any simulation time scale); level 0..1 as read from
         the status bar; charging: bolt visible; dialog: a system alert seen on screen; bedtime: the person is
-        about to put the phone away for the night (day: which night).  Returns 'plug', 'unplug' or None."""
+        about to put the phone away for the night (day: which night); hour: local time of day, if known (a
+        glance in the middle of the night does not take the phone off its overnight charge).
+        Returns 'plug', 'unplug' or None."""
         dt_h = 0.0 if self._t is None else max(0.0, t_battery_s - self._t) / 3600.0
         self._t = t_battery_s
         r = self.rng
@@ -74,12 +79,18 @@ class ChargingHabit:
         if not charging:
             self._full_since = None
             self._night_charge = False
+            if self._night_plug_due:
+                # the bedtime plug was fumbled: the person tries again (at the next glance, a few minutes on)
+                self._night_charge = True
+                return self._go("plug", f"bedtime plug failed earlier, trying again at {level:.0%}", level,
+                                night=True)
             if bedtime:
                 if self._night_decided != day:
                     self._night_decided = day
                     if r.random() < self.overnight_p:
                         self._night_charge = True
-                        return self._go("plug", f"bedtime, charging overnight from {level:.0%}", level)
+                        return self._go("plug", f"bedtime, charging overnight from {level:.0%}", level,
+                                        night=True)
                 return None
             if dialog and "low" in dialog.lower():
                 if dialog != self._dialog_seen:              # a person reacts to the alert once
@@ -98,6 +109,8 @@ class ChargingHabit:
             self._night_charge = True                       # already on the cable: leave it for the night
             return None
         if self._night_charge:
+            if hour is not None and self._is_night(hour):
+                return None                                 # a glance at 2 am: the phone stays on the charger
             # first pick-up in the morning: the phone comes off the charger
             self._night_charge = False
             self._full_since = None
@@ -119,9 +132,18 @@ class ChargingHabit:
         self.log.append(f"{what} failed, will try again later")
         if what == "unplug":
             self._night_charge = False
+        elif what == "plug":
+            self._night_charge = False
+            self._night_plug_due = self._last_night_plug
 
-    def _go(self, what: str, why: str, level: Optional[float] = None) -> str:
+    def _is_night(self, hour: float) -> bool:
+        h = hour % 24.0
+        return h >= self.bedtime_h[0] or h < self.wake_h[0]
+
+    def _go(self, what: str, why: str, level: Optional[float] = None, night: bool = False) -> str:
         self.log.append(f"{what}: {why}")
+        if what == "plug":
+            self._last_night_plug, self._night_plug_due = night, False
         if what == "unplug":
             self._new_cycle()
         elif level is not None and self.unplug_at < 1.0:

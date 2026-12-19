@@ -270,7 +270,8 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                 t = TASK_DARK_OFF
             k += 1
             brain = LLMBrain(make_provider()) if llm else OracleBrain(world.phone, list(t.plan))
-            agent = Agent(world.hands, brain, world.see, habit=habit, battery_clock=clock)
+            agent = Agent(world.hands, brain, world.see, habit=habit, battery_clock=clock,
+                          hour_of_day=hour)
             for _ in range(30):
                 n0 = sum(1 for e in world.arm.touches if e[0] == "down")
                 a = agent.step(t.text)
@@ -307,7 +308,8 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                 if a is not None:
                     record(agent, a)
         # bedtime: put the phone away, maybe on the charger
-        agent = Agent(world.hands, OracleBrain(world.phone, []), world.see, habit=habit, battery_clock=clock)
+        agent = Agent(world.hands, OracleBrain(world.phone, []), world.see, habit=habit, battery_clock=clock,
+                      hour_of_day=hour)
         world.phone.idle(((bed - hour()) % 24.0) * 3600.0)
         a = agent.check_habit(bedtime=True, day=day)
         if a is not None:

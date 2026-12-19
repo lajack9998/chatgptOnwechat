@@ -350,26 +350,35 @@ def sheet(pdf: PdfPages, res: dict, info: dict, page: int, total: int, has_left:
     y -= 3.9
     shown = 0
     for tag, hdat, vname, (hx, hy) in tags:
-        if shown >= 18:
+        if shown >= 30:
             ax.text(sx0 + 4, y, f"… 另有 {len(tags) - shown} 个孔，坐标见 STEP 模型", fontsize=6.3, va="top")
             y -= 3.5
             break
         for xx, t in zip(cols, (tag, vname, f"Ø{hdat['dia']:.2f}", f"{hdat['depth']:.1f}", f"{hx:.1f}", f"{hy:.1f}")):
-            ax.text(sx0 + xx, y, t, fontsize=6.5, va="top")
-        y -= 3.5
+            ax.text(sx0 + xx, y, t, fontsize=5.8, va="top")
+        y -= 2.85
         shown += 1
     oblique = [h for h in holes if not h.get("tag")]
     if oblique:
-        ax.text(sx0 + 4, y, f"斜孔 {len(oblique)} 个（轴线不平行于三个视图）：" +
-                "、".join(sorted({f'Ø{h["dia"]:.2f}' for h in oblique})[:6]), fontsize=6.3, va="top")
-        y -= 3.6
+        ax.text(sx0 + 4, y, f"斜孔 {len(oblique)} 个：孔轴中点 (x, y, z) 与轴向（零件坐标系，同 STEP）", fontsize=6.0, va="top")
+        y -= 3.2
+        for h in oblique[:10]:
+            ax.text(sx0 + 4, y, f"Ø{h['dia']:.2f} 深 {h['depth']:.1f}  ({h['p'][0]:.1f}, {h['p'][1]:.1f}, {h['p'][2]:.1f})  "
+                    f"轴 ({h['d'][0]:.2f}, {h['d'][1]:.2f}, {h['d'][2]:.2f})", fontsize=5.4, va="top")
+            y -= 2.7
+        if len(oblique) > 10:
+            ax.text(sx0 + 4, y, f"… 另有 {len(oblique) - 10} 个斜孔见 STEP", fontsize=5.4, va="top")
+            y -= 2.7
     if not holes:
         ax.text(sx0 + 4, y, "（无圆孔）", fontsize=6.5, va="top")
         y -= 3.6
-    for line in key[:6]:
-        y -= 0.5
-        ax.text(sx0 + 4, y, "· " + line[:70], fontsize=5.6, va="top")
-        y -= 3.0
+    import textwrap
+    for line in key[:7]:
+        for j, part in enumerate(textwrap.wrap(line, 78)):
+            if y < MARGIN + 80:
+                break
+            ax.text(sx0 + 4, y, ("· " if j == 0 else "  ") + part, fontsize=5.4, va="top")
+            y -= 2.6
     # title block
     tb_h = 74
     tb_y = MARGIN
@@ -377,7 +386,8 @@ def sheet(pdf: PdfPages, res: dict, info: dict, page: int, total: int, has_left:
     scale_txt = ("1:1" if s == 1.0 else f"1:{int(round(1 / s))}") + (f" + 放大 {big[0]:g}:1" if big else "")
     rows = [("名称", cn_name(res["name"]), 12), ("零件号", res["name"], 8),
             ("材料", info.get("material", "-"), 8),
-            ("数量", f"{info.get('qty', 1)} / 每只手" + ("（另有左手镜像件）" if has_left else ""), 7.5),
+            ("数量", f"{info.get('qty', 1)} / " + {"hand": "每只手", "arm": "每条手臂"}.get(info.get("group", ""), "整机共") +
+             ("（另有左手镜像件）" if has_left else ""), 7.5),
             ("质量", f"约 {info.get('mass_g_est', '-')} g", 8),
             ("比例", scale_txt + ("（打印选 100%）" if s == 1.0 else "（零件大于图幅）"), 7.5),
             ("投影", "第三角投影；单位 mm", 7.5),
@@ -412,7 +422,7 @@ def cover(pdf: PdfPages, items: List[Tuple[str, dict]], scales: Dict[str, str]) 
     ax.add_patch(plt.Rectangle((MARGIN, MARGIN), PAPER[0] - 2 * MARGIN, PAPER[1] - 2 * MARGIN, fill=False, lw=2))
     ax.text(20, 280, "PhoneHand 打印件 1:1 工程图", fontsize=22, weight="bold", va="top")
     ax.text(20, 266, "每个打印件一张 A3（第三角投影）。打印请选“实际大小 / 100%”，并用每页左下角的 100 mm 比例尺核对。"
-            "左手件为右手件镜像（切片软件里镜像即可）。尺寸以 out/step/*.step 为准。", fontsize=8.5, va="top", wrap=True)
+            "标“另有左手镜像件”的零件，左手件为镜像（切片软件里镜像，或用 out/stl/left/）；单独出图的左手件（如 roll_wedge_left）不是镜像。尺寸以 out/step/*.step 为准。", fontsize=8.5, va="top", wrap=True)
     cols = 3
     per = (len(items) + cols - 1) // cols
     for i, (name, info) in enumerate(items):
@@ -428,7 +438,9 @@ def main(only: Optional[List[str]] = None, out: Optional[str] = None) -> str:
     with open(os.path.join(OUT, "parts.json")) as f:
         parts = json.load(f)
     steps = {os.path.splitext(p)[0] for p in os.listdir(os.path.join(OUT, "step"))}
-    names = sorted(n for n in steps if not n.endswith("_left"))
+    # every printed part in the BOM; "<name>_left" STEP files of chiral parts are mirrors and get no sheet of their
+    # own, but distinct left-hand parts (e.g. roll_wedge_left, stand_column_left) are parts.json entries of their own
+    names = sorted(n for n in steps if n in parts)
     if only:
         names = [n for n in names if n in only]
     with Pool(min(4, os.cpu_count() or 1), maxtasksperchild=4) as pool:
@@ -447,11 +459,25 @@ def main(only: Optional[List[str]] = None, out: Optional[str] = None) -> str:
         cover(pdf, items, scales)
         for i, r in enumerate(results):
             nm = r["name"]
-            sheet(pdf, r, parts.get(nm, {}), i + 2, len(results) + 1, f"{nm}_left" in steps, key_dims(nm))
+            sheet(pdf, r, parts.get(nm, {}), i + 2, len(results) + 1, bool(parts.get(nm, {}).get("chiral")), key_dims(nm))
     print(f"{len(results)} sheets -> {path}; scales: " +
           ", ".join(f"{k}={v}" for k, v in scales.items() if v != "1:1"))
     return path
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:] or None)
+    import argparse
+    ap = argparse.ArgumentParser(description="1:1 engineering drawings (A3, third-angle) for every printed part "
+                                             "-> out/drawings_1to1.pdf (needs out/step: run `python -m phonehand.cad.build` first)")
+    ap.add_argument("parts", nargs="*", help="only these parts (names as in out/parts.json)")
+    ap.add_argument("--out", help="output PDF (default out/drawings_1to1.pdf)")
+    a = ap.parse_args()
+    if not os.path.isdir(os.path.join(OUT, "step")):
+        ap.error("out/step/ is missing: run `python -m phonehand.cad.build` first")
+    known = set(json.load(open(os.path.join(OUT, "parts.json"))))
+    bad = [n for n in a.parts if n not in known]
+    if bad:
+        ap.error(f"unknown part(s): {', '.join(bad)}")
+    if a.parts and not a.out:
+        ap.error("a partial set needs --out, so it does not overwrite the full out/drawings_1to1.pdf")
+    main(a.parts or None, a.out)

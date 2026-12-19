@@ -1875,13 +1875,17 @@ class Hands:
             rep.ok, rep.note = False, "dock path unreachable"
             return False
         self._run(leg)
-        # let go only with the head seen seated (the arm's own encoder readings through the grasp model): a
-        # person does not open their fingers on a cable that has not clicked into its place
-        H = CH.head_world(self.scene, self.q[:4], self._grasp_phi)
+        # let go only with the head felt seated: where the servo ENCODERS say the arm is (not where it was told to
+        # go), through the grasp model.  A head that jams short of the seat stalls the arm short of its goal, and
+        # a person does not open their fingers on a plug that has not clicked into its place.
+        self._settle(0.15)
+        qm = np.asarray(self.robot.measured_q7(), float)
+        H = CH.head_world(self.scene, qm[:4], self._grasp_phi)
         d = float(np.linalg.norm(H[:3, 3] - seat))
         a = math.degrees(math.acos(float(np.clip(H[:3, 2] @ ax, -1.0, 1.0))))
+        self._seat_err = (d, a)
         if d > self.SEAT_TOL_MM or a > self.SEAT_TOL_DEG:
-            out = self._head_line(self.q[:4], H[:3, 3], pre, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
+            out = self._head_line(self.q[:4], seat, pre, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
             if out is not None:
                 self._run(out)
             rep.ok, rep.note = False, f"head not seated ({d:.1f} mm, {a:.0f} deg): kept in hand"
@@ -1892,7 +1896,9 @@ class Hands:
             self._run(back)
         return True
 
-    SEAT_TOL_MM, SEAT_TOL_DEG = 2.0, 12.0     # inside the dock's capture (4 mm / 20 deg in sim/charger.py)
+    # planner tolerance 0.5 mm / 10 deg + encoder quantisation (0.088 deg/step, ~0.5 mm at the hand), well inside
+    # the dock cup's capture (4 mm / 20 deg in sim/charger.py)
+    SEAT_TOL_MM, SEAT_TOL_DEG = 1.5, 14.0
 
     def _dock_line_back(self, pre, seat, ax) -> Optional[List[np.ndarray]]:
         """The line into the dock planned backwards, as for a tap (_down_from_goal): the arm posture that holds

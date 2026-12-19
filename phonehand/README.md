@@ -19,6 +19,7 @@ pip install -r phonehand/requirements.txt      # Python 3.11+；测试环境 Pyt
 
 # 按这个顺序：检查脚本会读取前面几步的输出
 python -m phonehand.cad.build            # 生成全部零件：out/stl/{right,left}, out/step, out/BOM.csv, out/drawings.pdf, out/img
+python -m phonehand.cad.drawings_1to1    # 1:1 工程图（A3，第三角投影，每个打印件一张）→ out/drawings_1to1.pdf；读 out/step，必须先跑 cad.build；需要中文字体（文泉驿正黑：apt install fonts-wqy-zenhei）
 python -m phonehand.analysis.forearm_fit # 前臂装配检查：舵机、绞盘、推杆、楔块与外壳/压板逐件求交 → out/forearm_fit.json
 python -m phonehand.analysis.shoulder_fit # 肩部装配检查：偏航/俯仰全范围逐件求交 + 齿轮啮合 → out/shoulder_fit.json
 python -m phonehand.analysis.checks      # 工程检查（打印性、关节活动度、腱、力、精度、抓握、干涉、悬空持机、充电）→ out/ANALYSIS.md
@@ -51,6 +52,9 @@ pytest phonehand/tests -m "not slow"     # 快速测试（每个脚本都支持 
 | `brain/` | 大模型大脑（看截图 → JSON 动作）、oracle 大脑（仿真用）、充电习惯 |
 | `sim/` | 机械臂和手机的物理仿真、手机 UI、充电线磁吸仿真、端到端运行 |
 | `analysis/` | 全部工程检查、站位优化、可达性、干涉 |
+| `fleet/` | 多台手机的岗位测试台：同一套岗位流程（`fleet/workflows/*.json`）、经验库、网页控制台 |
+| `panel.py` | 单台机器人的控制面板：接大模型、下中文任务 |
+| `tools/` | 写实渲染图和中文标注（可选，需要另装 `pyvista`，输入是 `cad.build` 生成的网格） |
 | `docs/` | 设计说明、继承的成熟方案、持机与充电、装配、打印、接线 |
 | `out/` | 生成结果（STL / BOM / 图纸 / 检查报告 / 装配预览 GLB；STEP 由 `cad.build` 生成，不进仓库） |
 
@@ -75,10 +79,24 @@ pytest phonehand/tests -m "not slow"     # 快速测试（每个脚本都支持 
 python -m phonehand.panel        # 浏览器打开 http://127.0.0.1:8765
 ```
 
-1. 选择大模型：Claude、GPT、DeepSeek、通义千问、Kimi，或任意 OpenAI 兼容接口。模型要能看图。
+1. 选择大模型：Claude、GPT、通义千问（VL）、Kimi（vision），或任意 OpenAI 兼容接口。模型必须能看图（纯文字模型，如 deepseek-chat，用不了：连接测试会发一张图）。
 2. 填入 API Key，点“连接并测试”。Key 只保存在内存里，不写入文件，面板只监听本机。
 3. 用一句中文下任务，例如“打开计算器，算 12+7”。右边实时显示机器人眼睛看到的屏幕和每一步动作。
 
 目前驱动的是仿真里的机器人，用的是同一套眼睛、手和运动代码。
 
 `out/img_cn/设计图4_人形机器人.png` 里的躯干、头和上臂外壳是外观概念，还没有做成可打印的 CAD。
+
+## 多台手机：岗位测试台
+
+```bash
+python -m phonehand.fleet                       # 浏览器打开 http://127.0.0.1:8766
+python -m phonehand.fleet --run 01_calculator --stations 4 --workers 4   # 不开网页，直接跑完 → out/fleet/run_*/report.json
+```
+
+一个控制台同时管理多个测试工位（每个工位 = 一台机器人 + 一台测试手机）。所有工位执行同一个岗位流程，比如“打开计算器 → 输入 12+7 → 读结果”。流程写在 `fleet/workflows/*.json` 里，也可以在网页上用中文一行一步地写。
+
+* 每个工位的手机摆放、舵机零位各不相同（随机世界），所以每台的具体动作不一样，流程一样。
+* 经验库 `out/fleet/experience.json`：每一步哪些动作成功、哪些失败都记下来，下次执行同一步时作为提示交给大脑。这是“越做越熟练”，不是训练模型权重。
+* 报告如实记录每个工位每一步的结果，失败就是失败。
+* 用途是 App 测试、无障碍测试、研究，请用测试账号。本项目不做模拟走路、不伪造传感器、不让每台手机“装成不同的人”去绕过平台风控，也不做批量账号运营。

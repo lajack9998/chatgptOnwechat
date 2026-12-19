@@ -1047,7 +1047,7 @@
   ],
   "mass_g_est": 1.8,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
-  "orient": "as modelled",
+  "orient": "upside down vs the model (no overhangs that way)",
   "files": {
    "common": "stl/common/pushrod_horn.stl"
   },
@@ -1135,7 +1135,7 @@
   ],
   "mass_g_est": 61.8,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
-  "orient": "as modelled",
+  "orient": "upside down vs the model: the large flat face on the bed",
   "files": {
    "common": "stl/common/shoulder_yaw_housing.stl"
   },
@@ -1179,7 +1179,7 @@
   ],
   "mass_g_est": 66.7,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
-  "orient": "as modelled",
+  "orient": "upside down vs the model: the large flat face on the bed (as modelled it stands on one gear tooth / an edge)",
   "files": {
    "common": "stl/common/shoulder_saddle.stl"
   },
@@ -1355,7 +1355,7 @@
   ],
   "mass_g_est": 22.1,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
-  "orient": "as modelled",
+  "orient": "upside down vs the model: the large flat face on the bed",
   "files": {
    "common": "stl/common/eye_housing_front.stl"
   },
@@ -1377,7 +1377,7 @@
   ],
   "mass_g_est": 8.1,
   "settings": "0.16 mm layers, 4 walls, 30% gyroid",
-  "orient": "as modelled",
+  "orient": "upside down vs the model: the large flat face on the bed",
   "files": {
    "common": "stl/common/eye_housing_back.stl"
   },

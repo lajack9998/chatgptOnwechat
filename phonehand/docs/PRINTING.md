@@ -6,7 +6,8 @@
 * `out/stl/common/`：两侧通用零件。
 * `out/step/`：STEP 文件，可导入任何 CAD 软件修改。命名规则：`<零件>.step` 是右手件或通用件，`<零件>_left.step` 是对应的左手镜像件（STL 用 `right/`、`left/` 两个文件夹区分，STEP 放在同一个文件夹里，所以用 `_left` 后缀区分）。STEP 文件较大，不放进仓库，运行一次 `python -m phonehand.cad.build` 就会生成。
 * `out/BOM.csv`：每个零件的材料、数量、层高、壁数、填充、摆放方向和支撑建议。**以 BOM.csv 为准**，下文只是概括。
-* `out/drawings.pdf`：关键零件的尺寸图。
+* `out/drawings_1to1.pdf`：**每个打印件一张 A3 工程图**（1:1，第三角投影，孔表，标题栏），打印选“实际大小 / 100%”，用每页的 100 mm 比例尺核对。由 `python -m phonehand.cad.drawings_1to1` 从 STEP 生成。
+* `out/drawings.pdf`：旧版外形尺寸图（概要）。
 
 打印机按 256 × 256 × 256 mm 成型空间设计（Bambu Lab P1S / X1C 一类），所有零件都能放下。0.4 mm 喷嘴。
 
@@ -32,7 +33,12 @@ PA12-CF 打印前要 80 °C 烘干 8 h，PETG 65 °C 烘干 4 h，TPU 50 °C 烘
 | 指甲 nail（PLA） | 0.08 mm | — | 100 % | 平面朝下 |
 | 掌壳 | 0.16 mm | 4 | 30 % gyroid | 分型面朝下 |
 | 前臂托盘 / 盖板 | 0.24 mm | 3 | 20 % gyroid | 托盘开口朝上，盖板外表面朝下 |
-| 绞盘 capstan（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 舵盘凹槽朝下 |
+| 绞盘 capstan（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 舵盘凹槽朝上（平的顶面朝下） |
+| 肩部鞍座 shoulder_saddle（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 相对模型翻过来：大平面朝下（按模型方向只有一个齿尖着床） |
+| 肩部偏航壳体 shoulder_yaw_housing（PETG） | 0.16 mm | 4 | 30 % gyroid | 相对模型翻过来：大平面朝下 |
+| 肩部转塔 / 小齿轮 / 垫圈 / 挡圈（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 齿轮端面朝下；其余见 BOM.csv |
+| 眼睛外壳 eye_housing（PETG） | 0.16 mm | 4 | 30 % gyroid | 相对模型翻过来：大平面朝下 |
+| 推杆舵盘 pushrod_horn（PA12-CF） | 0.16 mm | 4 | 100 % | 相对模型翻过来（这样没有悬空） |
 | 充电线夹套 charger_sleeve（TPU-95A） | 0.12 mm | — | 100 % | 旗片平放 |
 | 线座 charger_dock（PETG） | 0.16 mm | 4 | 30 % gyroid | 底面朝下 |
 

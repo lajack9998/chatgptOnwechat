@@ -24,7 +24,6 @@ PRESETS = {
     "仿真演示大脑（不用大模型）": ("demo", "", ""),
     "Claude": ("anthropic", "https://api.anthropic.com", "claude-sonnet-5-5"),
     "GPT (OpenAI)": ("openai", "https://api.openai.com/v1", "gpt-4o"),
-    "DeepSeek": ("openai", "https://api.deepseek.com/v1", "deepseek-chat"),
     "通义千问": ("openai", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-vl-max"),
     "Kimi": ("openai", "https://api.moonshot.cn/v1", "moonshot-v1-8k-vision-preview"),
     "其他 OpenAI 兼容": ("openai", "", ""),

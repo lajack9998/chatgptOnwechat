@@ -389,6 +389,8 @@ class LiveHold:
             touch = any(a <= t < b for a, b in self.braces)
             braced = touch or self.engaged
             self.env_tgt = p.brace_factor if touch else (p.engage_factor if self.engaged else 1.0)
+            if self.i == 0:
+                self.env = self.env_tgt                   # a hold that starts already steadied starts so
             self.env += a_env * (self.env_tgt - self.env)
             sway, reo, trem = self._layers(self.i)
             # a person does not turn the screen while the other hand is about to touch it: a re-orientation
@@ -408,7 +410,7 @@ class LiveHold:
                     # ~0.2 s, smoothly) where it has got to - a slow follower let it drift on for ~1 s and carried
                     # the port 4 mm sideways under a cable being plugged in
                     if not getattr(self, "_was_braced", False):
-                        self.reo_tgt = self.reo_now + self.reo_v / (2 * 2 * math.pi * 2.5)
+                        self.reo_tgt = self.reo_now + self.reo_v / (2 * math.pi * 2.5)
                     wr = 2 * math.pi * 2.5
                 self._was_braced = braced
                 self.reo_v = self.reo_v + (wr * wr * (self.reo_tgt - self.reo_now) - 2 * wr * self.reo_v) * dt

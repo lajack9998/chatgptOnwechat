@@ -407,11 +407,18 @@ class Agent:
 
     def __init__(self, hands, brain: Brain, see: Callable[[], Optional[np.ndarray]], habit=None,
                  battery_clock: Optional[Callable[[], float]] = None,
-                 dialog_sense: Optional[Callable[[], Optional[str]]] = None):
+                 dialog_sense: Optional[Callable[[], Optional[str]]] = None,
+                 hour_of_day: Optional[Callable[[], float]] = None):
         """habit: brain.habits.ChargingHabit (when to plug / unplug, decided like a person);
-        battery_clock(): battery time in s; dialog_sense(): text of a system dialog on screen, if any."""
+        battery_clock(): battery time in s; dialog_sense(): text of a system dialog on screen, if any;
+        hour_of_day(): local time in hours (default: the computer's clock when there is no battery clock)."""
         self.hands, self.brain, self.see = hands, brain, see
         self.habit, self.battery_clock, self.dialog_sense = habit, battery_clock, dialog_sense
+        if hour_of_day is None and battery_clock is None:
+            def hour_of_day():
+                lt = time.localtime()
+                return lt.tm_hour + lt.tm_min / 60.0
+        self.hour_of_day = hour_of_day
         self.history: List[Action] = []
         self.log: List[StepLog] = []
         self.battery_seen: List[Tuple[float, float, bool]] = []    # (t, level, charging) as read by the eyes
@@ -439,7 +446,8 @@ class Agent:
             dialog = read_low_battery_dialog(screen) or (last.dialog if last is not None else None)
         t = self.battery_clock() if self.battery_clock else time.time()
         self.battery_seen.append((t, level, charging))
-        what = self.habit.decide(t, level, charging, dialog, day=day, bedtime=bedtime)
+        what = self.habit.decide(t, level, charging, dialog, day=day, bedtime=bedtime,
+                                 hour=self.hour_of_day() if self.hour_of_day else None)
         if what is None:
             return None
         return Action("plug_charger" if what == "plug" else "unplug_charger", thought=self.habit.log[-1])

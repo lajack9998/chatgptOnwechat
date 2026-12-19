@@ -2,7 +2,7 @@
 
     python -m phonehand.panel            # 然后打开 http://127.0.0.1:8765
 
-* 大脑可以接 Claude（Anthropic 接口），也可以接 GPT / DeepSeek / 通义千问 / Kimi 等任何 OpenAI 兼容接口，
+* 大脑可以接 Claude（Anthropic 接口），也可以接 GPT / 通义千问 / Kimi 等任何 OpenAI 兼容接口，
   只要模型能看图（视觉模型）。
 * API Key 只保存在这个进程的内存里，不写入任何文件，面板只监听本机 127.0.0.1。
 * 现在驱动的是仿真里的机器人（sim/e2e.py 的 World：同样的眼睛、手和运动代码）；接上实物后换成真机即可。
@@ -24,7 +24,6 @@ from .brain.agent import Agent, AnthropicMessages, LLMBrain, LLMConfig, OpenAICo
 PRESETS = {   # 名称: (接口, 默认地址, 示例模型名 —— 模型名可以随意改成你账号里有的视觉模型)
     "Claude": ("anthropic", "https://api.anthropic.com", "claude-sonnet-5-5"),
     "GPT (OpenAI)": ("openai", "https://api.openai.com/v1", "gpt-4o"),
-    "DeepSeek": ("openai", "https://api.deepseek.com/v1", "deepseek-chat"),
     "通义千问": ("openai", "https://dashscope.aliyuncs.com/compatible-mode/v1", "qwen-vl-max"),
     "Kimi": ("openai", "https://api.moonshot.cn/v1", "moonshot-v1-8k-vision-preview"),
     "其他 OpenAI 兼容": ("openai", "", ""),

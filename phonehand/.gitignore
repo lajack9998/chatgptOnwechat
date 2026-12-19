@@ -1,1 +1,5 @@
+out/cache/
+__pycache__/
+*.pyc
+out/step/
 out/fleet/

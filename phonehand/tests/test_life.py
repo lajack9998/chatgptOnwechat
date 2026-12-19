@@ -247,17 +247,50 @@ def test_release_of_the_other_hand_makes_no_gyro_spike():
     after the release stays within the free hold's own maximum (a first-order catch-up gave twice that)."""
     import numpy as np
     from phonehand.motion.hold import LiveHold, PhoneIMU
-    peaks = {}
-    for eng in (False, True):
-        h, rel, t = LiveHold(seed=0), [], 0.0
-        while t < 60.0:
-            on = eng and (t % 9.0) < 6.0
-            if h.engaged and not on:
-                rel.append(t)
-            h.engage(on)
-            t += 0.05
-            h.advance(t)
-        w = np.linalg.norm(PhoneIMU().sense(h.poses(), h.fs, np.random.default_rng(0))["gyro_dps"], axis=1)
-        fs = len(w) / 60.0
-        peaks[eng] = (float(w.max()), max([float(w[int(r * fs):int((r + 0.5) * fs)].max()) for r in rel] or [0.0]))
-    assert peaks[True][1] <= peaks[False][0]
+    for seed in (0, 1, 2):
+        peaks = {}
+        for eng in (False, True):
+            h, rel, t = LiveHold(seed=seed), [], 0.0
+            while t < 60.0:
+                on = eng and (t % 9.0) < 6.0
+                if h.engaged and not on:
+                    rel.append(t)
+                h.engage(on)
+                t += 0.05
+                h.advance(t)
+            w = np.linalg.norm(PhoneIMU().sense(h.poses(), h.fs, np.random.default_rng(0))["gyro_dps"], axis=1)
+            fs = len(w) / 60.0
+            peaks[eng] = (float(w.max()),
+                          max([float(w[int(r * fs):int((r + 0.5) * fs)].max()) for r in rel] or [0.0]))
+        assert peaks[True][1] <= peaks[False][0], (seed, peaks)
+
+
+@pytest.mark.slow
+def test_a_head_jammed_short_of_the_dock_is_kept_in_hand():
+    """The seat check reads the servo encoders: an arm stalled 3 deg short of its goal (a jammed head) must not
+    open the pinch - the cable stays in the hand instead of being dropped."""
+    from phonehand.sim.e2e import World
+    w = World(seed=0)
+    assert w.hands.plug_charger().ok
+    w.hands._settle(0.5)
+    real = w.arm.measured_q7
+    w.arm.measured_q7 = lambda: real() + np.r_[0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    rep = w.hands.unplug_charger()
+    w.arm.measured_q7 = real
+    assert not any("dropped" in l for l in w.cable.log)
+    assert "kept in hand" in rep.note or w.hands._cable_in_hand
+    assert w.cable.state == "held"
+
+
+def test_a_night_glance_keeps_the_overnight_charge_and_a_failed_bedtime_plug_is_retried():
+    from phonehand.brain.habits import ChargingHabit
+    h = ChargingHabit(seed=0, overnight_p=1.0)
+    assert h.decide(0.0, 0.5, False, day=0, bedtime=True, hour=23.0) == "plug"
+    assert h.decide(3 * 3600.0, 0.9, True, hour=2.0) is None           # 2 am glance: stays on the cable
+    assert h.decide(8 * 3600.0, 1.0, True, hour=7.5) == "unplug"        # morning pick-up
+    h = ChargingHabit(seed=0, overnight_p=1.0)
+    assert h.decide(0.0, 0.5, False, day=0, bedtime=True, hour=23.0) == "plug"
+    h.on_failed("plug", 0.0)
+    assert h.decide(60.0, 0.5, False, hour=23.0) is None                # waits a few minutes first
+    assert h.decide(1300.0, 0.5, False, hour=23.4) == "plug"            # then plugs in for the night
+    assert h.decide(5 * 3600.0, 0.9, True, hour=4.0) is None
