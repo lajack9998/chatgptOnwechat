@@ -589,7 +589,7 @@
  "battery_clock_h": 43.94,
  "overnight_charges": 1,
  "stray_touches": 0,
- "max_pad_slip_mm": 3.0,
+ "max_pad_slip_mm": 2.64,
  "slid_out_of_pinch": 0,
  "plugs_done": 3,
  "unplugs_done": 2,
