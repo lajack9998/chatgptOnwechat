@@ -285,13 +285,22 @@ class OracleBrain:
     def decide(self, task: str, screen: np.ndarray, history: List[Action]) -> Action:
         if self.gave_up:
             return Action("fail", thought=self.gave_up)
-        # a tap the hand reported as not done is retried only if the screen shows it did nothing: the finger
-        # may have touched the glass more lightly than the fingertip sensor can feel, and the phone took it
-        # (a person looks before tapping the key again)
+        # a tap the hand reported as not done is retried only if it did nothing: the finger may have touched the
+        # glass more lightly than the fingertip sensor can feel, and the phone took it (a person looks before
+        # tapping the key again).  This brain reads the phone's UI ground truth anyway, so it asks the phone
+        # whether the press registered (comparing screen pictures was fooled by the waiting hand's shadow and
+        # took a missed "=" for done); without a phone log it falls back to comparing the screens.
         before, self._before = self._before, None
-        if before is not None and _screen_changed(before, screen):
+        before_log, self._before_log = self._before_log, None
+        if before_log is not None and hasattr(self.phone, "log"):
+            took = any(not str(e).startswith(("charging", "cable", "tap miss"))
+                       for e in self.phone.log[before_log:])
+        else:
+            took = before is not None and _screen_changed(before, screen)
+        if took:
             self.i += 1
             self.retries = max(0, self.retries - 1)
+        self._log_n = len(getattr(self.phone, "log", []))
         self._last_screen = screen
         if self.phone.screen == "home":
             self._home_fails = 0
@@ -346,6 +355,8 @@ class OracleBrain:
     gave_up: Optional[str] = None
     _fail_i: int = -1
     _before: Optional[np.ndarray] = None         # the screen when a failed tap was decided
+    _before_log: Optional[int] = None            # the phone's log length then
+    _log_n: int = 0
     _last_screen: Optional[np.ndarray] = None
     _home_fails: int = 0
 
@@ -371,6 +382,7 @@ class OracleBrain:
                 self.retries += 1
                 if a.action != "swipe":
                     self._before = self._last_screen
+                    self._before_log = self._log_n
             else:
                 self.gave_up = f"{a.action} at ({a.x:.0f}, {a.y:.0f}) failed 3 times: {a.thought}"
 
