@@ -11,13 +11,39 @@ mats = {  # colour -> (rgb, metallic, roughness)
     (38,89,140):  ((0.02,0.02,0.04), 0.1, 0.05),    # screen glass
     (20,20,25):   ((0.05,0.05,0.06), 0.2, 0.3),
 }
-def P(view, zoom, path, size=(2400,1600), focus=None, hide=False):
+def shell():
+    import trimesh as T
+    out=[]
+    def cap(a,b,r):
+        a,b=np.array(a,float),np.array(b,float); h=np.linalg.norm(b-a)
+        m=T.creation.capsule(height=h, radius=r, count=[32,32])
+        z=np.array([0,0,1.]); v=(b-a)/h; ax=np.cross(z,v)
+        R=np.eye(4)
+        if np.linalg.norm(ax)>1e-6: R=T.transformations.rotation_matrix(np.arccos(z@v), ax)
+        m.apply_transform(R); m.apply_translation((a+b)/2); return m
+    def ell(c,r):
+        m=T.creation.icosphere(subdivisions=4); m.apply_scale(r); m.apply_translation(c); return m
+    W=(0.94,0.94,0.95); D=(0.18,0.19,0.22)
+    out.append((ell((0,300,255),(150,85,150)),W))            # chest
+    out.append((ell((0,300,120),(105,70,80)),D))              # waist / hips
+    out.append((ell((0,300,45),(150,100,55)),W))             # pelvis seat
+    out.append((cap((0,250,360),(0,215,410),26),D))          # neck
+    out.append((ell((0,222,455),(74,80,92)),W))              # head
+    out.append((ell((0,168,448),(66,22,30)),(0.03,0.03,0.04)))  # face visor (glass)
+    for sx in (-1,1):
+        out.append((ell((sx*170,290,345),(55,55,52)),W))     # shoulder cap
+        out.append((cap((sx*180,285,330),(sx*330,215,175),36),W))  # upper arm
+        out.append((ell((sx*330,215,170),(44,44,44)),D))     # elbow
+    return out
+
+def P(view, zoom, path, size=(2400,1600), focus=None, hide=False, humanoid=False):
     p = pv.Plotter(off_screen=True, window_size=size, lighting="none")
     p.set_background("#f4f2ee", top="#cfd6df")
     for name, g in sc.dump(concatenate=False) if False else []: pass
     for node in sc.graph.nodes_geometry:
         T, gname = sc.graph[node]
         g = sc.geometry[gname].copy(); g.apply_transform(T)
+        if humanoid and any(k in node for k in ('mast','neck_base')): continue
         if hide:
             b = g.bounds
             if b[0][2] > 280 or (b[1][2]-b[0][2] > 120 and abs(b.mean(0)[0]) < 40): continue
@@ -26,6 +52,9 @@ def P(view, zoom, path, size=(2400,1600), focus=None, hide=False):
         m = pv.wrap(g)
         m = m.compute_normals(split_vertices=True, feature_angle=35)
         p.add_mesh(m, color=rgb, pbr=True, metallic=met, roughness=rough, smooth_shading=True)
+    if humanoid:
+        for m,c in shell():
+            p.add_mesh(pv.wrap(m), color=c, pbr=True, metallic=0.1, roughness=0.35, smooth_shading=True)
     lo, hi = sc.bounds
     floor = pv.Plane(center=((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,-0.5), direction=(0,0,1), i_size=30000, j_size=30000)
     p.add_mesh(floor, color=(0.86,0.84,0.80), pbr=True, roughness=0.9)
@@ -45,5 +74,5 @@ def P(view, zoom, path, size=(2400,1600), focus=None, hide=False):
     p.screenshot(path); p.close()
 import json
 for v in json.loads(sys.argv[3]):
-    P(v["view"], v["zoom"], out + "/" + v["name"], focus=v.get("focus"), hide=v.get("hide", False))
+    P(v["view"], v["zoom"], out + "/" + v["name"], focus=v.get("focus"), hide=v.get("hide", False), humanoid=v.get("humanoid", False))
     print(v["name"], flush=True)
