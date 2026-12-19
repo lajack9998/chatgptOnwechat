@@ -1627,14 +1627,18 @@ class Hands:
             cur = seat + 0.5 * ax                               # where the insertion stroke ended
             if self._lost_head():
                 return self._slipped(rep, pre, seat, ax)
-            if self._magnet_caught(cur, ax):
-                break
-            if self._lost_head():
+            caught = self._magnet_caught(cur, ax)
+            if self._lost_head():                               # the head may slide out as it is pushed home
                 return self._slipped(rep, pre, seat, ax)
+            if caught:
+                break
             cur = cur - self._tug_drawn * ax                    # where the tug test left the head
             # not on: feel for it, sliding the face over the port until the magnet clicks
             hit = self._feel_for_port(cur, seat, ax)
-            if hit is not None and self._magnet_caught(hit, ax):
+            caught = hit is not None and self._magnet_caught(hit, ax)
+            if self._lost_head():
+                return self._slipped(rep, pre, seat, ax)
+            if caught:
                 cur = hit
                 break
             cur = self._head_cur
