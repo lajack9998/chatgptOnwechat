@@ -21,7 +21,7 @@ from typing import Optional
 
 import numpy as np
 
-from .memory import Experience
+from .memory import Experience, library_path
 from .workflow import Workflow, check_expect
 
 
@@ -51,7 +51,7 @@ def run_station(job: dict) -> dict:
     q, sid = job.get("q"), job["station"]
     say = (lambda **e: q.put(dict(sid=sid, t=time.time(), **e))) if q is not None else (lambda **e: None)
     wf = Workflow.from_dict(job["workflow"])
-    exp = Experience(job.get("exp"))
+    exp = Experience(job.get("exp") or library_path(job.get("brain") is not None))
     t0 = time.time()
     result = {"station": sid, "seed": job["seed"], "workflow": wf.name, "steps": [], "ok": False,
               "status": "failed", "verified": None}
@@ -61,6 +61,7 @@ def run_station(job: dict) -> dict:
         phone = getattr(world, "phone", None)            # a real station has no way to read this
         start = {str(v): getattr(phone, str(v), None) for k, v in wf.expect.items() if k == "toggled"}
         say(type="img", img=_thumb(world.see()))
+        pending = []                                      # experience is written once the result is known
         for i, step in enumerate(wf.steps):
             hint = exp.hints(wf.name, step.text)
             task = f"岗位目标：{wf.goal}\n当前步骤（第 {i + 1}/{len(wf.steps)} 步）：{step.text}\n" \
@@ -81,11 +82,11 @@ def run_station(job: dict) -> dict:
                     img=_thumb(world.see()))
                 if a.action in ("done", "fail"):
                     ok = a.action == "done"
-                    brain_down = a.action == "fail" and "unusable brain replies" in (a.thought or "")
                     break
-            # brain outages are not the step's fault: they do not count in the shared experience
-            exp.record(wf.name, step.text, None if brain_down else ok, acts, station=sid)
+            brain_down = brain_down or bool(getattr(agent, "gave_up_on_brain", False))
             result["steps"].append({"step": step.text, "ok": ok, "actions": acts})
+            # brain outages are not the step's fault: they do not count in the shared experience
+            pending.append((step.text, None if brain_down else ok, acts))
             if brain_down:
                 result["status"], result["error"] = "error", "大模型没有可用的回复（连不上或回复格式不对）"
                 say(type="end", ok=False, status="error", msg=f"第 {i + 1} 步：大模型没有可用的回复")
@@ -96,6 +97,12 @@ def run_station(job: dict) -> dict:
         else:
             v = check_expect(wf.expect, phone, start)
             result["verified"] = v
+            if v is False and pending:
+                # the brain said every step was done but the phone shows otherwise: the steps' own "done" are not
+                # lessons to pass on - the last one (where the result is made) is recorded as failed
+                t_, _, acts_ = pending[-1]
+                pending[-1] = (t_, False, acts_)
+                result["steps"][-1]["ok"] = False
             if v is False:
                 result["status"] = "failed"
                 say(type="end", ok=False, status="failed", msg=f"大脑说做完了，但核对结果不对（应为 {wf.expect}）")
@@ -104,6 +111,8 @@ def run_station(job: dict) -> dict:
                 result["status"] = "verified" if v else "reported"
                 say(type="end", ok=True, status=result["status"],
                     msg="流程全部完成，结果已核对" if v else "流程全部完成（大脑报告，未核对）")
+        for t_, ok_, acts_ in pending:
+            exp.record(wf.name, t_, ok_, acts_, station=sid)
     except Exception as e:                                # noqa: BLE001 - reported per station
         result["status"], result["error"] = "error", f"{e}"
         say(type="end", ok=False, status="error", msg=f"出错：{e}")

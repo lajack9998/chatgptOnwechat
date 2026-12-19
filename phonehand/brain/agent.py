@@ -423,6 +423,7 @@ class Agent:
         self.log: List[StepLog] = []
         self.battery_seen: List[Tuple[float, float, bool]] = []    # (t, level, charging) as read by the eyes
         self.bad_replies = 0                                         # consecutive unusable brain replies
+        self.gave_up_on_brain = False      # set by the agent itself (not by anything the brain wrote)
 
     def _habit_action(self, screen: np.ndarray, bedtime: bool = False, day: int = 0) -> Optional[Action]:
         """Charging decided like a person: from what the eyes see on the current screen (status bar battery
@@ -512,6 +513,7 @@ class Agent:
             why = a.thought if a.action in ("invalid", "error") else f"invalid action rejected: {a.raw[:120]}"
             if self.bad_replies >= self.MAX_BAD_REPLIES:
                 a = Action("fail", thought=f"{self.bad_replies} unusable brain replies in a row; last: {why}")
+                self.gave_up_on_brain = True
             else:
                 a = Action("wait", thought=why)     # nothing is done; the brain is asked again
         else:

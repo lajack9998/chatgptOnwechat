@@ -19,7 +19,8 @@ from multiprocessing import Manager, Pool
 from typing import Dict, List, Optional
 
 from ..localweb import LocalHandler
-from .memory import OUT, Experience
+from ..localweb import with_deadline
+from .memory import OUT, Experience, library_path
 from .station import run_station
 from .workflow import HERE, Workflow, library
 
@@ -41,6 +42,7 @@ class Fleet:
         self.brain: Optional[dict] = None
         self.brain_name = "仿真演示大脑（不用大模型）"
         self.brain_preset = "仿真演示大脑（不用大模型）"
+        self.run_brain = ""
         self.summary: dict = {}
         self.lock = threading.Lock()
         self.echo = False                       # headless: print progress as it happens
@@ -70,10 +72,11 @@ class Fleet:
         t0 = time.time()
         run_dir = os.path.join(OUT, time.strftime("run_%Y%m%d_%H%M%S"))
         os.makedirs(run_dir, exist_ok=True)
-        self.say(f"开始：「{wf.name}」× {n} 个工位，大脑：{self.brain_name}")
+        brain, self.run_brain = self.brain, self.brain_name          # the run keeps the brain it started with
+        self.say(f"开始：「{wf.name}」× {n} 个工位，大脑：{self.run_brain}")
         mgr = Manager()
         q = mgr.Queue()
-        jobs = [dict(station=sid, seed=i, workflow=wf.to_dict(), brain=self.brain, q=q)
+        jobs = [dict(station=sid, seed=i, workflow=wf.to_dict(), brain=brain, q=q)
                 for i, sid in enumerate(self.st)]
         stop = threading.Event()
         st = self.st                              # this run's board: a late event never lands on the next run's
@@ -91,6 +94,8 @@ class Fleet:
                     s["status"] = "进行中"
                 elif e["type"] == "step":
                     s["i"], s["step"] = e["i"] + 1, e["msg"]
+                    if self.echo:
+                        print(time.strftime("%H:%M:%S ") + f"{e['sid']}：第 {e['i'] + 1}/{e['n']} 步 {e['msg']}", flush=True)
                 elif e["type"] == "end":
                     s["status"] = {"verified": "完成", "reported": "完成", "error": "出错"}.get(
                         e.get("status"), "完成" if e["ok"] else "失败")
@@ -126,7 +131,7 @@ class Fleet:
         count["not_run"] = n - len(results)
         self.summary = {"workflow": wf.name, "stations": n, "count": count,
                         "ok": count["verified"] + count["reported"], "finished": final,
-                        "minutes": round((time.time() - t0) / 60, 1), "brain": self.brain_name,
+                        "minutes": round((time.time() - t0) / 60, 1), "brain": self.run_brain,
                         "report": os.path.relpath(os.path.join(run_dir, "report.json"), os.path.dirname(OUT)),
                         "note": "verified = 核对了手机真实状态；reported = 只有大脑自己说完成；error = 大模型或程序问题"}
         tmp = os.path.join(run_dir, "report.json.tmp")
@@ -158,7 +163,7 @@ button{margin-top:9px;padding:8px 14px;border:0;border-radius:7px;background:#25
 <label>或者自己写（每行一步）</label><textarea id="wft" rows="4" placeholder="打开计算器&#10;按 C 清零&#10;依次按 1、2、+、7、="></textarea>
 <label>工位数量</label><input id="n" type="number" value="8" min="1" max="500">
 <button onclick="go()">下发到所有工位</button></div>
-<div class="card"><b>经验库</b>（所有工位共享，越用越熟）<div id="exp"></div></div></div>
+<div class="card"><b>经验库</b>（所有工位共享，越用越熟；演示大脑和大模型大脑各用一份）<div id="exp"></div></div></div>
 <div style="flex:1"><div class="card sum" id="sum">还没有开始</div><div id="grid"></div><div class="card" style="margin-top:12px"><div id="log"></div></div></div></main>
 <script>const P=__PRESETS__;const W=__WORKFLOWS__;
 const esc=v=>String(v??'').replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -166,7 +171,7 @@ const B64=/^[A-Za-z0-9+\\/=]*$/;const ST=['排队','进行中','完成','失败'
 for(const k in P)p.add(new Option(k,k));p.onchange=()=>{const v=P[p.value];base.value=v[1];model.value=v[2]};p.onchange();
 W.forEach((w,i)=>wf.add(new Option(w.name+'（'+w.steps.length+' 步）',i)));let first=true;
 async function post(u,d){return (await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})).json()}
-async function conn(){const r=await post('/brain',{name:p.value,kind:P[p.value][0],base:base.value,model:model.value,key:key.value});cs.textContent=r.ok?'✅ '+r.msg:'❌ '+r.error}
+async function conn(){const r=await post('/brain',{name:p.value,kind:P[p.value][0],base:base.value,model:model.value,key:key.value});if(r.ok)key.value='';cs.textContent=r.ok?'✅ '+r.msg:'❌ '+r.error}
 async function go(){const r=await post('/run',{wf:+wf.value,text:wft.value,n:+n.value});if(!r.ok)alert(r.error)}
 async function tick(){const r=await (await fetch('/state')).json();
  if(first){first=false;if(r.preset in P){p.value=r.preset;p.onchange()}if(r.problems.length)alert('有流程文件读不了：\\n'+r.problems.join('\\n'))}
@@ -175,7 +180,7 @@ async function tick(){const r=await (await fetch('/state')).json();
  grid.innerHTML=ks.map(k=>{const x=s[k];const stc=ST.includes(x.status)?x.status:'';const w=x.n?Math.round(100*(+x.i||0)/(+x.n)):0;
   return `<div class="st"><b>${esc(k)}</b> <span class="b ${stc}">${esc(x.status)}</span><div class="bar"><i style="width:${w}%"></i></div>${x.img&&B64.test(x.img)?'<img src="data:image/png;base64,'+x.img+'">':''}<div>第 ${+x.i||0}/${+x.n||0} 步：${esc(x.step)}</div><div style="color:#555">${esc(x.msg)}</div></div>`}).join('');
  log.textContent=r.log.join('\\n');log.scrollTop=1e9;
- exp.innerHTML=Object.entries(r.exp).map(([k,e])=>{const g=Array.isArray(e.good)?e.good:[],t=Array.isArray(e.tips)?e.tips:[];
+ exp.innerHTML=Object.entries(r.exp).filter(([k,e])=>e&&typeof e==='object').map(([k,e])=>{const g=Array.isArray(e.good)?e.good:[],t=Array.isArray(e.tips)?e.tips:[];
   return `<p><b>${esc(k)}</b><br>成功 ${+e.ok||0}/${+e.runs||0}　${g.length?'做法：'+g.map(esc).join(' → '):''}${t.length?'<br>注意：'+t.map(esc).join('；'):''}</p>`}).join('')||'（还没有经验）'}
 setInterval(tick,1500);tick()</script></html>"""
 
@@ -185,19 +190,22 @@ class H(LocalHandler):
         if path == "/":
             page = PAGE.replace("__PRESETS__", json.dumps(PRESETS, ensure_ascii=False)) \
                        .replace("__WORKFLOWS__", json.dumps([w.to_dict() for w in library()], ensure_ascii=False)
-                                .replace("</", "<\\/"))
+                                .replace("<", "\\u003c"))
             self.send(200, page.encode(), "text/html; charset=utf-8")
         elif path == "/state":
             problems: List[str] = []
             library(problems)
             self.json({"st": F.st, "log": F.log, "brain": F.brain_name, "preset": F.brain_preset,
-                       "summary": F.summary, "exp": Experience().all(), "problems": problems})
+                       "summary": F.summary, "exp": Experience(library_path(F.brain is not None)).all(),
+                       "problems": problems})
         else:
             self.send(404, b"")
 
     def post(self, path, d):
         if path == "/brain":
-            name = str(d.get("name") or "")
+            if F.running:
+                raise ValueError("这一轮还在跑，结束后再换大脑")
+            name = str(d.get("name") or "")[:60]
             kind, base, model, key = (str(d.get(k) or "").strip() for k in ("kind", "base", "model", "key"))
             if kind == "demo":
                 F.brain, F.brain_name, F.brain_preset = None, name or "仿真演示大脑", name
@@ -212,7 +220,8 @@ class H(LocalHandler):
             import numpy as np
             c = LLMConfig(kind, model, key, base.rstrip("/"), timeout_s=20.0)   # a dead host fails in ~1 min
             prov = AnthropicMessages(c) if c.provider == "anthropic" else OpenAICompatible(c)
-            reply = prov.complete("Reply with the single word OK.", [], "Say OK.", np.full((64, 32, 3), 255, np.uint8))
+            reply = with_deadline(lambda: prov.complete("Reply with the single word OK.", [], "Say OK.",
+                                                        np.full((64, 32, 3), 255, np.uint8)), 75.0, "连接测试")
             F.brain = {"kind": kind, "model": model, "key": key, "base": base}
             F.brain_name, F.brain_preset = f"{name} / {model}", name
             self.json({"ok": True, "msg": f"已连接（回复：{' '.join(reply.split())[:30]}）"})

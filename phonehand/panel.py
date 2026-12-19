@@ -19,7 +19,7 @@ from typing import Optional
 
 import numpy as np
 
-from .localweb import LocalHandler
+from .localweb import LocalHandler, with_deadline
 from .brain.agent import Agent, AnthropicMessages, LLMBrain, LLMConfig, OpenAICompatible
 
 PRESETS = {   # 名称: (接口, 默认地址, 示例模型名 —— 模型名可以随意改成你账号里有的视觉模型)
@@ -95,7 +95,8 @@ class Robot:
             raise ValueError("接口地址要以 https:// 开头")
         cfg = LLMConfig(kind, model, key, base.rstrip("/"), timeout_s=20.0)   # a dead host fails in ~1 min, not 3
         prov = AnthropicMessages(cfg) if kind == "anthropic" else OpenAICompatible(cfg)
-        reply = prov.complete("Reply with the single word OK.", [], "Say OK.", np.full((64, 32, 3), 255, np.uint8))
+        reply = with_deadline(lambda: prov.complete("Reply with the single word OK.", [], "Say OK.",
+                                                    np.full((64, 32, 3), 255, np.uint8)), 75.0, "连接测试")
         cfg.timeout_s = 60.0
         self.provider, self.model = prov, model
         self.say(f"大脑已连接：{model}（回复：{reply.strip()[:40]}）")
@@ -150,7 +151,7 @@ img{max-height:560px;border-radius:10px;border:1px solid #ddd}.tip{font-size:12p
 <script>const P=__PRESETS__;const s=document.getElementById('p');for(const k in P){s.add(new Option(k,k))}
 s.onchange=()=>{const v=P[s.value];base.value=v[1];model.value=v[2]};s.onchange();
 async function post(u,d){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});return r.json()}
-async function conn(){cs.textContent='连接中…';const r=await post('/connect',{kind:P[s.value][0],base:base.value,model:model.value,key:key.value});cs.textContent=r.ok?'✅ 已连接':'❌ '+r.error}
+async function conn(){cs.textContent='连接中…';const r=await post('/connect',{kind:P[s.value][0],base:base.value,model:model.value,key:key.value});if(r.ok)key.value='';cs.textContent=r.ok?'✅ 已连接（Key 已交给本机程序，输入框已清空）':'❌ '+r.error}
 async function go(){const r=await post('/task',{text:task.value});if(!r.ok)alert(r.error)}
 setInterval(async()=>{const r=await (await fetch('/state')).json();log.textContent=r.log.join('\\n');log.scrollTop=1e9;eye.src='/eye.png?'+r.n},1000)</script></html>"""
 
@@ -158,7 +159,7 @@ setInterval(async()=>{const r=await (await fetch('/state')).json();log.textConte
 class H(LocalHandler):
     def get(self, path):
         if path == "/":
-            self.send(200, PAGE.replace("__PRESETS__", json.dumps(PRESETS, ensure_ascii=False)).encode(),
+            self.send(200, PAGE.replace("__PRESETS__", json.dumps(PRESETS, ensure_ascii=False).replace("<", "\\u003c")).encode(),
                       "text/html; charset=utf-8")
         elif path.startswith("/eye.png"):
             if R.eye:

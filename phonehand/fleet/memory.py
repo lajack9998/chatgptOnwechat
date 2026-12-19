@@ -47,17 +47,32 @@ def _locked(path: str):
             pass
         import msvcrt                              # Windows: the stations are separate processes too
         lk.seek(0)
-        for _ in range(600):
+        for k in range(600):
             try:
                 msvcrt.locking(lk.fileno(), msvcrt.LK_LOCK, 1)
                 break
             except OSError:
+                if k == 599:
+                    raise TimeoutError(f"experience library is locked: {path}") from None
                 time.sleep(0.05)
         try:
             yield
         finally:
             lk.seek(0)
             msvcrt.locking(lk.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def _int(v) -> int:
+    try:
+        return max(0, int(v))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _entry(v: dict) -> dict:
+    lst = lambda x: [_clean(s) for s in x][:10] if isinstance(x, list) else []      # noqa: E731
+    return {"runs": _int(v.get("runs")), "ok": _int(v.get("ok")), "good": lst(v.get("good")),
+            "tips": lst(v.get("tips"))[-MAX_TIPS:], "updated": _clean(v.get("updated"), 40)}
 
 
 def _replace(tmp: str, path: str) -> None:
@@ -72,9 +87,15 @@ def _replace(tmp: str, path: str) -> None:
             time.sleep(0.05)
 
 
+def library_path(llm: bool) -> str:
+    """The demo brain (follows the workflow's built-in plan) and LLM brains keep separate libraries: what the demo
+    did is no lesson for a model that has to find the buttons itself."""
+    return os.path.join(OUT, "experience.json" if llm else "experience_demo.json")
+
+
 class Experience:
     def __init__(self, path: Optional[str] = None):
-        self.path = path or os.path.join(OUT, "experience.json")
+        self.path = path or library_path(True)
 
     def _read(self) -> Dict[str, dict]:
         for k in range(20):
@@ -83,10 +104,13 @@ class Experience:
             try:
                 with open(self.path, encoding="utf-8") as f:
                     db = json.load(f)
-                return db if isinstance(db, dict) else {}
+                if not isinstance(db, dict):
+                    return {}
+                # entries of the wrong shape (edited by hand, an old version) are mended, not fatal
+                return {str(k): _entry(v) for k, v in db.items() if isinstance(v, dict)}
             except PermissionError:               # Windows: being replaced this very moment
                 time.sleep(0.05)
-            except (ValueError, UnicodeDecodeError):
+            except (ValueError, UnicodeDecodeError, RecursionError):
                 # a damaged file must not stop every station: set it aside (kept for a look) and start afresh
                 bad = self.path + time.strftime(".damaged_%Y%m%d_%H%M%S")
                 try:
@@ -120,9 +144,8 @@ class Experience:
         with _locked(self.path):
             db = self._read()
             e = db.setdefault(self.key(workflow, step), {"runs": 0, "ok": 0, "good": [], "tips": [], "updated": ""})
-            e["runs"] = int(e.get("runs", 0)) + 1
-            e["ok"] = int(e.get("ok", 0)) + int(bool(ok))
-            e.setdefault("tips", [])
+            e["runs"] += 1
+            e["ok"] += int(bool(ok))
             for a in actions:
                 if not a.get("ok") and a.get("note"):
                     tip = f"「{_act(a)}」时出现过：{_clean(a['note'])}"

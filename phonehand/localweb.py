@@ -9,14 +9,40 @@ answers.  Every request is therefore checked here:
 * a browser-sent Origin, if any, must be that same address (cross-site requests are refused);
 * a POST must be Content-Type: application/json (a cross-site page cannot send that without a CORS
   preflight, which these servers never approve) and at most 1 MB;
-* pages are served with a Content-Security-Policy that lets them talk to their own server only, so even
-  injected markup could not send anything (an API key, a screenshot) elsewhere.
+* pages are served with a Content-Security-Policy: scripts may only fetch from their own server, images
+  only come from it or inline.  This is defence in depth, not a guarantee: the pages need inline script, so
+  injected markup with an inline handler could still navigate away carrying data.  The real protection
+  against injection is that the pages show every server-supplied text as plain text (escaped), and the
+  API key field is cleared once the key has been accepted.
 """
 from __future__ import annotations
 
 import json
+import threading
 from http.server import BaseHTTPRequestHandler
-from typing import Optional
+from typing import Callable, Optional, TypeVar
+
+T = TypeVar("T")
+
+
+def with_deadline(fn: Callable[[], T], seconds: float, what: str = "请求") -> T:
+    """Run fn with an overall time limit (a socket timeout limits each read only: a server that drips one byte
+    every few seconds would otherwise hold the page at "连接中…" for ever)."""
+    box: dict = {}
+
+    def run():
+        try:
+            box["v"] = fn()
+        except BaseException as e:                               # noqa: BLE001 - re-raised below
+            box["e"] = e
+    th = threading.Thread(target=run, daemon=True)
+    th.start()
+    th.join(seconds)
+    if th.is_alive():
+        raise TimeoutError(f"{what}超过 {seconds:.0f} 秒没有完成")
+    if "e" in box:
+        raise box["e"]
+    return box["v"]
 
 CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; "
        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -47,7 +73,11 @@ class LocalHandler(BaseHTTPRequestHandler):
             return "foreign Origin"
         site = self.headers.get("Sec-Fetch-Site")
         if site is not None and site not in ("same-origin", "none"):
-            return "cross-site request"
+            # following a link to the page itself is fine (it changes nothing; framing is refused by the CSP)
+            nav = (self.command == "GET" and self.path == "/" and self.headers.get("Sec-Fetch-Mode") == "navigate"
+                   and self.headers.get("Sec-Fetch-Dest") == "document")
+            if not nav:
+                return "cross-site request"
         return None
 
     def read_json(self) -> dict:
@@ -62,7 +92,7 @@ class LocalHandler(BaseHTTPRequestHandler):
             raise BadRequest("request too large")
         try:
             d = json.loads(self.rfile.read(n) or b"{}")
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             raise BadRequest("request body is not valid JSON") from None
         if not isinstance(d, dict):
             raise BadRequest("request body must be a JSON object")
@@ -88,13 +118,14 @@ class LocalHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         why = self._allowed()
         if why:
-            return self.send(403, why.encode(), "text/plain; charset=utf-8")
+            return self.send(403, f"拒绝：只接受本机这个页面自己的请求（{why}）。请在地址栏直接打开 http://127.0.0.1:{self.server.server_address[1]}/".encode(),
+                             "text/plain; charset=utf-8")
         self.get(self.path)
 
     def do_POST(self):
         why = self._allowed()
         if why:
-            return self.send(403, why.encode(), "text/plain; charset=utf-8")
+            return self.send(403, f"拒绝：只接受本机这个页面自己的请求（{why}）".encode(), "text/plain; charset=utf-8")
         try:
             d = self.read_json()
         except BadRequest as e:
