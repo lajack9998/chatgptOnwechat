@@ -1046,7 +1046,7 @@
    4.0
   ],
   "mass_g_est": 1.8,
-  "settings": "0.16 mm layers, 4 walls, 30% gyroid",
+  "settings": "0.16 mm layers, 4 walls, 100% infill",
   "orient": "upside down vs the model (no overhangs that way)",
   "files": {
    "common": "stl/common/pushrod_horn.stl"

@@ -1,13 +1,14 @@
 """1:1 工程图：每个打印件一张 A3 图纸（第三角投影），从 STEP 精确模型计算隐藏线 -> out/drawings_1to1.pdf
 
     python -m phonehand.cad.drawings_1to1            # 全部零件（4 进程并行，约几分钟）
-    python -m phonehand.cad.drawings_1to1 capstan    # 只出某几个零件
+    python -m phonehand.cad.drawings_1to1 capstan --out capstan.pdf    # 只出某几个零件（必须另给 --out）
+    python -m phonehand.cad.drawings_1to1 --root phonehand/out/desk    # 桌面双臂版（out/desk/step + parts.json）
 
 每张图：主视图 / 俯视图 / 右视图（可见线实线、隐藏线虚线，按真实比例），轴测图（示意，不按比例），
 外形尺寸，孔表（每个孔的编号、直径、深度、相对该视图基准角的坐标），标题栏（名称、材料、数量、质量、
 比例、打印设置），以及一根 100 mm 校验比例尺。能放下的零件都是 1:1；放不下的按 1:2（图上写明）。
 打印时选“实际大小 / 100%”，不要选“适合页面”，打印后用比例尺量一下是否正好 100 mm。
-左手零件是右手零件的镜像，不单独出图（图上注明）。
+左手镜像件不单独出图（图上注明“另有左手镜像件”）；单独设计的左手件（如 roll_wedge_left）有自己的图。
 """
 from __future__ import annotations
 
@@ -27,6 +28,8 @@ from matplotlib.backends.backend_pdf import PdfPages
 import numpy as np
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out")
+# --root picks another build folder (e.g. out/desk); the pool workers read it from the environment
+OUT = os.environ.get("PHONEHAND_DRAW_ROOT") or OUT
 PAPER = (420.0, 297.0)                 # A3 landscape, mm
 STRIP = 138.0                          # right-hand column: iso view, hole table, title block
 MARGIN = 10.0
@@ -55,15 +58,24 @@ _TOK = [("forearm_cover_front", "前臂外壳（前）"), ("forearm_cover_rear",
         ("neck_base", "颈部底座"), ("neck_yoke", "颈部叉架"), ("eye_housing_front", "眼睛外壳（前）"),
         ("eye_housing_back", "眼睛外壳（后）"), ("phone_bumper", "手机防滑保护壳"), ("charger_dock", "充电线座"),
         ("charger_sleeve", "磁吸线头套"), ("capstan", "肌腱绞盘"), ("pushrod_horn", "推杆舵盘"),
-        ("sheath_stop_bar", "护套挡条"), ("abd_servo_strap", "外展舵机压条")]
+        ("sheath_stop_bar", "护套挡条"), ("abd_servo_strap", "外展舵机压条"),
+        # desk edition (phonehand/desk)
+        ("desk_base_foot", "底座脚（J1 舵机座）"), ("desk_shoulder_lid", "肩塔后盖"), ("desk_shoulder", "肩塔转台（J2 舵机座）"),
+        ("desk_upper_arm_lid", "大臂底盖"), ("desk_upper_arm", "大臂（J3 舵机座）"), ("desk_forearm_lid", "小臂底盖"),
+        ("desk_forearm", "小臂（J4 舵机座）"), ("desk_wrist_lid", "手腕底盖"), ("desk_wrist", "手腕（J5 舵机座）"),
+        ("desk_joint_cap", "关节圆盖（深色）"), ("desk_clamp_rail", "手机夹主体"), ("desk_clamp_jaw", "手机夹爪"),
+        ("desk_clamp_pad", "手机夹软垫"), ("desk_tool_body", "工具座（手指 + 小夹爪）"), ("desk_finger", "触屏手指"),
+        ("desk_grip_jaw", "小夹爪指"), ("desk_grip_pinion", "小夹爪齿轮"), ("desk_dock", "充电线座（竖直）"),
+        ("desk_mast_base", "眼睛立杆底座"), ("desk_mast_head", "眼睛立杆顶座")]
 _FINGER = {"index": "食指", "middle": "中指", "ring": "无名指", "little": "小指", "thumb": "拇指"}
 _SEG = {"proximal": "近节", "middle": "中节", "distal": "远节", "nail": "指甲", "pad": "指腹软垫", "yoke": "掌指关节叉座"}
 
 
 def cn_name(name: str) -> str:
+    side = "（左臂）" if name.endswith("_left") else "（右臂）" if name.endswith("_r") else ""
     for k, v in _TOK:
         if name.startswith(k):
-            return v
+            return v + side
     f, _, seg = name.partition("_")
     if f in _FINGER and seg in _SEG:
         return _FINGER[f] + _SEG[seg]
@@ -420,7 +432,7 @@ def cover(pdf: PdfPages, items: List[Tuple[str, dict]], scales: Dict[str, str]) 
     ax.set_ylim(0, PAPER[1])
     ax.axis("off")
     ax.add_patch(plt.Rectangle((MARGIN, MARGIN), PAPER[0] - 2 * MARGIN, PAPER[1] - 2 * MARGIN, fill=False, lw=2))
-    ax.text(20, 280, "PhoneHand 打印件 1:1 工程图", fontsize=22, weight="bold", va="top")
+    ax.text(20, 280, "PhoneHand 打印件 1:1 工程图" + ("（桌面双臂版）" if os.path.basename(os.path.normpath(OUT)) == "desk" else ""), fontsize=22, weight="bold", va="top")
     ax.text(20, 266, "每个打印件一张 A3（第三角投影）。打印请选“实际大小 / 100%”，并用每页左下角的 100 mm 比例尺核对。"
             "标“另有左手镜像件”的零件，左手件为镜像（切片软件里镜像，或用 out/stl/left/）；单独出图的左手件（如 roll_wedge_left）不是镜像。尺寸以 out/step/*.step 为准。", fontsize=8.5, va="top", wrap=True)
     cols = 3
@@ -441,6 +453,12 @@ def main(only: Optional[List[str]] = None, out: Optional[str] = None) -> str:
     # every printed part in the BOM; "<name>_left" STEP files of chiral parts are mirrors and get no sheet of their
     # own, but distinct left-hand parts (e.g. roll_wedge_left, stand_column_left) are parts.json entries of their own
     names = sorted(n for n in steps if n in parts)
+    want = list(only) if only else list(parts)
+    missing = sorted(n for n in want if n not in steps)
+    if missing:
+        # a stale or partial out/step must not give a PDF that silently lacks sheets
+        raise SystemExit(f"no STEP file for: {', '.join(missing)} - run the build (python -m phonehand.cad.build"
+                         f" or python -m phonehand.desk.build) first")
     if only:
         names = [n for n in names if n in only]
     with Pool(min(4, os.cpu_count() or 1), maxtasksperchild=4) as pool:
@@ -470,8 +488,13 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="1:1 engineering drawings (A3, third-angle) for every printed part "
                                              "-> out/drawings_1to1.pdf (needs out/step: run `python -m phonehand.cad.build` first)")
     ap.add_argument("parts", nargs="*", help="only these parts (names as in out/parts.json)")
-    ap.add_argument("--out", help="output PDF (default out/drawings_1to1.pdf)")
+    ap.add_argument("--out", help="output PDF (default <root>/drawings_1to1.pdf)")
+    ap.add_argument("--root", help="build folder with step/ and parts.json (default phonehand/out; the desk "
+                                   "edition is phonehand/out/desk)")
     a = ap.parse_args()
+    if a.root:
+        os.environ["PHONEHAND_DRAW_ROOT"] = os.path.abspath(a.root)
+        OUT = os.path.abspath(a.root)
     if not os.path.isdir(os.path.join(OUT, "step")):
         ap.error("out/step/ is missing: run `python -m phonehand.cad.build` first")
     known = set(json.load(open(os.path.join(OUT, "parts.json"))))

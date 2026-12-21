@@ -108,7 +108,7 @@ def part_defs() -> List[PartDef]:
         PartDef("forearm_deck", A.forearm_deck, "PETG", 1, "arm", True, orient="plate down, sheath-stop bars up",
                 fill=0.6, settings="0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)"),
         PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn recess up (flat top down)", fill=0.9),
-        PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, orient="upside down vs the model (no overhangs that way)", fill=1.0),
+        PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, settings="0.16 mm layers, 4 walls, 100% infill", orient="upside down vs the model (no overhangs that way)", fill=1.0),
         # both arms hang from identical powered 2-DOF shoulders (the holding arm is not on a fixed stand)
         PartDef("stand_base", A.stand_base, "PETG", 2, "shoulders", False, fill=0.35),
         PartDef("stand_column_left", lambda: A.stand_column(LEFT_COLUMN_H), "PETG", 1, "shoulders", False, fill=0.5),

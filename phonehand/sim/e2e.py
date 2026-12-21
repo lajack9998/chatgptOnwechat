@@ -320,7 +320,9 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
             record(agent, a)
         world.phone.idle(((wake - hour()) % 24.0) * 3600.0)     # asleep
         min_level = min(min_level, bat.level)
+        n0 = sum(1 for e in world.arm.touches if e[0] == "down")
         a = agent.check_habit(day=day + 1)                       # morning pick-up
+        strays += sum(1 for e in world.arm.touches if e[0] == "down") - n0
         if a is not None:
             record(agent, a)
         if verbose:

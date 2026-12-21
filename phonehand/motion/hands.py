@@ -42,7 +42,7 @@ def _engaged(method):
         if getattr(self, "_cable_in_hand", False):
             # the cable is still between the fingers (its dock was out of reach last time): put it away first
             if not self._put_away(TapReport((0.0, 0.0))):
-                return TapReport((0.0, 0.0), ok=False, note="the cable is still in the hand (dock unreachable)")
+                return TapReport((0.0, 0.0), ok=False, note="the cable is still in the hand (not put back in the dock)")
             self._finish_pinch()
         f = getattr(self.robot, "engage", None)
         if f is None or getattr(self, "_engaged_now", False):
@@ -1814,7 +1814,7 @@ class Hands:
         self._head_off = None
         if not self._put_away(rep):
             rep.ok = False
-            rep.note = (rep.note + "; " if rep.note else "") + "the cable is still in the hand (dock unreachable)"
+            rep.note = (rep.note + "; " if rep.note else "") + "the cable is still in the hand (not put back in the dock)"
             return rep
         self._finish_pinch()
         return rep
@@ -1843,7 +1843,7 @@ class Hands:
         if self._put_away(TapReport(rep.target_mm)):
             self._finish_pinch()
         else:
-            rep.note += "; the cable is still in the hand (dock unreachable)"
+            rep.note += "; the cable is still in the hand (not put back in the dock)"
         return rep
 
     def _put_away(self, rep: TapReport) -> bool:
