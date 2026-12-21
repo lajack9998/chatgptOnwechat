@@ -6,6 +6,12 @@
 `text` 是给大模型大脑看的步骤说明；`sim_plan` 只给“仿真演示大脑”用（不用大模型时，它按界面元素名逐个点），
 真机 + 大模型时不需要。
 
+一步也可以是一个命令，而不是一句话（手直接做，不问大模型）：
+    {"do": "charge"}                 现在插上充电线（手去捏线头、插到手机上）
+    {"do": "stop_charging"}          现在拔掉充电线，放回线座
+    {"do": "wait", "minutes": 30}    等 30 分钟（仿真里手机的时间和电量直接往前走）
+    {"do": "home"}                   回到桌面
+
 `expect`（可选）：流程做完后要核对的结果，不信大脑的一面之词。仿真工位直接读手机的真实状态：
     {"calc_display": "19"}            计算器显示 19
     {"sent": ["Bob", "hi"]}           给 Bob 发出了 hi
@@ -22,11 +28,17 @@ from typing import Dict, List, Optional
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workflows")
 
 
+COMMANDS = ("charge", "stop_charging", "wait", "home")
+_CN = {"charge": "插上充电线", "stop_charging": "拔掉充电线", "wait": "等待", "home": "回到桌面"}
+
+
 @dataclass
 class Step:
     text: str
     sim_plan: List[str] = field(default_factory=list)
     max_actions: int = 12
+    do: str = ""                       # a command step (COMMANDS) instead of a sentence for the brain
+    minutes: float = 0.0               # for "wait"
 
 
 @dataclass
@@ -45,7 +57,15 @@ class Workflow:
             raise ValueError(f"流程「{d['name']}」要有非空的 steps 列表")
         steps = []
         for s in raw:
-            if isinstance(s, dict):
+            if isinstance(s, dict) and str(s.get("do") or "").strip():
+                do = str(s["do"]).strip()
+                if do not in COMMANDS:
+                    raise ValueError(f"流程「{d['name']}」里的命令 {do!r} 不认识（可用：{', '.join(COMMANDS)}）")
+                mins = float(s.get("minutes", 0) or 0)
+                if not (0 <= mins <= 24 * 60):
+                    raise ValueError(f"流程「{d['name']}」里的等待时间要在 0 到 1440 分钟之间")
+                steps.append(Step(str(s.get("text") or (_CN[do] + (f" {mins:g} 分钟" if do == "wait" else ""))), do=do, minutes=mins))
+            elif isinstance(s, dict):
                 if not str(s.get("text") or "").strip():
                     raise ValueError(f"流程「{d['name']}」里有一步没有 text")
                 steps.append(Step(str(s["text"]), [str(x) for x in s.get("sim_plan", [])],

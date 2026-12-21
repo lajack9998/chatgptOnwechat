@@ -23,6 +23,7 @@ import numpy as np
 
 from .memory import Experience, library_path
 from .workflow import Workflow, check_expect
+from ..skills import Recorder, SkillBrain, SkillLibrary, successful_pairs
 
 
 def _thumb(img: Optional[np.ndarray], w: int = 170) -> str:
@@ -45,7 +46,8 @@ def make_brain(cfg: Optional[dict], world, step):
 
 
 def run_station(job: dict) -> dict:
-    """job: station (name), seed, workflow (dict), brain (provider dict or None), exp (experience path), q (queue)."""
+    """job: station (name), seed, workflow (dict), brain (provider dict or None), exp (experience path), q (queue),
+    skills (folder of the skill library, or None: no skills)."""
     from ..brain.agent import Agent
     from ..sim.e2e import World
     q, sid = job.get("q"), job["station"]
@@ -62,11 +64,30 @@ def run_station(job: dict) -> dict:
         start = {str(v): getattr(phone, str(v), None) for k, v in wf.expect.items() if k == "toggled"}
         say(type="img", img=_thumb(world.see()))
         pending = []                                      # experience is written once the result is known
+        lib = SkillLibrary(job["skills"]) if job.get("skills") else None
+        learned = []                                      # (key, pairs, end screen, replayed skill?) to store after verification
         for i, step in enumerate(wf.steps):
+            if step.do:
+                from ..api import PhoneRobot
+                say(type="step", i=i, n=len(wf.steps), msg=step.text)
+                r = PhoneRobot(world.hands, world.see, world=world).command(step.do, step.minutes)
+                result["steps"].append({"step": step.text, "ok": r.ok, "actions": [dict(action=step.do, target="", ok=r.ok,
+                                        note="; ".join(r.notes)[:120], thought="")], "via": "command"})
+                say(type="action", msg=f"{'✓' if r.ok else '✗'} {step.do}" + (f" [{'; '.join(r.notes)}]" if r.notes else ""),
+                    img=_thumb(world.see()))
+                if not r.ok:
+                    say(type="end", ok=False, status="failed", msg=f"第 {i + 1} 步没完成：{step.text}")
+                    break
+                continue
             hint = exp.hints(wf.name, step.text)
             task = f"岗位目标：{wf.goal}\n当前步骤（第 {i + 1}/{len(wf.steps)} 步）：{step.text}\n" \
                    f"只完成当前这一步，完成后回复 done。" + (f"\n{hint}" if hint else "")
-            agent = Agent(world.hands, make_brain(job.get("brain"), world, step), world.see)
+            key = SkillLibrary.key(wf.name, step.text)
+            sk = lib.get(key) if lib is not None else None
+            teacher = make_brain(job.get("brain"), world, step)
+            sb = SkillBrain(sk, teacher) if sk is not None else None
+            rec = Recorder(sb if sb is not None else teacher)
+            agent = Agent(world.hands, rec, world.see)
             say(type="step", i=i, n=len(wf.steps), msg=step.text)
             ok, brain_down, acts = False, False, []
             for _ in range(step.max_actions):
@@ -84,7 +105,12 @@ def run_station(job: dict) -> dict:
                     ok = a.action == "done"
                     break
             brain_down = brain_down or bool(getattr(agent, "gave_up_on_brain", False))
-            result["steps"].append({"step": step.text, "ok": ok, "actions": acts})
+            via = "llm" if sb is None else ("skill+llm" if sb.teacher_calls else "skill")
+            result["steps"].append({"step": step.text, "ok": ok, "actions": acts, "via": via,
+                                    "teacher_calls": len(rec.pairs) if sb is None else sb.teacher_calls})
+            if lib is not None:
+                pairs, end = successful_pairs(rec, agent.log)
+                learned.append((key, pairs, end, sb, ok))
             # brain outages are not the step's fault: they do not count in the shared experience
             pending.append((step.text, None if brain_down else ok, acts))
             if brain_down:
@@ -113,6 +139,14 @@ def run_station(job: dict) -> dict:
                     msg="流程全部完成，结果已核对" if v else "流程全部完成（大脑报告，未核对）")
         for t_, ok_, acts_ in pending:
             exp.record(wf.name, t_, ok_, acts_, station=sid)
+        # skills: learned only from a workflow that ended well (verified, or reported when there is nothing to
+        # check); a replayed skill's success / failure is booked either way
+        good = result["status"] in ("verified", "reported")
+        for key, pairs, end, sb, ok_ in learned:
+            if sb is not None:
+                lib.result(key, bool(ok_) and good, sb.teacher_calls, sb.replayed)
+            if good and ok_ and (sb is None or sb.diverged):
+                lib.learn(key, pairs, end)
     except Exception as e:                                # noqa: BLE001 - reported per station
         result["status"], result["error"] = "error", f"{e}"
         say(type="end", ok=False, status="error", msg=f"出错：{e}")

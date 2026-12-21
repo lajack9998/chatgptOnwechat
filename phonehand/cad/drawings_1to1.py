@@ -65,7 +65,7 @@ _TOK = [("forearm_cover_front", "前臂外壳（前）"), ("forearm_cover_rear",
         ("desk_forearm", "小臂（J4 舵机座）"), ("desk_wrist_lid", "手腕底盖"), ("desk_wrist", "手腕（J5 舵机座）"),
         ("desk_joint_cap", "关节圆盖（深色）"), ("desk_clamp_rail", "手机夹主体"), ("desk_clamp_jaw", "手机夹爪"),
         ("desk_clamp_pad", "手机夹软垫"), ("desk_tool_body", "工具座（手指 + 小夹爪）"), ("desk_finger", "触屏手指"),
-        ("desk_grip_jaw", "小夹爪指"), ("desk_grip_pinion", "小夹爪齿轮"), ("desk_dock", "充电线座（竖直）"),
+        ("desk_grip_jaw", "小夹爪指"), ("desk_grip_pinion", "小夹爪齿轮"), ("desk_dock", "充电线座（竖直）"), ("desk_riser", "操作臂垫高座"), ("desk_sleeve", "磁吸线头夹片（桌面版）"),
         ("desk_mast_base", "眼睛立杆底座"), ("desk_mast_head", "眼睛立杆顶座")]
 _FINGER = {"index": "食指", "middle": "中指", "ring": "无名指", "little": "小指", "thumb": "拇指"}
 _SEG = {"proximal": "近节", "middle": "中节", "distal": "远节", "nail": "指甲", "pad": "指腹软垫", "yoke": "掌指关节叉座"}
@@ -432,9 +432,12 @@ def cover(pdf: PdfPages, items: List[Tuple[str, dict]], scales: Dict[str, str]) 
     ax.set_ylim(0, PAPER[1])
     ax.axis("off")
     ax.add_patch(plt.Rectangle((MARGIN, MARGIN), PAPER[0] - 2 * MARGIN, PAPER[1] - 2 * MARGIN, fill=False, lw=2))
-    ax.text(20, 280, "PhoneHand 打印件 1:1 工程图" + ("（桌面双臂版）" if os.path.basename(os.path.normpath(OUT)) == "desk" else ""), fontsize=22, weight="bold", va="top")
-    ax.text(20, 266, "每个打印件一张 A3（第三角投影）。打印请选“实际大小 / 100%”，并用每页左下角的 100 mm 比例尺核对。"
-            "标“另有左手镜像件”的零件，左手件为镜像（切片软件里镜像，或用 out/stl/left/）；单独出图的左手件（如 roll_wedge_left）不是镜像。尺寸以 out/step/*.step 为准。", fontsize=8.5, va="top", wrap=True)
+    desk = os.path.basename(os.path.normpath(OUT)) == "desk"
+    ax.text(20, 280, "PhoneHand 打印件 1:1 工程图" + ("（桌面双臂版）" if desk else ""), fontsize=22, weight="bold", va="top")
+    note = ("每个打印件一张 A3（第三角投影）。打印请选“实际大小 / 100%”，并用每页左下角的 100 mm 比例尺核对。"
+            + ("两只臂的零件相同，数量见 out/desk/BOM.csv；底板（激光切割）见 out/desk/base_plate.dxf。尺寸以 out/desk/step/*.step 为准。" if desk else
+               "标“另有左手镜像件”的零件，左手件为镜像（切片软件里镜像，或用 out/stl/left/）；单独出图的左手件（如 roll_wedge_left）不是镜像。尺寸以 out/step/*.step 为准。"))
+    ax.text(20, 266, note, fontsize=8.5, va="top", wrap=True)
     cols = 3
     per = (len(items) + cols - 1) // cols
     for i, (name, info) in enumerate(items):

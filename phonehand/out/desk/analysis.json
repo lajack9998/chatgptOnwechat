@@ -1,0 +1,132 @@
+{
+ "servo_rated_Nm": 0.981,
+ "servo_stall_Nm": 2.943,
+ "joint_range_deg": {
+  "J2": {
+   "holder": [
+    -7,
+    187
+   ],
+   "operator": [
+    -7,
+    187
+   ]
+  },
+  "J3": {
+   "holder": [
+    -154,
+    154
+   ],
+   "operator": [
+    -154,
+    154
+   ]
+  },
+  "J4": {
+   "holder": [
+    -93,
+    97
+   ],
+   "operator": [
+    -93,
+    97
+   ]
+  }
+ },
+ "joint_limits_used_deg": {
+  "J1": [
+   -150,
+   150
+  ],
+  "J2": [
+   -5,
+   185
+  ],
+  "J3": [
+   -152,
+   152
+  ],
+  "J4": [
+   -91,
+   95
+  ],
+  "J5": [
+   -180,
+   180
+  ]
+ },
+ "hold": {
+  "q_deg": [
+   -0.0,
+   92.3,
+   -141.3,
+   78.9,
+   0.0
+  ],
+  "ok": true,
+  "torque_Nm_J2_J4": [
+   0.581,
+   0.608,
+   0.215
+  ],
+  "torque_vs_rated": 0.62
+ },
+ "tap_grid": {
+  "points": 45,
+  "unreachable": [],
+  "tilt_max_deg": 6.1,
+  "tilt_mean_deg": 3.2,
+  "torque_max_Nm": 0.536,
+  "collisions_at_corners_and_centre": []
+ },
+ "cable": {
+  "plug_pre": {
+   "ok": true,
+   "why": "",
+   "tilt_deg": 0.0,
+   "q_deg": [
+    0.0,
+    65.1,
+    -145.3,
+    50.2,
+    -180.0
+   ]
+  },
+  "plug_seated": {
+   "ok": true,
+   "why": "",
+   "tilt_deg": 0.0,
+   "q_deg": [
+    0.0,
+    72.5,
+    -144.0,
+    41.5,
+    -180.0
+   ]
+  },
+  "dock_pick": {
+   "ok": true,
+   "why": "",
+   "tilt_deg": 0.0,
+   "q_deg": [
+    32.3,
+    66.6,
+    -141.7,
+    75.1,
+    0.0
+   ]
+  },
+  "collisions_head_12mm_out": [],
+  "collisions_head_seated": [],
+  "collisions_dock_pick": []
+ },
+ "eyes": {
+  "rays": 90,
+  "blocked": 0,
+  "view_angle_from_normal_deg": [
+   10.5,
+   33.5
+  ],
+  "distance_mm": 436.0
+ }
+}

@@ -76,7 +76,8 @@ class Fleet:
         self.say(f"开始：「{wf.name}」× {n} 个工位，大脑：{self.run_brain}")
         mgr = Manager()
         q = mgr.Queue()
-        jobs = [dict(station=sid, seed=i, workflow=wf.to_dict(), brain=brain, q=q)
+        skills = os.path.join(OUT, "skills" if brain is not None else "skills_demo")   # learned skills, per brain kind
+        jobs = [dict(station=sid, seed=i, workflow=wf.to_dict(), brain=brain, q=q, skills=skills)
                 for i, sid in enumerate(self.st)]
         stop = threading.Event()
         st = self.st                              # this run's board: a late event never lands on the next run's

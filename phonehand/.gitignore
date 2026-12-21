@@ -3,3 +3,5 @@ __pycache__/
 *.pyc
 out/step/
 out/fleet/
+out/desk/step/
+out/skills/
