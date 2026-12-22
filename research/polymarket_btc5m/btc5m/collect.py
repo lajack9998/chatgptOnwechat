@@ -118,7 +118,7 @@ async def trades(a):
     """按随机顺序抓 15 分钟区块（1 个 15m 市场 + 其中 3 个 5m 市场），随时可中断/续抓。"""
     os.makedirs(f"{a.data}/trades", exist_ok=True)
     m = pd.read_parquet(f"{a.data}/meta.parquet")
-    m = m[m.up.notna()]
+    m = m[m.up.notna() & m.dur.isin([int(x) for x in a.durs.split(",")])]
     blocks = {k: g[["t0", "dur", "cond", "up_index"]].values.tolist() for k, g in m.groupby(m.t0 // 900 * 900)}
     done = {int(b) for f in os.listdir(f"{a.data}/trades")
             for b in pd.read_parquet(f"{a.data}/trades/{f}", columns=["block"]).block.unique()}
@@ -221,6 +221,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("cmd", choices=["meta", "binance", "trades", "wallets"])
     p.add_argument("--data", required=True); p.add_argument("--asset", default="btc")
+    p.add_argument("--durs", default="300,900", help="trades 要抓的市场期限（秒）")
     p.add_argument("--start", default="2026-08-14"); p.add_argument("--end", default="2026-12-21")
     p.add_argument("--minutes", type=float, default=60); p.add_argument("--rate", type=float, default=22)
     a = p.parse_args()
