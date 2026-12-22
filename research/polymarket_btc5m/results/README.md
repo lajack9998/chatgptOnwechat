@@ -61,3 +61,10 @@ python -m btc5m.run --data DATA --out OUT --round 1 --module hypotheses --open-t
 PM_FEE=0.01 python -m btc5m.run --data PARENT --out OUT --round 4 --module round_4 --open-test   # PARENT 下有 eth/ sol/ xrp/
 python -m pytest -q tests
 ```
+
+## 模拟交易（2026-12-22 起，不下真单）
+观察对象是上面“最接近的一个”，规则与模型已冻结在 `btc5m/paper.py` 和 `frozen/`，重建后与账本逐笔一致。
+- 每天补齐前一个完整 UTC 日，逐笔记入 `paper.csv`，日志在 `paper_days.csv`。
+- 本金按 1,000 美元模拟，1/4 凯利，单笔不超过权益的 2% 且不超过 20 美元。
+- **事先写定的判定：** 满 28 天若每股净利 ≤ 0 就淘汰；满 56 天单侧 p < 0.05 才算有效，否则淘汰。中途不调参、不提前宣布成功。
+- 历史数字（训练段 +3.0 分、验证段 +4.6 分）是从 189 个假设里挑出来的，会高估真实表现，不能当作预期收益。

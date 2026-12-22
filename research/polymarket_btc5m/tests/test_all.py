@@ -163,3 +163,14 @@ def test_pooled_assets_do_not_collapse():
     P = pool([d, d])
     r = simulate(P, lambda D: (np.ones(6), "take", np.full(6, .6)))
     assert len(r) == 4 and r.asset.tolist() == [0, 0, 1, 1]
+
+
+def test_paper_bankroll_caps_stake():
+    """单笔不超过 20 美元；同场次共用开场权益。"""
+    import subprocess, sys, os
+    code = ("import numpy as np, pandas as pd; from btc5m import paper as P;"
+            "t=pd.DataFrame(dict(t0=[900,900],side=[1,-1],p=[.9,.1],cost=[.5,.5],pay=[1.,0.],pnl=[.5,-.5]));"
+            "e,m,_=P.bankroll(t); assert abs(e-1000)<1e-9, e;"
+            "e,m,_=P.bankroll(t[:1]); assert abs(e-1020)<1e-9, e")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    subprocess.run([sys.executable, "-c", code], check=True, cwd=root)

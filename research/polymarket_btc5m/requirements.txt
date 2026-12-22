@@ -4,4 +4,4 @@ scipy
 pyarrow
 aiohttp
 pytest
-scikit-learn
+scikit-learn==1.10.0
