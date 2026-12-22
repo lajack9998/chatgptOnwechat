@@ -72,11 +72,11 @@
   "torque_vs_rated": 0.62
  },
  "hand": {
-  "mass_g": 131.8,
+  "mass_g": 131.5,
   "com_flange_mm": [
    53.7,
    12.2,
-   -12.7
+   -12.8
   ],
   "tap_point_flange_mm": [
    174.0,
@@ -120,6 +120,10 @@
    "pinch": [],
    "open": [],
    "rest": []
+  },
+  "screw_access_blocked": {
+   "rest": [],
+   "pinch": []
   }
  },
  "tap_grid": {
@@ -127,7 +131,7 @@
   "unreachable": [],
   "tilt_max_deg": 0.0,
   "tilt_mean_deg": 0.0,
-  "torque_max_Nm": 0.61,
+  "torque_max_Nm": 0.609,
   "collisions": []
  },
  "holder_envelope": {

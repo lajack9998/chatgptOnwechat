@@ -8,6 +8,7 @@
 * `out/BOM.csv`：每个零件的材料、数量、层高、壁数、填充、摆放方向和支撑建议。**以 BOM.csv 为准**，下文只是概括。
 * `out/drawings_1to1.pdf`：**每个打印件一张 A3 工程图**（1:1，第三角投影，孔表，标题栏），打印选“实际大小 / 100%”，用每页的 100 mm 比例尺核对。由 `python -m phonehand.cad.drawings_1to1` 从 STEP 生成。
 * `out/drawings.pdf`：旧版外形尺寸图（概要）。
+* **桌面版**的零件在 `out/desk/stl/`（`python -m phonehand.desk.build` 生成），每个零件的材料、层高、填充和摆放方向见 `out/desk/BOM.csv`，1:1 图纸是 `out/desk/drawings_1to1.pdf`；装配顺序见 [DESK.md](DESK.md)。
 
 打印机按 256 × 256 × 256 mm 成型空间设计（Bambu Lab P1S / X1C 一类），所有零件都能放下。0.4 mm 喷嘴。
 

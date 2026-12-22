@@ -255,6 +255,49 @@ def hand_self_check(pose: str) -> List[Tuple[str, str, float]]:
     return bad
 
 
+DRIVER_R = 1.5          # screwdriver shaft for M2 (PH0 / 1.5 mm hex key in a 3 mm shaft), mm
+DRIVER_L = 80.0
+
+
+def screw_sites_palm() -> List[Tuple[str, np.ndarray, np.ndarray]]:
+    """Every screw driven with the hand assembled (palm frame): (name, head seat point, direction the driver
+    comes from).  The hub's 4 horn screws go in before the palm is on, so they are not listed."""
+    from . import hand_cad as HC
+    out = []
+    for (x, y) in HC.screw_sites():
+        if (x, y) in HC.SCREWS_FROM_DORSAL:
+            out.append((f"shell({x:.0f},{y:.0f}) from dorsal", np.array([x, y, HC.SPLIT_Z + 3.0]), np.array([0, 0, 1.0])))
+        else:
+            out.append((f"shell({x:.0f},{y:.0f}) from palmar", np.array([x, y, HC.SPLIT_Z - 3.0]), np.array([0, 0, -1.0])))
+    for a in HC.HUB_SCREW_ANGLES:
+        u = HC._hub_dir(a)
+        out.append((f"hub radial {a:.0f} deg", np.array([HC._hub_axis_x(), 0, 0]) + (HC.BOSS_R - 2.2) * u, u))
+    return out
+
+
+def screw_access(pose: str = "rest") -> List[Tuple[str, str, float]]:
+    """Driver reach to every screw of the assembled hand: a DRIVER_R shaft from the head seat out along the
+    screw axis for DRIVER_L must not touch any part (the counterbores are 4.2 mm, the shaft 3 mm).  Returns the
+    blocked screws with the part in the way and the distance from the seat where it is hit."""
+    items = [x for x in Bd.hand_items(np.eye(4), pose) if x.name != "tendon"]
+    Pm = next(x.T for x in items if x.name == "palm_dorsal")
+    cm = trimesh.collision.CollisionManager()
+    for k, it in enumerate(items):
+        m = it.mesh.copy()
+        m.apply_transform(it.T)
+        cm.add_object(f"{it.name}#{k}", m)
+    bad = []
+    for name, p, u in screw_sites_palm():
+        pw = (Pm @ np.r_[p, 1.0])[:3]
+        uw = Pm[:3, :3] @ u
+        a = pw + 0.6 * uw
+        cyl = trimesh.creation.cylinder(radius=DRIVER_R, segment=[a, a + DRIVER_L * uw], sections=24)
+        hit, names = cm.in_collision_single(cyl, return_names=True)
+        if hit:
+            bad.append((name, sorted(n.split("#")[0] for n in names)[0], round(float(len(names)), 0)))
+    return bad
+
+
 RESIDUAL_AT_PEEL = 0.30   # magnet pull left with the head tipped PEEL_DEG about its face edge (far edge 3.4 mm off,
                           # mean gap ~1.7 mm on an 8 mm disc magnet): an estimate - measure it on the built cable
 
@@ -359,7 +402,8 @@ def main() -> dict:
                    "pinch_point_flange_mm": [round(float(v), 1) for v in Bd.pinch_frame()[:3, 3]],
                    "pinch_gap_mm": round(Bd.pinch_gap(), 2), "pinch_force": pinch_force(),
                    "servo_travel_deg": {k: [round(v[0], 1), round(v[1], 1)] for k, v in Bd.HD.servo_travel().items()},
-                   "self_collisions": {ps: hand_self_check(ps) for ps in ("tap", "pinch", "open", "rest")}}
+                   "self_collisions": {ps: hand_self_check(ps) for ps in ("tap", "pinch", "open", "rest")},
+                   "screw_access_blocked": {ps: screw_access(ps) for ps in ("rest", "pinch")}}
     pts, fails, tilts, torques, coll = [], [], [], [], []
     static_tap = [x for x in Bd.desk_items("rest") if x.group != "operator"]
     for i in np.linspace(-sw / 2 + 4, sw / 2 - 4, 5):

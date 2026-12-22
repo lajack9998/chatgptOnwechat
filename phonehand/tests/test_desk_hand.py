@@ -78,3 +78,18 @@ def test_unplug_by_peeling():
     u = An.unplug_check(Tp)
     assert u["ok"], u
     assert An.desk_collisions(Bd.desk_items("peel", head_out=0.5)) == []
+
+
+@pytest.mark.slow
+def test_palm_screws_reachable_with_a_driver():
+    """Every shell screw and hub radial screw has a straight 80 mm screwdriver path (desk/analysis.screw_access)."""
+    from phonehand.desk import analysis as DA
+    for pose in ("rest", "pinch"):
+        assert DA.screw_access(pose) == [], pose
+
+
+@pytest.mark.slow
+def test_hand_parts_do_not_collide():
+    from phonehand.desk import analysis as DA
+    for pose in ("tap", "pinch", "open", "rest"):
+        assert DA.hand_self_check(pose) == [], pose

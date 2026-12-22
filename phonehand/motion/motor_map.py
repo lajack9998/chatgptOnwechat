@@ -160,15 +160,16 @@ def _disk_path(key: tuple) -> str:
 
 
 def _inputs_digest() -> str:
-    """Digest of everything the map is computed from besides the key's numbers: the kinematics, scene, params
-    and this module's source, and the pad surface the contact is taken on (model/pad_surface.npz) - so a
-    model change can never reuse a stale map from out/cache (once a contact-point change did)."""
+    """Digest of everything the map is computed from besides the key's numbers: the kinematics, scene, params,
+    the left hand's clearance points (model/charger.left_hand_points) and this module's source, and the pad
+    surface the contact is taken on (model/pad_surface.npz) - so a model change can never reuse a stale map
+    from out/cache (once a contact-point change did)."""
     import hashlib
     import os
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     h = hashlib.sha1()
     for rel in ("model/kinematics.py", "model/scene.py", "model/params.py", "model/pad_surface.npz",
-                "motion/motor_map.py", "cad_geometry.py"):
+                "model/charger.py", "motion/motor_map.py", "cad_geometry.py"):
         with open(os.path.join(root, rel), "rb") as f:
             h.update(f.read())
     return h.hexdigest()[:16]

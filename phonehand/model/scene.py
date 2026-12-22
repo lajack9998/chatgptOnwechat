@@ -391,19 +391,26 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     return out
 
 
-# how far the pad's lowest point toward the edge (kinematics.pad_contact) presses into the edge surface, mm:
-# 0.5 mm of the 1.8 mm silicone pad (analysis.checks workcell_contact_checks)
-GRIP_PRECOMP: Dict[str, float] = {}
+# The grip (GRIP in model/params.py places the phone in the hand): the phone's back lies on the palm skin,
+# its near long edge (-u, in its TPU bumper) against the thumb's root, and the index, middle and ring
+# fingertips curl round the far edge (+u) and press it back toward the thumb root - a real three-sided hold,
+# checked on the assembled meshes (analysis.checks grip_contacts_from_meshes / grip_checks).
+# How far the pad's lowest point toward the edge (kinematics.pad_contact) presses into the edge surface, mm
+# (default 0.5 of the 1.8 mm silicone pad): the index curls ~75 deg, where its distal shell is flush with the
+# pad, so it presses only 0.3 mm (the shell then rests on the TPU bumper, not on the phone)
+GRIP_PRECOMP: Dict[str, float] = {"index": 0.3}
 # contact height across the edge thickness (+ toward the glass), mm
 GRIP_DEPTH: Dict[str, float] = {}
-GRIP_MAX_NORMAL = {"little": 65.0}
+# largest angle between a pad's normal and the edge normal (the pad-contact model covers tilts up to ~105 deg)
+GRIP_MAX_NORMAL = {"index": 75.0, "middle": 100.0, "ring": 100.0}
+# mm the contact may move across the edge face from its target (staying 1.5 mm off both faces): the curled
+# fingers meet the edge at whatever height they reach
+GRIP_SLIDE_T: Dict[str, Tuple[float, float]] = {"index": (-3.0, 2.5), "middle": (-3.0, 2.5), "ring": (-3.0, 2.5)}
 # fingers that do not grip the edge, at a fixed pose: the little finger is too short to reach the far edge
-# with its pad (with the contact on the true pad surface its pad stays >= 3.6 mm off it while the middle
-# phalanx is already inside the phone); a scan of its flexion found only nearly straight poses clear of the
-# phone, so it lies along the phone's back - pad just touching, rigid parts 1.5 mm clear - as many people's
-# little finger does under a phone.  It carries no load in the grip statics.
-GRIP_REST = {"little": (0.0, 10.0, 10.0)}
-GRIP_SLIDE_T: Dict[str, Tuple[float, float]] = {}   # mm the contact may move across the edge face from its target
+# with its pad (it stays >= 3.6 mm off it while its middle phalanx is already inside the phone), and with the
+# phone lying in the palm a scan of its flexion (10 deg steps) found no pose with the pad on the back and the
+# rigid parts clear: it hangs just behind the phone (rigid parts 1.4 mm, pad 2.1 mm off) and holds nothing.
+GRIP_REST = {"little": (0.0, -10.0, 60.0)}
 
 
 def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
@@ -413,7 +420,7 @@ def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
         if name in GRIP_REST:
             q = np.array(GRIP_REST[name], float)
             r = IKResult(q, 0.0, 0.0, True)
-            r.contact = hk.pad_world(HandPose(wrist=sc.left_wrist), name, q, toward=-n)[0]
+            r.contact = hk.pad_world(HandPose(wrist=sc.left_wrist), name, q, toward=sc.screen_normal())[0]   # onto the back
             r.bearing = False
             res[name] = r
             continue

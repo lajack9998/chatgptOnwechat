@@ -490,7 +490,7 @@ def precision_checks() -> List[dict]:
         dq[i] += dth
         play += float(np.linalg.norm(fk.pad(dq)[0] - p0))
     res.append(item("precision/open_loop_tip_play", play <= 4.0, round(play, 2), "<= 4 mm open loop",
-                    "closed by visual servoing (fingertip fiducial + capacitive/FSR contact)"))
+                    "closed by visual servoing (fingertip fiducial + magnetic-skin touch)"))
     # resolution
     step = 360.0 / P.STS3215.steps_per_rev
     res_mm = 0.0
@@ -522,6 +522,60 @@ def precision_checks() -> List[dict]:
 
 
 # =============================================================================== 6. workcell contacts
+GRIP_TOUCH_TOL = 0.15     # a hand surface within this of the phone/bumper (or pressed into it) is in contact, mm
+
+
+def grip_contacts_from_meshes():
+    """Where the left hand really touches the phone in the assembled workcell (cad.build.workcell): per digit /
+    palm / thenar, the mean point of the surface samples within GRIP_TOUCH_TOL of the phone + bumper (or inside
+    it) and the mean force direction on the phone (minus the phone surface's outward normal there), both in the
+    phone frame.  The statics use only these contacts, so a support that is drawn but not touching counts for
+    nothing."""
+    import manifold3d as mf
+    from ..cad import build as B
+    from ..model import scene as SC
+
+    def man(m):
+        return mf.Manifold(mf.Mesh(vert_properties=np.asarray(m.vertices, np.float32),
+                                   tri_verts=np.asarray(m.faces, np.uint32)))
+    sc = SC.build_scene()
+    Pinv = np.linalg.inv(sc.phone_world())
+    items = B.workcell()
+    phone = [it for it in items if it.name in ("phone", "phone_bumper")]
+    u = (man(phone[0].mesh) + man(phone[1].mesh)).to_mesh()
+    U = trimesh.Trimesh(np.asarray(u.vert_properties)[:, :3], np.asarray(u.tri_verts))
+    pq = trimesh.proximity.ProximityQuery(U)
+    lo, hi = U.bounds
+    groups: Dict[str, list] = {}
+    for it in items:
+        if it.group != "hand":
+            continue
+        m = it.mesh
+        pts = np.vstack([m.vertices, trimesh.sample.sample_surface(m, 4000, seed=0)[0]])
+        pts = pts[np.all((pts > lo - 1.0) & (pts < hi + 1.0), axis=1)]
+        if not len(pts):
+            continue
+        sd = np.concatenate([pq.signed_distance(c) for c in np.array_split(pts, max(1, len(pts) // 500))])
+        t = sd >= -GRIP_TOUCH_TOL
+        if not t.any():
+            continue
+        cp, _, tri = pq.on_surface(pts[t])
+        nrm = U.face_normals[tri]
+        name = it.name
+        key = ("thenar" if name == "thenar_cover" else "palm" if name.startswith(("palm", "wrist", "sheath"))
+               else name.split("_")[0])
+        g = groups.setdefault(key, [[], [], [], 0.0])
+        g[0].append(pts[t]); g[1].append(nrm); g[2].append(name); g[3] = max(g[3], float(sd.max()))
+    out = []
+    for key, (P_, N_, names, depth) in groups.items():
+        p = np.vstack(P_).mean(0)
+        n = -np.vstack(N_).mean(0)
+        n /= np.linalg.norm(n)
+        out.append({"part": key, "p": apply(Pinv, p), "n": Pinv[:3, :3] @ n, "pieces": sorted(set(names)),
+                    "depth_mm": round(depth, 2)})
+    return out
+
+
 def grip_checks() -> List[dict]:
     """Left-hand holding grip: contact geometry vs the bumpered phone, and friction-cone statics (LP)."""
     from scipy.optimize import linprog
@@ -541,17 +595,18 @@ def grip_checks() -> List[dict]:
     Pinv = np.linalg.inv(Ph)
     Wp, Hp, Tp = P.PHONE.body
     bw = P.BUMPER_WALL
-    # contacts in the phone frame: the bearing fingertip pads on the +u edge pushing -u; middle phalanges /
-    # palm skin under the back (normal +z); the thenar eminence on the -u edge (normal +u).
-    contacts = []
-    for k, r in bearing.items():
-        p = apply(Pinv, r.contact)
-        contacts.append((p, np.array([-1.0, 0, 0])))
-    nf = len(bearing)
-    for v in (-35.0, 0.0, 35.0):
-        contacts.append((np.array([Wp / 2 - 12, v, -Tp - 0.6]), np.array([0, 0, 1.0])))
-    contacts.append((np.array([-Wp / 2 - bw, -20.0, -Tp / 2]), np.array([1.0, 0, 0])))
-    contacts.append((np.array([-Wp / 2 - bw, 25.0, -Tp / 2]), np.array([1.0, 0, 0])))
+    # contacts in the phone frame, as measured on the assembled meshes: the gripping fingers (actuated: their
+    # normal force is what the LP minimises) first, then the passive supports (palm / phalanges under the back,
+    # the thenar on the far edge, resting digits)
+    found = grip_contacts_from_meshes()
+    act = [c for c in found if c["part"] in bearing]
+    pas = [c for c in found if c["part"] not in bearing]
+    contacts = [(c["p"], c["n"]) for c in act + pas]
+    nf = len(act)
+    res.append(item("grip/contacts_found", len(act) == len(bearing) and len(pas) >= 1,
+                    {c["part"]: {"n": np.round(c["n"], 2).tolist(), "depth_mm": c["depth_mm"]} for c in act + pas},
+                    "every gripping finger and at least one passive support touch the phone in the workcell meshes",
+                    f"within {GRIP_TOUCH_TOL} mm; force direction = into the phone (phone frame)"))
     g_world = np.array([0, 0, -1.0])
     g = Pinv[:3, :3] @ g_world
     m = (P.PHONE.mass + 25.0) / 1000
@@ -622,7 +677,8 @@ def workcell_contact_checks() -> List[dict]:
     pm = man(phone[0].mesh) + man(phone[1].mesh)
     u = pm.to_mesh()
     U = trimesh.Trimesh(np.asarray(u.vert_properties)[:, :3], np.asarray(u.tri_verts))
-    worst_body, worst_pad = ("", 0.0), ("", 0.0)
+    B_ = phone[0].mesh
+    worst_body, worst_pad, worst_rigid_bumper = ("", 0.0), ("", 0.0), ("", 0.0)
     for it in items:
         if it.group != "hand":
             continue
@@ -639,15 +695,23 @@ def workcell_contact_checks() -> List[dict]:
         pts = pts[np.all((pts > lo - 0.5) & (pts < hi + 0.5), axis=1)]
         if not len(pts):
             continue
-        d = max(float(np.max(trimesh.proximity.signed_distance(U, c))) for c in np.array_split(pts, max(1, len(pts) // 500)))
+        chunks = np.array_split(pts, max(1, len(pts) // 500))
+        d = max(float(np.max(trimesh.proximity.signed_distance(U, c))) for c in chunks)
         if it.name.endswith("_pad"):
             if d > worst_pad[1]:
                 worst_pad = (it.name, d)
-        elif d > worst_body[1]:
-            worst_body = (it.name, d)
+            continue
+        db = max(float(np.max(trimesh.proximity.signed_distance(B_, c))) for c in chunks)
+        if db > worst_body[1]:
+            worst_body = (it.name, db)
+        if d > worst_rigid_bumper[1]:
+            worst_rigid_bumper = (it.name, d)
     res = [item("workcell/hand_body_into_phone", worst_body[1] <= 0.2, round(worst_body[1], 2),
-                "<= 0.2 mm penetration depth (rigid parts never inside the phone/bumper; mesh tolerance)",
+                "<= 0.2 mm penetration depth into the phone itself (rigid parts never inside it; mesh tolerance)",
                 worst_body[0]),
+           item("workcell/rigid_into_bumper", worst_rigid_bumper[1] <= 0.5, round(worst_rigid_bumper[1], 2),
+                "<= 0.5 mm: a rigid part may press the 1.2 mm TPU bumper wall (it is what the bumper is for)",
+                worst_rigid_bumper[0]),
            item("workcell/pad_compression_depth", worst_pad[1] <= 1.0, round(worst_pad[1], 2),
                 f"<= 1.0 mm (cast silicone pad, {PAD_T:g} mm thick: a light grip compresses it 0.3-1 mm)", worst_pad[0])]
     return res

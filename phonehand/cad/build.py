@@ -469,7 +469,7 @@ def renders(items: List[Placed]):
     render(near, os.path.join(img, "hands_phone.png"), view=(90, 52), zoom=1.45, size=(1800, 1200),
            title="Hands on the phone (left: holding grip, right: index tapping)")
     render(near, os.path.join(img, "hands_phone_side.png"), view=(160, 20), zoom=1.45, size=(1800, 1200),
-           title="Side view: thumb over the glass, fingers wrapping the edge")
+           title="Side view: phone lying in the left palm, fingers wrapping the far edge")
     render(full, os.path.join(img, "workcell_back.png"), view=(-120, 35), zoom=1.2, size=(1800, 1200))
 
 
@@ -491,7 +491,7 @@ def finger_detail():
     render(items, os.path.join(img, "index_exploded.png"), view=(-70, 35), zoom=1.2, size=(1800, 900),
            title="Index finger exploded: yoke | proximal | middle | distal + magnetic-skin pad + fiducial nail")
     render(items, os.path.join(img, "index_exploded_palmar.png"), view=(-70, -40), zoom=1.2, size=(1800, 900),
-           title="Palmar side: tendon grooves, crimp counterbores, FSR pocket")
+           title="Palmar side: tendon grooves, crimp counterbores, skin-sensor board pocket")
 
 
 def export_glb(items: List[Placed]):

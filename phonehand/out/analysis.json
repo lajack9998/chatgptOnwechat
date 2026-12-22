@@ -26,12 +26,12 @@
    "FAIL": 0
   },
   "grip": {
-   "PASS": 5,
+   "PASS": 6,
    "WARN": 0,
    "FAIL": 0
   },
   "workcell": {
-   "PASS": 2,
+   "PASS": 3,
    "WARN": 0,
    "FAIL": 0
   },
@@ -51,8 +51,8 @@
    "FAIL": 0
   },
   "reach": {
-   "PASS": 3,
-   "WARN": 0,
+   "PASS": 2,
+   "WARN": 1,
    "FAIL": 0
   }
  },
@@ -1726,9 +1726,9 @@
    {
     "name": "torque/wrist_dev_left",
     "status": "PASS",
-    "value": 2.77,
+    "value": 3.14,
     "limit": ">= 1.5 (rated servo torque x min virtual-work ratio x 0.9 / dynamic gravity load)",
-    "detail": "worst pose [-15.0, 0.0, -10.0, -10.0]; ratio 1.56..2.50; capacity 0.89 N.m; need 0.32 N.m"
+    "detail": "worst pose [0.0, -15.0, -10.0, -10.0]; ratio 1.56..2.50; capacity 0.89 N.m; need 0.29 N.m"
    },
    {
     "name": "wrist/dev_pushrod_force",
@@ -1882,7 +1882,7 @@
     "status": "PASS",
     "value": 1.89,
     "limit": "<= 4 mm open loop",
-    "detail": "closed by visual servoing (fingertip fiducial + capacitive/FSR contact)"
+    "detail": "closed by visual servoing (fingertip fiducial + magnetic-skin touch)"
    },
    {
     "name": "precision/tip_resolution",
@@ -1924,7 +1924,7 @@
    {
     "name": "grip/middle_contact_error",
     "status": "PASS",
-    "value": 0.0,
+    "value": 0.8,
     "limit": "<= 1.0 mm",
     "detail": ""
    },
@@ -1941,19 +1941,67 @@
     "value": {
      "q": [
       0.0,
-      10.0,
-      10.0
+      -10.0,
+      60.0
      ]
     },
     "limit": "rests along the phone's back (model/scene.GRIP_REST); clear of the phone: workcell/*",
     "detail": "carries no load in the statics below"
    },
    {
+    "name": "grip/contacts_found",
+    "status": "PASS",
+    "value": {
+     "index": {
+      "n": [
+       -1.0,
+       -0.0,
+       0.0
+      ],
+      "depth_mm": 0.3
+     },
+     "middle": {
+      "n": [
+       -1.0,
+       -0.0,
+       0.0
+      ],
+      "depth_mm": 0.0
+     },
+     "ring": {
+      "n": [
+       -1.0,
+       -0.0,
+       0.0
+      ],
+      "depth_mm": 0.5
+     },
+     "palm": {
+      "n": [
+       -0.06,
+       -0.0,
+       1.0
+      ],
+      "depth_mm": 0.08
+     },
+     "thumb": {
+      "n": [
+       1.0,
+       0.0,
+       -0.0
+      ],
+      "depth_mm": 0.0
+     }
+    },
+    "limit": "every gripping finger and at least one passive support touch the phone in the workcell meshes",
+    "detail": "within 0.15 mm; force direction = into the phone (phone frame)"
+   },
+   {
     "name": "grip/statics_max_finger_force",
     "status": "PASS",
-    "value": 0.99,
+    "value": 3.92,
     "limit": "<= capacity/1.5 = 3.96 N",
-    "detail": "worst load case: tap(-25,-60); mu=0.6, 2.0g dynamic"
+    "detail": "worst load case: tap(25,60); mu=0.6, 2.0g dynamic"
    }
   ],
   "workcell": [
@@ -1961,15 +2009,22 @@
     "name": "workcell/hand_body_into_phone",
     "status": "PASS",
     "value": 0.0,
-    "limit": "<= 0.2 mm penetration depth (rigid parts never inside the phone/bumper; mesh tolerance)",
+    "limit": "<= 0.2 mm penetration depth into the phone itself (rigid parts never inside it; mesh tolerance)",
     "detail": ""
+   },
+   {
+    "name": "workcell/rigid_into_bumper",
+    "status": "PASS",
+    "value": 0.27,
+    "limit": "<= 0.5 mm: a rigid part may press the 1.2 mm TPU bumper wall (it is what the bumper is for)",
+    "detail": "index_distal"
    },
    {
     "name": "workcell/pad_compression_depth",
     "status": "PASS",
     "value": 0.5,
     "limit": "<= 1.0 mm (cast silicone pad, 1.8 mm thick: a light grip compresses it 0.3-1 mm)",
-    "detail": "index_pad"
+    "detail": "ring_pad"
    }
   ],
   "hold": [
@@ -1991,9 +2046,9 @@
     "name": "hold/tremor_gyro_rms_dps",
     "status": "PASS",
     "value": [
-     0.6254,
-     0.6019,
-     0.5824
+     0.6251,
+     0.6023,
+     0.5828
     ],
     "limit": [
      0.3,
@@ -2005,9 +2060,9 @@
     "name": "hold/tremor_acc_rms_ms2",
     "status": "PASS",
     "value": [
-     0.0701,
-     0.0681,
-     0.0664
+     0.0578,
+     0.056,
+     0.0555
     ],
     "limit": [
      0.005,
@@ -2019,9 +2074,9 @@
     "name": "hold/sway_angle_rms_deg",
     "status": "PASS",
     "value": [
-     0.4887,
-     0.4932,
-     0.5107
+     0.4886,
+     0.492,
+     0.5106
     ],
     "limit": [
      0.2,
@@ -2033,9 +2088,9 @@
     "name": "hold/sway_pos_rms_mm",
     "status": "PASS",
     "value": [
-     1.8905,
-     1.5249,
-     1.5245
+     1.7852,
+     1.4641,
+     1.4269
     ],
     "limit": [
      0.3,
@@ -2047,9 +2102,9 @@
     "name": "hold/screen_tilt_deg",
     "status": "PASS",
     "value": [
-     36.3974,
-     36.3368,
-     35.358
+     36.3975,
+     36.337,
+     35.3578
     ],
     "limit": [
      20.0,
@@ -2340,8 +2395,8 @@
    },
    {
     "name": "reach/left_thumb_coverage",
-    "status": "PASS",
-    "value": 0.235,
+    "status": "WARN",
+    "value": 0.0,
     "limit": ">= 0.20 (one-handed thumb zone of a 6.1 in phone)",
     "detail": ""
    }

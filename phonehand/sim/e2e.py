@@ -253,9 +253,13 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
     task_log: List[dict] = []
     min_level = 1.0
 
-    def record(agent, a):
+    def low():
+        # lowest battery level: sampled before every step and habit check (a plug-in starts charging inside
+        # the step that plugs, so the level after it is already rising), and after every idle stretch
         nonlocal min_level
-        min_level = min(min_level, bat.level)   # sampled at each agent step, where habits act
+        min_level = min(min_level, bat.level)
+
+    def record(agent, a):
         s_ = agent.log[-1]
         events.append({"t": round(world.arm.t, 2), "clock_h": round(start_hour + clock() / 3600.0, 2),
                        "action": a.action, "why": a.thought, "hand_ok": s_.ok, "note": s_.note,
@@ -275,6 +279,7 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                           hour_of_day=hour)
             for _ in range(30):
                 n0 = sum(1 for e in world.arm.touches if e[0] == "down")
+                low()
                 a = agent.step(t.text)
                 downs = sum(1 for e in world.arm.touches if e[0] == "down") - n0
                 if a.action in ("tap", "long_press", "swipe", "home"):
@@ -296,16 +301,17 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
             if verbose:
                 print(f"[{'OK ' if ok else 'BAD'}] day {day} {hour():05.2f} h, battery {bat.level:.0%}: "
                       f"{t.text}", flush=True)
-            min_level = min(min_level, bat.level)
+            low()
             world.phone.screen = "home"              # the person goes back home and puts the phone down
             # screen-off gap until the next session (the rest of the waking day shared out at random)
             left = tasks_per_day - 1 - j
             awake_h = (bed - hour()) % 24.0
             gap_h = awake_h * float(rng.uniform(0.6, 1.0)) / (left + 1) if left else 0.0
             world.phone.idle(gap_h * 3600.0)
-            min_level = min(min_level, bat.level)
+            low()
             if left:
                 n0 = sum(1 for e in world.arm.touches if e[0] == "down")
+                low()
                 a = agent.check_habit(day=day)      # picks the phone up again
                 strays += sum(1 for e in world.arm.touches if e[0] == "down") - n0    # plugging touches no glass
                 if a is not None:
@@ -315,13 +321,15 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
                       hour_of_day=hour)
         world.phone.idle(((bed - hour()) % 24.0) * 3600.0)
         n0 = sum(1 for e in world.arm.touches if e[0] == "down")
+        low()
         a = agent.check_habit(bedtime=True, day=day)
         strays += sum(1 for e in world.arm.touches if e[0] == "down") - n0
         if a is not None:
             record(agent, a)
         world.phone.idle(((wake - hour()) % 24.0) * 3600.0)     # asleep
-        min_level = min(min_level, bat.level)
+        low()
         n0 = sum(1 for e in world.arm.touches if e[0] == "down")
+        low()
         a = agent.check_habit(day=day + 1)                       # morning pick-up
         strays += sum(1 for e in world.arm.touches if e[0] == "down") - n0
         if a is not None:

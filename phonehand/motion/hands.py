@@ -1432,7 +1432,7 @@ class Hands:
 
     # ------------------------------------------------------------------ charging cable (pinch grasp)
     def _head_line(self, q4: np.ndarray, p0, p1, axis, phi: float, T: float,
-                   axis_dead: Optional[float] = None) -> Optional[List[np.ndarray]]:
+                   axis_dead: Optional[float] = None, tol_mm: float = 0.5) -> Optional[List[np.ndarray]]:
         """Straight line of the cable head face p0 -> p1 (world) with its axis along `axis`."""
         from ..model import charger as CH
         k = max(2, int(round(T / self.dt)))
@@ -1445,7 +1445,7 @@ class Hands:
                 s_ = i / k
                 b = 10 * s_ ** 3 - 15 * s_ ** 4 + 6 * s_ ** 5
                 r = CH.solve_head(self.scene, p0 + (p1 - p0) * b, axis, phi=phi, seeds=[q], left_pts=self._left_pts(),
-                                  axis_dead=dead)
+                                  axis_dead=dead, tol_mm=tol_mm)
                 if not r.ok or np.max(np.abs(r.q4 - q)) > 8.0:
                     out = None
                     break
@@ -1491,6 +1491,23 @@ class Hands:
             b = self.planner.move(v, q7, self.planner.travel_time(v, q7, 90.0))
             if self._swept_clear(a) and self._swept_clear(b):
                 self._run(a + b)
+                return True
+        # as a person does when the straight swing would brush the other hand: lift away from where the hand
+        # is, swing across lifted, and come down onto the goal (three legs; with the phone lying in the palm the
+        # port is close to the holding hand, and a cable carried from it to the dock needs this)
+        q0 = np.asarray(self.q, float)
+        q1 = np.asarray(q7, float)
+        for dp, dy in ((15.0, 0.0), (25.0, 0.0), (15.0, 12.0), (15.0, -12.0), (25.0, 12.0), (25.0, -12.0),
+                       (-15.0, 0.0), (0.0, 20.0), (0.0, -20.0)):
+            u0, u1 = q0.copy(), q1.copy()
+            for u in (u0, u1):
+                u[0] += dy
+                u[1] += dp
+                u[:2] = np.clip(u[:2], lo[:2] + 0.5, hi[:2] - 0.5)
+            legs = [self.planner.move(a_, b_, self.planner.travel_time(a_, b_, 90.0))
+                    for a_, b_ in ((q0, u0), (u0, u1), (u1, q1))]
+            if all(self._swept_clear(l) for l in legs):
+                self._run(legs[0] + legs[1] + legs[2])
                 return True
         return False
 
@@ -1592,6 +1609,29 @@ class Hands:
         f = getattr(self.robot, "pinch_holding", None)
         return True if f is None else bool(f())
 
+    def _lift_sunk_phone(self) -> bool:
+        """The port is out of the pinch's reach because the phone has sunk in the hand (over a day the hold
+        drifts: once 40 mm lower and nearer, the arm's last joint at its limit): bring the phone back to the
+        usual hold, as a person lifts the phone toward the cable in their other hand (_hold_back), if the
+        right hand is clear of the moving phone.  True if the phone was moved (and seen again)."""
+        f = getattr(self.robot, "present", None)
+        if f is None:
+            return False
+        cur = np.asarray(getattr(self, "_presented", np.zeros(4)), float)
+        T_meas = self.scene.phone_world()
+        back = self._hold_back(T_meas, cur)
+        if back is None or np.max(np.abs(back - cur)) < 0.5:
+            return False
+        T_unpresented = T_meas @ np.linalg.inv(self._presentation_delta(cur))
+        if not self._presentation_clear(self.q, T_unpresented, cur, back):
+            return False
+        f(back, 0.6)
+        self._prior_presented(cur, back)
+        self._settle(0.7)
+        self._presented = back
+        self.update_phone()
+        return True
+
     def _unpresent(self) -> None:
         """Charging needs the phone in its everyday hold: undo any presentation made for a tap."""
         f = getattr(self.robot, "present", None)
@@ -1618,6 +1658,10 @@ class Hands:
         self._brace(4.0)
         pre, seat, ax = self._port_targets()
         g = self._head_goal(pre, ax, self._grasp_phi)
+        if not g.ok and self._lift_sunk_phone():
+            # the phone had sunk in the hand (the hold drifts over a day): brought back to the usual hold, aim again
+            pre, seat, ax = self._port_targets()
+            g = self._head_goal(pre, ax, self._grasp_phi)
         if not g.ok or not self._joint_to(np.r_[g.q4, CH.PINCH_INDEX]):
             rep.ok, rep.note = False, "port approach unreachable"
             return self._give_back(rep)
@@ -1766,6 +1810,7 @@ class Hands:
         self._glance_port()
         self._brace(4.0)
         held = False
+        lifted = False
         for k in range(1 + len(self.FUMBLE)):
             self.update_phone()
             pre, seat, ax = self._port_targets()
@@ -1784,7 +1829,17 @@ class Hands:
                 pre, seat = pre + d, seat + d
             self._set_thumb(CH.RELEASE_THUMB)
             if not self._grasp_reach(pre, seat, ax, rep, "port approach"):
-                break
+                # the port out of reach because the phone has sunk in the hand: lift it back, aim again (once)
+                if k or lifted or not self._lift_sunk_phone():
+                    break
+                lifted = True
+                pre, seat, ax = self._port_targets()
+                if self._head_off is not None:
+                    d = self.scene.phone_world()[:3, :3] @ self._head_off
+                    pre, seat = pre + d, seat + d
+                rep.ok, rep.note = True, ""
+                if not self._grasp_reach(pre, seat, ax, rep, "port approach"):
+                    break
             self._set_thumb(CH.PINCH_THUMB)
             if self._holding():
                 held = True
@@ -1904,6 +1959,13 @@ class Hands:
         leg = self._head_line(self.q[:4], pre, seat, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead)
         if leg is None:
             leg = self._dock_line_back(pre, seat, ax)
+        if leg is None:
+            # the dock cup is a funnel (it captures a head released within 4 mm / 20 deg, sim/charger.py) and the
+            # hand lets go only with the head felt within SEAT_TOL of the seat (below): a line whose points are
+            # met within 1.2 mm will do.  With the phone lying in the palm the holding hand is nearer the dock,
+            # and some grasp angles from an unplug (-106 deg once) reach the seat only within ~0.6 mm.
+            leg = self._head_line(self.q[:4], pre, seat, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead,
+                                  tol_mm=1.2)
         if leg is None:
             rep.ok, rep.note = False, "dock path unreachable"
             return False

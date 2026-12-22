@@ -331,14 +331,16 @@ class GripSpec:
     """Holding-hand grip (canonical right hand; the left hand uses the mirror image).
 
     Screen point (u, v) maps to the palm frame as  x = cx - u,  y = cy + v,  z = z_screen.
-    The phone back sits `gap` mm below the palmar skin: a fingers-and-thenar grip
-    (the phone rests on the curled middle phalanges, the thumb works over the screen).
+    The phone back sits `gap` mm below the palmar skin's reference plane: with gap 0.9 its back lies on
+    the (curved) palm skin, and cx puts its near edge (in the bumper) against the thumb's root; the index,
+    middle and ring fingertips press the far edge (model/scene.solve_grip, checked on the meshes in
+    analysis.checks grip_checks).  The thumb works over the screen.
     """
-    cx: float = 100.0
-    cy: float = 22.0                   # little finger lands on the straight edge, index near mid-length
+    cx: float = 78.0
+    cy: float = 22.0                   # index near the phone edge's mid-length (the little finger rests on the back)
     palm_half: float = 15.5
     skin: float = 1.5
-    gap: float = 12.0
+    gap: float = 0.9
 
     @property
     def z_back(self) -> float:
