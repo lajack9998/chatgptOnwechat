@@ -1,8 +1,10 @@
 """定价与费用的纯函数。"""
+import os
 import numpy as np
 from scipy.special import ndtr
 
-FEE = 0.05       # BTC 5m/15m 吃单费率系数（2026-11-20 23:59 UTC 起）；挂单为 0
+# 吃单费率系数（2026-11-20 23:59 UTC 起）：BTC 5m/15m 为 0.05，其他加密资产为 0.01；挂单为 0
+FEE = float(os.environ.get("PM_FEE", 0.05))
 TWAP_W = 60      # 结算 TWAP 窗口（秒）
 TWAP_LAG = 4     # Chainlink TWAP 相对币安成交的滞后（秒），由历史起始价拟合得到
 

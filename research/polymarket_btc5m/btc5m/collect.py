@@ -14,7 +14,7 @@ import pandas as pd
 
 GAMMA = "https://gamma-api.polymarket.com/events"
 TRADES = "https://data-api.polymarket.com/v2/trades"
-BINANCE = "https://data.binance.vision/data/spot/daily/klines/BTCUSDT/1s/BTCUSDT-1s-{}.zip"
+BINANCE = "https://data.binance.vision/data/spot/daily/klines/{0}USDT/1s/{0}USDT-1s-{1}.zip"
 MIN_SHARES = 5  # 平台最小下单量；更小的成交对撮合模拟没有意义
 
 
@@ -73,7 +73,7 @@ async def meta(a):
     async with session() as s:
         async def one(dur, ts):
             async with sem:
-                tag = f"btc-updown-{dur // 60}m-"
+                tag = f"{a.asset}-updown-{dur // 60}m-"
                 q = [("slug", f"{tag}{t}") for t in ts] + [("limit", "100")]
                 for e in await get(s, lim, GAMMA, q):
                     if e.get("markets"):
@@ -102,7 +102,7 @@ async def binance(a):
                 return
             async with sem:
                 await lim.wait()
-                async with s.get(BINANCE.format(day)) as r:
+                async with s.get(BINANCE.format(a.asset.upper(), day)) as r:
                     r.raise_for_status()
                     raw = await r.read()
             z = zipfile.ZipFile(io.BytesIO(raw))
@@ -220,7 +220,7 @@ async def wallets(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("cmd", choices=["meta", "binance", "trades", "wallets"])
-    p.add_argument("--data", required=True)
+    p.add_argument("--data", required=True); p.add_argument("--asset", default="btc")
     p.add_argument("--start", default="2026-08-14"); p.add_argument("--end", default="2026-12-21")
     p.add_argument("--minutes", type=float, default=60); p.add_argument("--rate", type=float, default=22)
     a = p.parse_args()
