@@ -15,7 +15,7 @@ from typing import Dict, Tuple
 import cadquery as cq
 import numpy as np
 
-from ..cad.lib import box, cyl_x, cyl_y, cyl_z, involute_gear, place, union_all
+from ..cad.lib import box, cyl_x, cyl_y, cyl_z, involute_gear, place, rod, union_all
 from ..model import charger as CH
 from ..model import params as P
 from . import params as D
@@ -272,117 +272,11 @@ def clamp_pad() -> cq.Workplane:
 
 
 # ----------------------------------------------------------------------------- operator: finger + mini gripper
-def tool_body() -> cq.Workplane:
-    T = D.TOOL
-    x0, x1 = T.body_x
-    body = _rbox(x0 - 0.01, x1, -T.body_hw, T.body_hw, T.body_z[0], T.body_z[1], 5.0).union(cyl_x(16.0, 0, x0 + 0.5))
-    # finger socket on the roll axis
-    body = body.union(cyl_x(T.finger_d / 2 + 2.0, x1 - 6, x1 + 2))
-    body = body.cut(cyl_x(T.finger_d / 2 + 0.1, x1 - 4, x1 + 3))
-    body = body.cut(cyl_x(2.5, x0 + 2, x1))                              # FSR + nib wires to the bus board
-    # SCS0009 for the gripper: shaft along +x at the pinch line, case front face at x1 - 2
-    gw, gl, gh = D.GRIP_SERVO.body[1], D.GRIP_SERVO.body[0], D.GRIP_SERVO.body[2]
-    zc = T.pinch[2] + 5.9
-    xf = x1 - 2                                                          # case top (shaft) face
-    zb = T.body_z[0]
-    # pocket: 0.4 mm behind the case, open underneath (the servo goes in from below, the lid closes it)
-    body = body.cut(box(xf - gh - 0.4, xf, -gw / 2 - CLR, gw / 2 + CLR, zb - 1, zc + gl / 2 + CLR))
-    # ear slot: the ears are caught front and back, so the servo cannot move along its shaft
-    et = xf - D.GRIP_EAR_BELOW_TOP
-    body = body.cut(box(et - D.GRIP_EAR_T - 0.2, et + 0.2, -gw / 2 - CLR, gw / 2 + CLR, zb - 1, zc + D.GRIP_EAR_SPAN / 2 + 0.4))
-    # spline slot from the bottom up to the pinch line: the shaft and spline pass when the servo goes in
-    body = body.cut(box(xf - 0.5, x1 + 4.6, -4.2, 4.2, zb - 8, T.pinch[2]))
-    body = body.cut(cyl_x(4.2, xf - 0.5, x1 + 4.6, z=T.pinch[2]))
-    # 2 x M2 tap holes for the lid, beside the pocket
-    for y in (-(T.body_hw - 3.5), T.body_hw - 3.5):
-        body = body.cut(cyl_z(M2_TAP / 2, zb - 1, zb + 7, x=xf - gh / 2, y=y))
-    # rack guide block in front: two slots along y (racks) around the pinion
-    rp = T.pinion_m * T.pinion_z / 2
-    gb = _rbox(x1 - 0.01, x1 + 7, -T.body_hw, T.body_hw, T.pinch[2] - rp - 6.5, T.pinch[2] + rp + 6.5, 2.0)
-    for s in (1, -1):
-        zr = T.pinch[2] + s * rack_centre_off()
-        gb = gb.cut(box(x1 + 1.0, x1 + 7.5, -T.body_hw - 1, T.body_hw + 1, zr - 2.1, zr + 2.1))
-    gb = gb.cut(cyl_x(rp + T.pinion_m * 1.6, x1 + 0.6, x1 + 8, z=T.pinch[2]))
-    gb = gb.cut(box(xf - 0.5, x1 + 4.6, -4.2, 4.2, zb - 8, T.pinch[2]))
-    body = body.union(gb)
-    return _hub_holes(body, 2.0, x0 + 3)
-
-
-def rack_centre_off() -> float:
-    """Rack centre line from the pinion axis: the tooth tips (rack bottom face) reach 1 module inside the pitch
-    circle, the gaps 1.25 module beyond it (standard 0.8 module rack, 1.8 mm whole depth)."""
-    T = D.TOOL
-    return T.pinion_m * T.pinion_z / 2 - T.pinion_m + 1.9
-
-
-def tool_lid() -> cq.Workplane:
-    """Closes the gripper servo pocket from below and pushes the case up against the pocket top (2 x M2 x 8);
-    a slot lets the servo cable out.  Tool-body frame."""
-    T = D.TOOL
-    gw, gl, gh = D.GRIP_SERVO.body[1], D.GRIP_SERVO.body[0], D.GRIP_SERVO.body[2]
-    xf, zb = T.body_x[1] - 2, T.body_z[0]
-    zc = T.pinch[2] + 5.9
-    plate = _rbox(xf - gh - 3.0, xf + 1.0, -T.body_hw, T.body_hw, zb - 2.0, zb, 1.5)
-    boss = box(xf - gh + 1.0, xf - 1.0, -gw / 2 + 1.0, gw / 2 - 1.0, zb - 0.1, zc - gl / 2 - 0.1)
-    lid = plate.union(boss)
-    et = xf - D.GRIP_EAR_BELOW_TOP                                      # the ears hang down to the lid: relief
-    lid = lid.cut(box(et - D.GRIP_EAR_T - 0.4, et + 0.4, -gw / 2 - 0.5, gw / 2 + 0.5, zb - 1.0, zc))
-    for y in (-(T.body_hw - 3.5), T.body_hw - 3.5):
-        lid = lid.cut(cyl_z(M2_CLR / 2, zb - 3, zb + 1, x=xf - gh / 2, y=y)).cut(cyl_z(M2_HEAD / 2, zb - 3, zb - 1.2, x=xf - gh / 2, y=y))
-    lid = lid.cut(box(xf - gh - 2.0, xf - gh + 0.5, -3.0, 3.0, zb - 3, zb + 1))        # servo cable
-    return lid
-
-
-def finger() -> cq.Workplane:
-    """Finger tube: push fit in the tool socket; holds the nib carrier (slides 1 mm onto an FSR 400)."""
-    T = D.TOOL
-    L = T.finger_x[1] - T.finger_x[0] + 4
-    f = cyl_x(T.finger_d / 2, 0, L).faces(">X").edges().chamfer(1.5)
-    f = f.cut(cyl_x(T.nib_d / 2 + 0.25, 4.0, L + 1)).cut(cyl_x(2.0, -1, 5))
-    f = f.cut(box(L - 12, L - 9, -T.finger_d, T.finger_d, -0.6, 0.6))       # retaining clip slot
-    return f
-
-
-def grip_jaw() -> cq.Workplane:
-    """Rack + jaw finger (both jaws are this part, the lower one turned 180 deg about the pinch line)."""
-    T = D.TOOL
-    rp = T.pinion_m * T.pinion_z / 2
-    x1 = T.body_x[1]
-    zr = T.pinch[2] + rack_centre_off()                 # rack centre (upper jaw)
-    # the rack ends 18 mm out: the bumper's ArUco ears start 21.8 mm off the phone's centre line, and the racks
-    # pass beside them when the head is put on the port (desk.analysis checks the plug poses)
-    rack = box(x1 + 1.3, x1 + 7.2, -T.body_hw + 2, T.rack_end, zr - 1.9, zr + 1.9)
-    pitch = math.pi * T.pinion_m
-    y = -T.body_hw + 3
-    while y < T.rack_end - 1:                             # gaps 0.3 mm wider than half a pitch: backlash
-        rack = rack.cut(box(x1 + 1.0, x1 + 7.5, y - 0.15, y + pitch / 2 + 0.15, zr - 2.0, zr - 1.9 + 1.8))
-        y += pitch
-    gap = T.jaw_open / 2
-    fy0 = gap
-    # the finger reaches GRIP_H below and above the pinch line, so the two jaws (one turned 180 deg about the
-    # pinch line) face each other over the same 2 x GRIP_H band
-    jawf = box(x1 + 7.2 - 0.01, T.pinch[0] + 8, fy0, fy0 + 4.0, T.pinch[2] - GRIP_H, zr + 1.9)
-    jawf = jawf.union(box(x1 + 3, x1 + 7.3, fy0, T.rack_end, zr - 1.9, zr + 1.9))
-    # 0.8 mm pocket for a TPU pad on the inner face, symmetric about the pinch line
-    return rack.union(jawf).cut(box(T.pinch[0] - 6, T.pinch[0] + 6, fy0 - 1, fy0 + 0.8, T.pinch[2] - GRIP_H + 1.5, T.pinch[2] + GRIP_H - 1.5))
-
-
-GRIP_H = 8.0                                             # jaw finger half height about the pinch line
-
-
-def grip_pinion() -> cq.Workplane:
-    T = D.TOOL
-    g = involute_gear(T.pinion_m, T.pinion_z, 4.0, bore=0.0)
-    g = g.cut(cyl_z(1.2, -1, 6))                         # SCS0009 horn screw; spline bore drilled to fit
-    return g
-
-
-# ----------------------------------------------------------------------------- desk furniture
 def desk_sleeve() -> cq.Workplane:
-    """Grip flag for the round magnetic head, for the desk gripper (TPU 95A, printed flat on the flag face).
+    """Grip flag for the round magnetic head, for the hand's thumb-index pinch (TPU 95A, printed flat on the flag face).
     Head frame: z = head axis toward the magnet face, origin on the face.  A split tube clamps the head body
-    (M2 pinch screw), a flat flag D.SLEEVE.t thick stands out sideways (-y) in the head's y-z plane; the jaws
-    close on it along x.  The cable leaves the head's back through the tube."""
+    (M2 pinch screw), a flat flag D.SLEEVE.t thick stands out sideways (-y) in the head's y-z plane; the index
+    and thumb pads close on it along x.  The cable leaves the head's back through the tube."""
     S = D.SLEEVE
     tube = cyl_z(CH.HEAD_D / 2 + 2.2, -CH.HEAD_L, -2.0)
     flag = box(-S.t / 2, S.t / 2, S.flag_y[0], S.flag_y[1], S.flag_z[0], S.flag_z[1]).edges("|X").fillet(3.0)
@@ -393,18 +287,40 @@ def desk_sleeve() -> cq.Workplane:
     return body
 
 
+CABLE_HOLE = (D.DESK.dock_seat[0] + 45.0, D.DESK.dock_seat[1] + 10.0)    # the cable goes down through the plate here
+
+
+def dock_seat_T() -> np.ndarray:
+    """Seat frame in the dock's frame (origin = dock foot centre on the plate): z = the head axis into the
+    seat (leaning D.DESK.dock_tilt from vertical toward -x), origin on the magnet face."""
+    t = math.radians(D.DESK.dock_tilt)
+    sx, sy, sz = D.DESK.dock_seat
+    R = np.eye(4)
+    z = np.array([-math.sin(t), 0.0, math.cos(t)])
+    x = np.array([math.cos(t), 0.0, math.sin(t)])
+    R[:3, 0], R[:3, 1], R[:3, 2] = x, np.cross(z, x), z
+    R[:3, 3] = (0.0, D.DESK.dock_post_off, sz)
+    return R
+
+
 def dock() -> cq.Workplane:
-    """Shallow magnetic seat for the head (face down onto a 10 x 1 mm steel disc, 2 mm deep with a lead-in):
-    the sleeve's flag stands out above it for the gripper.  Origin = dock base centre on the plate."""
-    top = D.DESK.dock_cup_top
-    base = box(-30, 30, -30, 30, 0, 6.0).edges("|Z").fillet(6.0)
-    post = cyl_z(8.0, 5.0, top - 8)
-    cup = cyl_z(9.0, top - 10, top).edges(">Z").fillet(1.0)
-    d = base.union(post).union(cup)
-    d = d.cut(cyl_z(CH.HEAD_D / 2 + 0.4, top - 2.0, top + 1)).cut(cyl_z(CH.HEAD_D / 2 + 1.6, top - 0.8, top + 1))
-    d = d.cut(cyl_z(5.1, top - 3.2, top - 1.9))                                     # steel disc under the face
-    for x in (-21.0, 21.0):
-        for y in (-21.0, 21.0):
+    """Magnetic seat for the cable head (PETG): a foot with 4 x M4 on the plate, a 16 mm post, an arm and a seat
+    whose magnet face looks down along the head axis, the way the phone's port is held; a 10 x 1 mm steel disc
+    glued in the bottom of a 1.5 mm deep cup with a lead-in.  The magnet holds the head (15 g + cable) hanging
+    from the disc; the hand takes it off with the same peel as at the port.  Origin = foot centre on the plate."""
+    S = dock_seat_T()
+    top = D.DESK.dock_seat[2]
+    foot = box(-24, 24, -24, 24, 0, 6.0).edges("|Z").fillet(6.0)
+    post = cyl_z(8.0, 5.0, top + 16.0)
+    seat = place(cyl_z(9.5, -1.5, 13.0).edges("<Z").chamfer(1.0), S)
+    c = (S @ np.array([0, 0, 8.0, 1]))[:3]
+    arm = rod(np.array([0.0, 0.0, top + 10.0]), c, 6.5)
+    d = foot.union(post).union(arm).union(seat)
+    d = d.cut(place(cyl_z(CH.HEAD_D / 2 + 0.4, -3.0, 0.0), S))                 # cup: the head enters 1.5 mm
+    d = d.cut(place(cyl_z(CH.HEAD_D / 2 + 1.6, -3.0, -1.0), S))                 # lead-in
+    d = d.cut(place(cyl_z(5.1, -0.01, 1.0), S))                                 # steel disc 10 x 1 (glued)
+    for x in (-16.0, 16.0):
+        for y in (-16.0, 16.0):
             d = d.cut(cyl_z(M4_CLR / 2, -1, 7, x=x, y=y)).cut(cyl_z(M4_HEAD / 2, 3.5, 7, x=x, y=y))
     return d
 
@@ -456,7 +372,7 @@ def base_plate_sketch() -> cq.Workplane:
             holes.append((bx + rr * math.cos(a), by + rr * math.sin(a), M4_CLR))
         holes.append((bx - 38 if bx < 0 else bx + 58, by, 12.0))   # bus cable down through the plate
     dx, dy = D.DESK.dock
-    holes += [(dx + x, dy + y, M4_CLR) for x in (-21, 21) for y in (-21, 21)] + [(dx, dy + 30, 10.0)]
+    holes += [(dx + x, dy + y, M4_CLR) for x in (-16, 16) for y in (-16, 16)] + [CABLE_HOLE + (10.0,)]
     mx, my = D.DESK.mast
     holes += [(mx + x, my + y, M4_CLR) for x in (-25, 25) for y in (-25, 25)]
     holes += [(sx * (W / 2 - 12), sy * (H / 2 - 12), 5.5) for sx in (-1, 1) for sy in (-1, 1)]   # rubber feet
@@ -487,12 +403,9 @@ def parts() -> Dict[str, cq.Workplane]:
     out["desk_clamp_rail"] = clamp_rail()
     out["desk_clamp_jaw"] = clamp_jaw()
     out["desk_clamp_pad"] = clamp_pad()
-    out["desk_tool_body"] = tool_body()
-    out["desk_finger"] = finger()
-    out["desk_grip_jaw"] = grip_jaw()
-    out["desk_grip_pinion"] = grip_pinion()
+    from .hand_cad import parts as hand_parts                # the operator's human hand (desk/hand.py)
+    out.update(hand_parts())
     out["desk_riser"] = riser()
-    out["desk_tool_lid"] = tool_lid()
     out["desk_dock"] = dock()
     out["desk_sleeve"] = desk_sleeve()
     out["desk_mast_base"] = mast_base()

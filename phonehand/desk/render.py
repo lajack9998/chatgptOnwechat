@@ -85,8 +85,9 @@ VIEWS = {
     # name: (scene, camera position, focal point, view angle)
     "desk_overview.png": ("tap", (760, -1050, 760), (10, 20, 200), 30),
     "desk_hold_closeup.png": ("tap", (110, -360, 300), (-70, 0, 150), 30),
-    "desk_tap_closeup.png": ("tap", (60, -260, 260), (-30, 0, 170), 30),
-    "desk_plug_closeup.png": ("plug", (80, -300, 80), (-30, 0, 90), 30),
+    "desk_tap_closeup.png": ("tap", (200, -320, 330), (-15, -15, 185), 30),
+    "desk_plug_closeup.png": ("plug", (170, -260, 130), (40, 25, 105), 30),
+    "desk_dock_closeup.png": ("dock", (340, -340, 260), (105, -70, 145), 30),
     "desk_front.png": ("tap", (0, -900, 280), (0, 0, 180), 30),
 }
 

@@ -23,7 +23,7 @@ from typing import Dict, Tuple
 from ..model import params as P
 
 SERVO = P.STS3215_HV                     # J1..J5 of both arms
-GRIP_SERVO = P.SCS0009                   # mini gripper on the operator tool
+HAND_SERVO = P.SCS0009                   # the operator hand's two index drives
 SHAFT_OFF = P.FOREARM.servo_shaft_offset  # 10.5: STS3215 output shaft from the body centre, along L
 HORN_D = P.FOREARM.horn_d                # 22
 HORN_PCD = P.FOREARM.horn_pcd            # 14 (4 x M2)
@@ -86,40 +86,21 @@ PHONE_BACK_X = CLAMP.rail_x[1] + CLAMP.pad_t   # flange x of the phone back glas
 SCREEN_X = PHONE_BACK_X + P.PHONE.body[2]      # flange x of the screen surface (25.8)
 
 
-# ----------------------------------------------------------------------------- operator arm: finger + mini gripper
-@dataclass
-class ToolSpec:
-    hub_t: float = 5.0
-    body_x: Tuple[float, float] = (5.0, 40.0)
-    body_hw: float = 14.0
-    body_z: Tuple[float, float] = (-44.0, 14.0)
-    finger_d: float = 14.0
-    finger_x: Tuple[float, float] = (40.0, 78.0)
-    nib_d: float = 8.0                   # conductive stylus nib (replaceable, push fit)
-    tip_x: float = 86.0                  # nib tip along the flange x (finger on the roll axis), 14 mm ahead of the jaws
-    nib_travel: float = 1.0              # nib carrier slides back onto the FSR 400
-    # gripper pinch point (flange frame): 24 mm ahead of the tool body, so with the head on the port the body and
-    # the racks stay in front of the screen, clear of the bumper and the clamp's feet (desk.analysis)
-    pinch: Tuple[float, float, float] = (64.0, 0.0, -34.0)
-    jaw_open: float = 20.0               # gap fully open
-    jaw_closed: float = 7.0              # gap at full close (flag is 9 mm: TPU pads squeeze)
-    pinion_m: float = 0.8                # rack pitch line on the pinion's pitch circle (full 1.8 mm tooth depth)
-    pinion_z: int = 16
-    rack_end: float = 18.0               # jaw racks end this far out (clear of the bumper's ArUco ears)
-
-
-TOOL = ToolSpec()
+# ----------------------------------------------------------------------------- operator arm: human hand
+# The operator carries a human-size index finger + thumb (desk/hand.py, desk/hand_cad.py): taps with the index
+# pulp, pinches the cable's sleeve flag between the index and thumb pads.
 
 
 @dataclass
 class DeskSleeveSpec:
-    """The desk gripper's grip flag on the magnetic head (head frame: z = head axis toward the magnet face, origin
-    on the face).  A flat flag in the head's own y-z plane: the jaws close along the head's x axis."""
+    """The grip flag on the magnetic head (head frame: z = head axis toward the magnet face, origin on the face).
+    A flat flag in the head's own y-z plane: the index and thumb pads pinch it along the head's x axis."""
     pinch: Tuple[float, float, float] = (0.0, -18.0, -14.0)   # pinch point on the flag (head frame)
-    flag_y: Tuple[float, float] = (-26.0, -5.0)               # flag extent sideways from the head axis
+    flag_y: Tuple[float, float] = (-23.5, -5.0)               # flag extent sideways from the head axis: the fingertips
+                                                              # overhang the outer edge (only the pads touch the flag)
     flag_z: Tuple[float, float] = (-22.0, -5.0)               # flag extent behind the face (flush with the tube end:
                                                               # the part prints standing on that end)
-    t: float = 9.0                                            # flag thickness (the jaws squeeze it)
+    t: float = 9.0                                            # flag thickness (the pads squeeze it 0.8 mm each)
 
 
 SLEEVE = DeskSleeveSpec()
@@ -136,8 +117,19 @@ class DeskLayout:
     # holding a phone in front of the face: screen faces the operator arm and the eyes above it
     hold_screen: Tuple[float, float, float] = (-50.0, 0.0, 150.0)
     hold_tilt: float = 30.0
-    dock: Tuple[float, float] = (20.0, -120.0)            # shallow magnetic seat for the cable head
-    dock_cup_top: float = 62.0                             # = the head's magnet face + 2 mm (shallow seat)
+    # magnetic seat for the cable head between charges: it holds the head the way the phone's port does
+    # (axis leaning dock_tilt from vertical toward the holder, magnet face looking down), so the hand carries
+    # the head from the dock to the port without changing its grasp.  The seat hangs from a post that stands
+    # dock_post_off mm on the -y side of it, away from the hand.
+    dock_seat: Tuple[float, float, float] = (62.0, -102.0, 136.0)   # magnet face centre (desk frame); reached
+                                                                    # exactly within +-8 mm of it (desk.analysis)
+    dock_tilt: float = 30.0
+    dock_post_off: float = 30.0
+
+    @property
+    def dock(self) -> Tuple[float, float]:
+        """The dock foot's centre on the plate (under the post)."""
+        return (self.dock_seat[0], self.dock_seat[1] - self.dock_post_off)
     mast: Tuple[float, float] = (250.0, 120.0)
     eyes_h: float = 470.0                                  # eye centre height above the plate
 
@@ -148,7 +140,7 @@ DESK = DeskLayout()
 MASS = {
     "servo": SERVO.mass, "upper_arm": 62.0, "forearm": 66.0, "wrist": 34.0, "lids": 8.0, "caps": 4.0 * 2,
     "clamp": 58.0, "phone": P.PHONE.mass + 26.0,          # phone + TPU bumper
-    "tool": 48.0, "grip_servo": GRIP_SERVO.mass, "cable_pull": 15.0,
+    "cable_pull": 15.0,                                  # the hand: desk.build.hand_mass_com (from its parts)
 }
 
 # colours (0..1) for the assembly / renders, in the reference picture's style
@@ -162,7 +154,3 @@ def nm(q) -> str:
     return " ".join(f"{math.degrees(x):6.1f}" for x in q)
 
 
-# SCS0009 mounting ears (SG90-class case: measure your servo before printing the tool body)
-GRIP_EAR_SPAN = 32.5                      # ear tip to ear tip, along the case length
-GRIP_EAR_T = 2.5                          # ear thickness, along the shaft axis
-GRIP_EAR_BELOW_TOP = 4.2                  # ear top face below the case top (shaft side) face

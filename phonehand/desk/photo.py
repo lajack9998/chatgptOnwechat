@@ -28,9 +28,9 @@ MM = 0.001
 SHOTS = {
     "photo_overview.png": ("tap", (760, -1050, 760), (10, 20, 200), 45, 11.0),
     "photo_hold.png": ("tap", (110, -360, 300), (-70, 0, 150), 45, 5.6),
-    "photo_tap.png": ("tap", (60, -260, 260), (-30, 0, 170), 45, 5.6),
-    "photo_plug.png": ("plug", (80, -300, 80), (-30, 0, 90), 45, 5.6),
-    "photo_dock.png": ("dock", (260, -380, 220), (40, -110, 90), 45, 5.6),
+    "photo_tap.png": ("tap", (200, -320, 330), (-15, -15, 185), 45, 5.6),
+    "photo_plug.png": ("plug", (170, -260, 130), (40, 25, 105), 45, 5.6),
+    "photo_dock.png": ("dock", (340, -340, 260), (105, -70, 145), 45, 5.6),
     "photo_front.png": ("tap", (0, -900, 280), (0, 0, 180), 45, 11.0),
 }
 
@@ -151,6 +151,9 @@ def materials(ui) -> Dict[str, object]:
                                  bump_noise=0.05),
         "phone_body": _principled("phone frame", (0.07, 0.075, 0.085), 0.30, metal=0.85, bevel_mm=0.4),
         "rubber": _principled("rubber", (0.015, 0.015, 0.016), 0.85),
+        "skin_pad": _principled("magnetic silicone pad, carbon skin", (0.045, 0.045, 0.05), 0.62, bevel_mm=0.3),
+        "nail": _principled("nail plate PLA", (0.86, 0.84, 0.80), 0.34, bevel_mm=0.2),
+        "tendon": _principled("UHMWPE braid", (0.92, 0.92, 0.90), 0.7),
         "cable": _principled("cable jacket", (0.02, 0.02, 0.022), 0.55),
         "magnet_head": _principled("magnetic head", (0.55, 0.56, 0.58), 0.25, metal=1.0, bevel_mm=0.3),
         "screen": _screen_material(ui),
@@ -171,8 +174,14 @@ def material_for(it) -> str:
         return "steel"
     if n == "phone":
         return "phone_body"
-    if n == "nib":
-        return "rubber"
+    if n in ("index_pad", "thumb_pad"):
+        return "skin_pad"
+    if n in ("index_nail", "thumb_nail"):
+        return "nail"
+    if n == "tendon":
+        return "tendon"
+    if n == "spool":
+        return "cap_black"
     if n == "cable":
         return "cable"
     if n == "head":
@@ -186,7 +195,7 @@ def material_for(it) -> str:
     if max(c) < 0.15:
         return "cap_black"
     if abs(c[0] - 0.55) < 0.05:
-        return "petg_white" if n == "pinion" else "steel"
+        return "steel"
     return "petg_white"
 
 

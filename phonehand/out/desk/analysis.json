@@ -71,79 +71,64 @@
   ],
   "torque_vs_rated": 0.62
  },
+ "hand": {
+  "mass_g": 128.6,
+  "com_flange_mm": [
+   55.6,
+   11.8,
+   -12.7
+  ],
+  "tap_point_flange_mm": [
+   174.0,
+   36.4,
+   -0.9
+  ],
+  "pinch_point_flange_mm": [
+   112.7,
+   40.9,
+   -84.2
+  ],
+  "pinch_gap_mm": 7.15,
+  "pinch_force": {
+   "rated": {
+    "tension_N": 17.4,
+    "force_N": 1.14,
+    "limited_by": "MCP loop"
+   },
+   "stall": {
+    "tension_N": 50.1,
+    "force_N": 3.29,
+    "limited_by": "MCP loop"
+   },
+   "needed_N": 2.81,
+   "needed_for": "1.5 x the 3 N magnet breakaway, two pads, mu 0.8",
+   "ok_at_rated": false,
+   "ok_at_stall": true
+  },
+  "servo_travel_deg": {
+   "index_mcp": [
+    -25.8,
+    116.0
+   ],
+   "index_pip": [
+    -15.6,
+    186.7
+   ]
+  },
+  "self_collisions": {
+   "tap": [],
+   "pinch": [],
+   "open": [],
+   "rest": []
+  }
+ },
  "tap_grid": {
   "points": 45,
   "unreachable": [],
-  "tilt_max_deg": 6.1,
-  "tilt_mean_deg": 3.2,
-  "torque_max_Nm": 0.536,
-  "collisions_at_corners_and_centre": [
-   {
-    "at_mm": [
-     -28.0,
-     -65.5
-    ],
-    "pairs": [
-     [
-      "cable",
-      "desk",
-      0.0
-     ]
-    ]
-   },
-   {
-    "at_mm": [
-     -28.0,
-     65.5
-    ],
-    "pairs": [
-     [
-      "cable",
-      "desk",
-      0.0
-     ]
-    ]
-   },
-   {
-    "at_mm": [
-     0.0,
-     0.0
-    ],
-    "pairs": [
-     [
-      "cable",
-      "desk",
-      0.0
-     ]
-    ]
-   },
-   {
-    "at_mm": [
-     28.0,
-     -65.5
-    ],
-    "pairs": [
-     [
-      "cable",
-      "desk",
-      0.0
-     ]
-    ]
-   },
-   {
-    "at_mm": [
-     28.0,
-     65.5
-    ],
-    "pairs": [
-     [
-      "cable",
-      "desk",
-      0.0
-     ]
-    ]
-   }
-  ]
+  "tilt_max_deg": 0.0,
+  "tilt_mean_deg": 0.0,
+  "torque_max_Nm": 0.605,
+  "collisions": []
  },
  "holder_envelope": {
   "poses": 84,
@@ -154,85 +139,126 @@
   "full_reach_vs_rated": 1.54
  },
  "cable": {
+  "grasp_side_phi_deg": [
+   1.0,
+   0.0
+  ],
   "plug_pre": {
    "ok": true,
    "why": "",
-   "tilt_deg": 0.0,
+   "tilt_deg": 0.01,
    "q_deg": [
-    0.0,
-    64.3,
-    -145.4,
-    51.1,
-    -180.0
-   ]
+    -30.3,
+    140.6,
+    -150.8,
+    -26.1,
+    56.4
+   ],
+   "head_turn_rho_deg": 30.24
   },
   "plug_seated": {
    "ok": true,
    "why": "",
-   "tilt_deg": 0.0,
+   "tilt_deg": 0.01,
    "q_deg": [
-    0.0,
-    71.8,
-    -144.1,
-    42.4,
-    -180.0
-   ]
+    -29.4,
+    135.9,
+    -144.7,
+    -27.7,
+    56.8
+   ],
+   "head_turn_rho_deg": 30.96
   },
-  "unplug_torque_Nm_J2_J4": [
-   0.963,
-   0.898,
-   0.481
-  ],
-  "unplug_vs_rated": 0.98,
+  "unplug": {
+   "push_N": 0.86,
+   "push_through": "index pad (compression), held by the index's squeeze",
+   "push_safety": {
+    "rated": 1.33,
+    "stall": 3.84
+   },
+   "peel_deg": 25.0,
+   "peel_pose": {
+    "ok": true,
+    "why": "",
+    "tilt_deg": 0.79
+   },
+   "lift_needs_N": 1.05,
+   "pads_hold_N": {
+    "rated": 1.82,
+    "stall": 5.26
+   },
+   "lift_safety_at_rated": 1.74,
+   "straight_pull_hold_at_rated_N": 1.82,
+   "straight_pull_needs_N": 3.0,
+   "torque_Nm_J2_J4": [
+    0.257,
+    0.478,
+    0.027
+   ],
+   "torque_vs_rated": 0.49,
+   "ok": true
+  },
   "dock_pick": {
    "ok": true,
    "why": "",
-   "tilt_deg": 0.0,
+   "tilt_deg": 0.02,
    "q_deg": [
-    32.3,
-    66.6,
-    -141.7,
-    75.1,
-    0.0
-   ]
+    -2.4,
+    173.9,
+    -132.9,
+    -80.3,
+    70.0
+   ],
+   "head_turn_rho_deg": 142.72,
+   "worst_tilt_within_8mm_deg": 0.06
   },
   "collisions_head_12mm_out": [],
   "collisions_head_seated": [],
+  "collisions_hand_open_at_port": [],
+  "collisions_peel": [],
   "collisions_dock_pick": [],
+  "collisions_hand_open_at_dock": [],
+  "collisions_dock_12mm_out": [],
   "grip_on_flag_at_port": {
    "+x": {
-    "area_mm2": 71.5,
+    "area_mm2": 45.1,
     "centre_yz_mm": [
-     -17.1,
-     -14.8
-    ]
+     -19.9,
+     -13.6
+    ],
+    "centre_inside_flag_edge_mm": 3.6
    },
    "-x": {
-    "area_mm2": 71.2,
+    "area_mm2": 68.5,
     "centre_yz_mm": [
-     -17.2,
-     -13.2
-    ]
+     -19.1,
+     -13.1
+    ],
+    "centre_inside_flag_edge_mm": 4.4
    },
-   "centre_offset_mm": 1.7,
+   "centre_offset_mm": 1.0,
+   "rigid_parts_to_sleeve_mm": 0.93,
    "ok": true
   },
   "grip_on_flag_at_dock": {
    "+x": {
-    "area_mm2": 71.2,
+    "area_mm2": 45.1,
     "centre_yz_mm": [
-     -17.2,
-     -14.8
-    ]
+     -19.9,
+     -13.6
+    ],
+    "centre_inside_flag_edge_mm": 3.6
    },
    "-x": {
-    "area_mm2": 71.2,
+    "area_mm2": 68.6,
     "centre_yz_mm": [
-     -17.2,
-     -13.2
-    ]
+     -19.1,
+     -13.1
+    ],
+    "centre_inside_flag_edge_mm": 4.4
    },
-   "centre_offset_mm": 1.7,
+   "centre_offset_mm": 1.0,
+   "rigid_parts_to_sleeve_mm": 0.93,
    "ok": true
   }
  },

@@ -36,7 +36,8 @@ PINCH_INDEX = (0.0, 55.0, 5.7)
 PINCH_GAP = 9.0               # sleeve flats; the TPU pads squeeze ~0.5 mm each
 RELEASE_THUMB = (17.4, 20.0, 0.0, -11.1)    # thumb opened ~12 deg at the CMC: releases the sleeve
 
-HEAD_D = 9.0                  # round magnetic head body diameter (8 mm magnet face)
+HEAD_D = 9.0                  # round magnetic head body diameter
+HEAD_FACE_D = 8.0             # its magnet face
 HEAD_L = 22.0                 # head body length behind the face (cable strain relief behind it)
 # sleeve = grip flag (a plate PINCH_GAP thick that the pads pinch) + a tube clamping the head at the
 # flag's far edge: the tube axis passes FLAG_REACH mm beyond the pinch point (in the plate's mid-plane)

@@ -27,6 +27,7 @@ from ..cad.build import DENSITY, phone_mesh, to_mesh
 from ..model import charger as CH
 from ..model import params as P
 from . import cad as C
+from . import hand as HD
 from . import kin as K
 from . import params as D
 
@@ -48,12 +49,23 @@ PRINT = {
     "desk_clamp_rail": ("PETG", 1, "holder arm", "0.16 mm, 5 walls, 40% gyroid", "rail face down"),
     "desk_clamp_jaw": ("PETG", 2, "holder arm", "0.16 mm, 5 walls, 40% gyroid", "on its side"),
     "desk_clamp_pad": ("TPU-85A", 2, "holder arm", "0.12 mm, 100%", "flat"),
-    "desk_tool_body": ("PETG", 1, "operator arm", "0.16 mm, 4 walls, 30% gyroid", "hub down"),
-    "desk_finger": ("PETG", 1, "operator arm", "0.12 mm, 4 walls, 100%", "upright (tube axis vertical)"),
-    "desk_grip_jaw": ("PA12-CF", 2, "operator arm", "0.12 mm, 4 walls, 100%", "rack teeth up"),
-    "desk_grip_pinion": ("PA12-CF", 1, "operator arm", "0.12 mm, 100%", "flat"),
+    # operator hand (desk/hand.py): palm shells, index finger and thumb at human size
+    "desk_palm_dorsal": ("PETG", 1, "operator hand", "0.16 mm, 4 walls, 25% gyroid", "split face up, tree supports in the pockets"),
+    "desk_palm_palmar": ("PETG", 1, "operator hand", "0.16 mm, 4 walls, 25% gyroid", "split face up, tree supports under the CMC fork"),
+    "desk_index_yoke": ("PA12-CF", 1, "operator hand", "0.12 mm, 4 walls, 100%", "flat side down (y), no supports"),
+    "desk_index_proximal": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 40%", "on its side (lateral face down), tree supports under the fork discs"),
+    "desk_index_middle": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 40%", "on its side, tree supports under the fork discs"),
+    "desk_index_distal": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 100%", "on its side"),
+    "desk_index_pad": ("SILICONE-MAG", 1, "operator hand", "cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md), 100%", "-"),
+    "desk_index_nail": ("PLA", 1, "operator hand", "0.08 mm, 100%", "flat face down"),
+    "desk_index_pad_mold": ("PLA", 1, "operator hand", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
+    "desk_thumb": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 40%", "on its side, tree supports under the fork discs"),
+    "desk_thumb_distal": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 100%", "on its side"),
+    "desk_thumb_pad": ("SILICONE-MAG", 1, "operator hand", "cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md), 100%", "-"),
+    "desk_thumb_nail": ("PLA", 1, "operator hand", "0.08 mm, 100%", "flat face down"),
+    "desk_thumb_pad_mold": ("PLA", 1, "operator hand", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
+    "desk_spool": ("PA12-CF", 2, "operator hand", "0.08 mm, 100%", "flange down; ream the spline bore to fit"),
     "desk_riser": ("PETG", 1, "operator arm", "0.2 mm, 4 walls, 30% gyroid", "flat"),
-    "desk_tool_lid": ("PETG", 1, "operator arm", "0.2 mm, 4 walls, 40%", "plate down"),
     "desk_dock": ("PETG", 1, "desk", "0.2 mm, 3 walls, 25%", "base down"),
     "desk_sleeve": ("TPU-95A", 1, "cable head", "0.12 mm, 100%", "standing on the tube end (flag upright), no supports"),
     "desk_mast_base": ("PETG", 1, "desk", "0.2 mm, 4 walls, 30%", "base down"),
@@ -64,14 +76,25 @@ FILL = 0.5
 # purchased parts: (item, spec, qty, unit mass / note, supplier hint)
 PURCHASED = [
     ("Bus servo", "Feetech STS3215 12 V (30 kg.cm), with 25T horn and screws", 10, "55 g", "Feetech / LeRobot SO-101 kits"),
-    ("Mini servo", "Feetech SCS0009 (gripper)", 1, "13 g", "Feetech"),
+    ("Mini servo", "Feetech SCS0009 (index finger: MCP loop, PIP loop), 6 V", 2, "13 g", "Feetech"),
+    ("Buck converter", "6.0 V 2 A (SCS0009 from the 12 V supply), with a bus power-injection splice", 1, "", "docs/WIRING.md"),
+    ("Tendon", "UHMWPE braided line 0.50 mm (PE #4)", 1, "1 m", "two closed loops, ~0.2 m each"),
+    ("Crimp sleeve", "copper 1.0 mm double barrel", 6, "", "loop ends in the phalanx counterbores and the spools"),
+    ("Dowel pin", "ISO 2338 3m6, cut to length: MCP x 1, PIP x 1, DIP x 1, yoke hinge x 2, thumb CMC x 1, thumb IP x 1", 7, "", ""),
+    ("Lock dowel", "1.5 mm x 6 steel (thumb CMC x 2, thumb IP x 2)", 4, "", ""),
+    ("Lock pin", "2 mm x 20 steel (index yoke: abduction locked)", 1, "", ""),
+    ("Screw", "M2 x 8 pan (palm shells) + M2 x 3 heat-set inserts", 6, "", ""),
+    ("Touch sensor", "fingertip touch board: 2 x Melexis MLX90393 on 8 x 4.4 x 0.8 mm (docs/TOUCH.md)", 2, "", "index + thumb"),
+    ("Microcontroller", "Waveshare ESP32-S3-Zero (in the palm cavity): reads both touch boards (I2C), USB to the PC", 1, "", ""),
+    ("Touch switch", "Panasonic AQY212EH PhotoMOS (fingertip skin <-> ground)", 2, "", ""),
+    ("Pad materials", "Ecoflex 00-50, NdFeB powder MQFP-B, conductive carbon black (docs/TOUCH.md)", 1, "", ""),
     ("Servo bus board", "Feetech FE-URT-1 or Waveshare Bus Servo Adapter (A), USB", 1, "", ""),
     ("Power supply", "12 V 5 A DC adapter, 5.5 x 2.1 mm", 1, "", ""),
     ("Servo cables", "3-pin bus cables 200 mm (5 per arm) + 400 mm (2)", 12, "", ""),
     ("Bearing", "F684ZZ flanged, 4 x 9 x 4 mm", 6, "", "idler side of J2..J4, per arm 3"),
     ("Shoulder screw", "M4 x 6 shoulder (or M4 x 12 socket head as axle)", 6, "", ""),
     ("Heat-set insert", "M4 x 4 short (CAD hole 5.6 mm)", 6, "", "idler in each link wall"),
-    ("Screw", "M2 x 8 pan (lids, servo cases, gripper lid)", 84, "", ""),
+    ("Screw", "M2 x 8 pan (lids, servo cases)", 82, "", ""),
     ("Screw", "M2 x 6 pan (horn through the fork cheek: 7.6 mm from seat to case; J5 hub)", 32, "", ""),
     ("Screw", "M4 x 16 socket head (holder foot, dock, mast base through the plate)", 12, "", "with nut"),
     ("Screw", "M4 x 45 socket head (riser through the plate)", 4, "", "with nut"),
@@ -81,8 +104,6 @@ PURCHASED = [
     ("Heat-set insert", "M4 x 8 (riser top, CAD hole 5.6 mm)", 4, "", ""),
     ("Steel rod", "4 mm x 112 mm, ground (clamp guide rods)", 2, "", "cut from 4 mm drill rod"),
     ("Spring", D.CLAMP.spring, 4, "", ""),
-    ("Stylus nib", "conductive rubber stylus tip 8 mm (replaceable)", 2, "", "spare included"),
-    ("Force sensor", P.FSR_MODEL, 1, "", "behind the nib carrier"),
     ("Base plate", "laser-cut 6 mm acrylic or aluminium, base_plate.dxf", 1, "", ""),
     ("Rubber feet", "12 mm, M5", 4, "", ""),
     ("Mast tube", f"aluminium 20 x 1.5 mm, {D.DESK.eyes_h - 60:.0f} mm long", 1, "", ""),
@@ -186,8 +207,8 @@ R_PHONE = np.array([[0, 0, 1, 0], [1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, 1.0]])  
 
 
 def arm_items(which: str, q: Sequence[float], B: np.ndarray, with_payload: bool = True,
-              grip_gap: Optional[float] = None) -> List[Item]:
-    """grip_gap: gap between the gripper jaws (mm); None = fully open.  Pinching the 9 mm flag closes them to ~8."""
+              hand_pose: str = "tap") -> List[Item]:
+    """hand_pose: the operator hand's pose (desk/hand.py POSES)."""
     A = D.ARM
     F = [B @ T for T in K.fk(q)]
     W, G, DK = D.WHITE, D.GREY, D.DARK
@@ -228,21 +249,203 @@ def arm_items(which: str, q: Sequence[float], B: np.ndarray, with_payload: bool 
         if with_payload:
             it += phone_items(Ff @ K.tr(D.SCREEN_X) @ R_PHONE)
     else:
-        T_ = D.TOOL
-        it.append(Item(part_mesh("desk_tool_body"), Ff, W, "tool_body", which))
-        it.append(Item(part_mesh("desk_tool_lid"), Ff, W, "tool_lid", which))
-        it.append(Item(part_mesh("desk_finger"), Ff @ K.tr(T_.body_x[1] - 4), W, "finger", which))
-        nib = trimesh.util.concatenate([_cyl((T_.finger_x[1], 0, 0), (T_.tip_x - T_.nib_d / 2, 0, 0), T_.nib_d / 2),
-                                        trimesh.creation.icosphere(subdivisions=3, radius=T_.nib_d / 2)
-                                        .apply_translation((T_.tip_x - T_.nib_d / 2, 0, 0))])
-        it.append(Item(nib, Ff, (0.06, 0.06, 0.07), "nib", which))
-        pz = T_.pinch[2]
-        sh = K.tr(0, -(T_.jaw_open - (T_.jaw_open if grip_gap is None else grip_gap)) / 2, 0)   # jaws modelled open
-        it.append(Item(part_mesh("desk_grip_jaw"), Ff @ sh, W, "grip_jaw", which))
-        it.append(Item(part_mesh("desk_grip_jaw"), Ff @ K.tr(0, 0, pz) @ K.rotx(math.pi) @ K.tr(0, 0, -pz) @ sh, W, "grip_jaw", which))
-        it.append(Item(part_mesh("desk_grip_pinion"), Ff @ K.tr(T_.body_x[1] + 0.8, 0, pz) @ K.roty(math.pi / 2), G, "pinion", which))
-        it.append(Item(servo_mesh(D.GRIP_SERVO), Ff @ K.tr(T_.body_x[1] - 2 - D.GRIP_SERVO.body[2] / 2, 0, pz) @ R_SERVO_J5, sv, "servo_grip", which))
+        it += hand_items(Ff, hand_pose)
     return it
+
+
+# ----------------------------------------------------------------------------- operator hand
+SKIN_PAD = (0.20, 0.21, 0.24)          # magnetic silicone pads (dark grey)
+NAIL = (0.86, 0.84, 0.80)
+
+
+def hand_items(Ff: np.ndarray, pose: str = "tap") -> List[Item]:
+    """The operator's human hand (desk/hand.py) on the flange frame Ff, in the named hand pose."""
+    W, DK = D.WHITE, D.DARK
+    sv = (0.10, 0.10, 0.12)
+    Pm = Ff @ HD.palm_in_flange()
+    mcp, pip = HD.POSES[pose]
+    Fi = HD.index_frames(mcp, pip)
+    Ft = HD.thumb_frames()
+    it = [Item(part_mesh("desk_palm_dorsal"), Pm, W, "palm_dorsal", "operator"),
+          Item(part_mesh("desk_palm_palmar"), Pm, W, "palm_palmar", "operator"),
+          Item(part_mesh("desk_index_yoke"), Pm @ Fi[0], DK, "index_yoke", "operator")]
+    for k, nm in ((1, "index_proximal"), (2, "index_middle"), (3, "index_distal")):
+        it.append(Item(part_mesh("desk_" + nm), Pm @ Fi[k], W, nm, "operator"))
+    it.append(Item(part_mesh("desk_index_pad"), Pm @ Fi[3], SKIN_PAD, "index_pad", "operator"))
+    it.append(Item(part_mesh("desk_index_nail"), Pm @ Fi[3], NAIL, "index_nail", "operator"))
+    it.append(Item(part_mesh("desk_thumb"), Pm @ Ft[1], W, "thumb", "operator"))
+    it.append(Item(part_mesh("desk_thumb_distal"), Pm @ Ft[3], W, "thumb_distal", "operator"))
+    it.append(Item(part_mesh("desk_thumb_pad"), Pm @ Ft[3], SKIN_PAD, "thumb_pad", "operator"))
+    it.append(Item(part_mesh("desk_thumb_nail"), Pm @ Ft[3], NAIL, "thumb_nail", "operator"))
+    Hh = P.SCS0009.body[2]
+    Fx = HD.finger_frame()
+    ang = HD.servo_angles(mcp, pip)
+    for d in HD.DRIVES:
+        Ts = Pm @ d.frame
+        flip = K.roty(math.pi) if d.forward else np.eye(4)
+        it.append(Item(servo_mesh(P.SCS0009, horn=False), Ts @ K.tr(0, -Hh / 2, 0) @ flip, sv, "servo_" + d.name, "operator"))
+        it.append(Item(part_mesh("desk_spool"), Ts @ K.roty(-math.radians(ang[d.name])), D.GREY, "spool", "operator"))
+        # the loop's two strands, spool -> joint groove (drawn straight; the PIP loop to the MCP pass groove)
+        r_j = INDEX_R_PASS if d.name == "index_pip" else d.r_joint
+        for sgn in (1, -1):
+            a = (Pm @ Fx @ np.array([d.x_spool, d.groove_y, sgn * HD.SPOOL_R, 1]))[:3]
+            b = (Pm @ Fx @ np.array([0.0, d.groove_y, sgn * r_j, 1]))[:3]
+            it.append(Item(_cyl(a, b, 0.3, 8), np.eye(4), (0.92, 0.92, 0.90), "tendon", "operator"))
+    return it
+
+
+INDEX_R_PASS = HD.INDEX.r_pass
+HAND_NAMES = ("palm_dorsal", "palm_palmar", "index_yoke", "index_proximal", "index_middle", "index_distal", "index_pad",
+              "index_nail", "thumb", "thumb_distal", "thumb_pad", "thumb_nail", "servo_index_mcp", "servo_index_pip",
+              "spool", "tendon")
+
+
+def hand_mass_com(pose: str = "tap") -> Tuple[float, np.ndarray]:
+    """Mass (g) of the operator hand and its centre of mass in the flange frame: printed parts from their
+    meshes (density x the infill share their settings give), the two SCS0009, the touch MCU and wiring."""
+    fill = {"palm_dorsal": 0.45, "palm_palmar": 0.45, "index_proximal": 0.6, "index_middle": 0.6, "thumb": 0.6}
+    dens = {"index_pad": DENSITY["SILICONE-MAG"], "thumb_pad": DENSITY["SILICONE-MAG"], "index_nail": DENSITY["PLA"],
+            "thumb_nail": DENSITY["PLA"], "index_yoke": DENSITY["PA12-CF"], "spool": DENSITY["PA12-CF"]}
+    m_tot, mc = 0.0, np.zeros(3)
+    for it in hand_items(np.eye(4), pose):
+        if it.name == "tendon":
+            continue
+        if it.name.startswith("servo_"):
+            m, c = P.SCS0009.mass, (it.T @ np.r_[it.mesh.centroid, 1.0])[:3]
+        else:
+            mm = it.mesh.copy()
+            mm.apply_transform(it.T)
+            m = abs(mm.volume) / 1000.0 * dens.get(it.name, DENSITY["PETG"]) * fill.get(it.name, 1.0)
+            c = mm.center_mass if mm.is_watertight else mm.centroid
+        m_tot += m
+        mc += m * np.asarray(c)
+    extra, at = 12.0, np.array([30.0, -15.0, 0.0])         # ESP32-S3-Zero + PhotoMOS + wires + pins + screws (in the palm)
+    m_tot += extra
+    mc += extra * at
+    return m_tot, mc / m_tot
+
+
+def _tip_meshes(pose: str) -> Tuple[trimesh.Trimesh, trimesh.Trimesh]:
+    """Outer surfaces of the index and thumb fingertips (distal + pad) in the palm frame."""
+    from ..cad import hand_parts as Hp
+    key_i = "tipmesh_index"
+    if key_i not in _CACHE:
+        _CACHE[key_i] = to_mesh(Hp.body_tip(HD.INDEX.segments[2]), fine=True)
+        _CACHE["tipmesh_thumb"] = to_mesh(Hp.body_tip(HD.THUMB.segments[2]), fine=True)
+    mcp, pip = HD.POSES[pose]
+    mi = _CACHE[key_i].copy()
+    mi.apply_transform(HD.index_frames(mcp, pip)[3])
+    mt = _CACHE["tipmesh_thumb"].copy()
+    mt.apply_transform(HD.thumb_frames()[3])
+    return mi, mt
+
+
+_HAND_GEOM: Dict[str, object] = {}
+
+
+TAP_ANGLE = 70.0       # deg: the finger meets the glass on the tip pulp, this far from the pad normal toward the tip
+
+
+def tap_frame() -> np.ndarray:
+    """Touch frame in the flange frame, in the tap pose: origin = the pulp point that meets the glass, z = the
+    finger surface's outward normal there (into the glass), x = the distal phalanx's axis seen in the glass
+    plane.  The contact point is the fingertip mesh's furthest point along that normal: with the normal
+    TAP_ANGLE from the pad normal toward the tip it lies on the tip pulp, 20 deg short of the fingertip's apex,
+    where a person presses a small button with a pointed index (the finger ~70 deg to the glass).
+
+    Why this pose: the arm (SO-101 size, 251 mm from shoulder to wrist) is far shorter than a person's, and a
+    human-size hand held flat to the screen (pad normal across the forearm) puts the wrist 260-440 mm from the
+    shoulder: out of reach.  Pressing along the forearm, as here, reaches every point of the screen exactly
+    (desk.analysis tap grid)."""
+    if "tap" not in _HAND_GEOM:
+        mi, _ = _tip_meshes("tap")
+        F3 = HD.index_frames(*HD.POSES["tap"])[3]
+        a = math.radians(TAP_ANGLE)
+        u = F3[:3, :3] @ np.array([math.sin(a), 0.0, -math.cos(a)])
+        v = mi.vertices
+        c = v[int(np.argmax(v @ u))]
+        ax = F3[:3, 0] - u * (F3[:3, 0] @ u)
+        ax /= np.linalg.norm(ax)
+        G = np.eye(4)
+        G[:3, 0], G[:3, 1], G[:3, 2], G[:3, 3] = ax, np.cross(u, ax), u, c
+        _HAND_GEOM["tap"] = HD.palm_in_flange() @ G
+    return _HAND_GEOM["tap"]
+
+
+def tap_point() -> np.ndarray:
+    """Where the index pulp meets the glass (flange frame)."""
+    return tap_frame()[:3, 3]
+
+
+def tap_q(p_desk: np.ndarray, n_desk: np.ndarray, up_desk: np.ndarray, hover: float = 0.0,
+          return_angle: bool = False):
+    """Operator pose with the index pulp on the screen point p (screen normal n, screen 'up' up_desk), hovering
+    `hover` mm off the glass.  The finger may meet the glass from any direction in the glass plane (psi = the
+    turn of the finger's axis from screen-up about the normal); the 5-axis arm reaches an exact touch only
+    for isolated psi: both families (finger down / up the screen) are searched, the hand-above one first."""
+    G = tap_frame()
+    Gi = np.linalg.inv(G)
+    n = np.asarray(n_desk, float)
+    up = np.asarray(up_desk, float)
+    side = np.cross(n, up)
+    o = np.asarray(p_desk, float) + n * hover
+
+    def at(psi):
+        W = np.eye(4)
+        x = math.cos(psi) * up + math.sin(psi) * side
+        W[:3, 0], W[:3, 1], W[:3, 2], W[:3, 3] = x, np.cross(-n, x), -n, o
+        Fn = W @ Gi
+        return operator_q(o, Fn[:3, 0], G[:3, 3], Fn[:3, 2])
+
+    def refine(r, psi, spans=(2.0, 0.4, 0.08)):
+        for span in spans:
+            for d in np.radians(np.linspace(-span, span, 9)):
+                rr = at(psi + d)
+                if (not rr.ok, rr.tilt_err) < (not r.ok, r.tilt_err):
+                    r, psi_new = rr, psi + d
+                    psi = psi_new
+        return r, psi
+
+    # two families of exact touches: the finger pointing down the screen (hand above the touch point, as a
+    # person reaches over a phone held in front: preferred) and pointing up it (hand below: the screen's top)
+    cands = []
+    for lo, hi in ((90.0, 270.0), (-90.0, 90.0)):
+        best = None
+        for psi in np.radians(np.arange(lo, hi + 1e-6, 2.0)):
+            r = at(psi)
+            if best is None or (not r.ok, r.tilt_err) < (not best[0].ok, best[0].tilt_err):
+                best = (r, psi)
+        cands.append(refine(*best))
+    exact = [c for c in cands if c[0].ok and c[0].tilt_err < 0.3]
+    r, psi = exact[0] if exact else min(cands, key=lambda c: (not c[0].ok, c[0].tilt_err))
+    psi = (psi + math.pi) % (2 * math.pi) - math.pi
+    return (r, math.degrees(psi)) if return_angle else r
+
+
+def pinch_frame() -> np.ndarray:
+    """Pinch frame in the flange frame, from the fingertip meshes in the pinch pose: origin midway between the
+    closest points of the two fingertips, z = thumb -> index, x = in the flag plane away from the palm."""
+    if "pinch" not in _HAND_GEOM:
+        mi, mt = _tip_meshes("pinch")
+        cm = trimesh.collision.CollisionManager()
+        cm.add_object("thumb", mt)
+        dist, data = cm.min_distance_single(mi, return_data=True)
+        pt, pi = data.point("thumb"), data.point("__external")
+        z = (pi - pt) / np.linalg.norm(pi - pt)
+        mid = 0.5 * (pi + pt)
+        d = mid - np.array([50.0, 0.0, 0.0])
+        x = d - z * (d @ z)
+        x /= np.linalg.norm(x)
+        G = np.eye(4)
+        G[:3, 0], G[:3, 1], G[:3, 2], G[:3, 3] = x, np.cross(z, x), z, mid
+        _HAND_GEOM["pinch"] = HD.palm_in_flange() @ G
+        _HAND_GEOM["pinch_gap"] = float(dist)
+    return _HAND_GEOM["pinch"]
+
+
+def pinch_gap() -> float:
+    pinch_frame()
+    return float(_HAND_GEOM["pinch_gap"])
 
 
 def phone_items(Tp: np.ndarray) -> List[Item]:
@@ -289,21 +492,85 @@ def hold_pose() -> Tuple[np.ndarray, np.ndarray]:
     return r.q, Tp
 
 
-def grip_head_q(H: np.ndarray) -> K.IKResult:
-    """Operator pose with the gripper's pinch point on the sleeve flag of the head at frame H: the tool axis
-    runs along the head's +y (toward the head), the flange's up along the head's -z (behind the face), so the
-    jaws close across the flag along the head's x."""
-    g = (H @ np.r_[D.SLEEVE.pinch, 1.0])[:3]
-    return operator_q(g, H[:3, 1], D.TOOL.pinch, -H[:3, 2])
+def _grip_try(H: np.ndarray, side: float, phi: float, rho: float) -> K.IKResult:
+    G = pinch_frame()
+    Fl = _flag_frame(H @ K.rotz(rho), side, phi)
+    Fn = Fl @ np.linalg.inv(G)
+    return operator_q(Fl[:3, 3], Fn[:3, 0], G[:3, 3], Fn[:3, 2])
+
+
+def _grip_key(r: K.IKResult) -> Tuple[bool, float]:
+    return (not r.ok, round(r.tilt_err, 3))
+
+
+def grip_head_q(H: np.ndarray, grasp: Optional[Tuple[float, float]] = None, rho: Optional[float] = None,
+                return_frame: bool = False):
+    """Operator pose that pinches the sleeve flag of the head at frame H between the index and thumb pads.
+
+    The hand's pinch frame (pinch_frame) goes on the flag's pinch point with its axis along the flag normal;
+    the grasp = (side, phi): which flag face the index presses and the turn of the hand about the flag
+    normal.  The round magnetic head seats at any turn about its own axis (rho), in the port and in the dock,
+    so rho is free at every place; the grasp is fixed once the head is pinched (default: GRASP, which is
+    chosen for the port and the dock together, see choose_grasp).  A 5-axis arm reaches a 6-D grasp only
+    for some rho: rho is searched (2 deg grid, then refined) for the least tilt error (0 = exact)."""
+    side, phi = GRASP if grasp is None else grasp
+    rhos = np.radians(np.arange(0.0, 360.0, 4.0)) if rho is None else [rho]
+    best = None
+    for rh in rhos:
+        r = _grip_try(H, side, phi, rh)
+        if best is None or _grip_key(r) < _grip_key(best[0]):
+            best = (r, rh)
+    r, rh = best
+    if rho is None:
+        for span in (4.0, 0.8, 0.16):
+            for d in np.radians(np.linspace(-span, span, 9)):
+                rr = _grip_try(H, side, phi, rh + d)
+                if _grip_key(rr) < _grip_key(r):
+                    r, rh_new = rr, rh + d
+                    rh = rh_new
+    if return_frame:
+        return r, {"side": side, "phi_deg": round(math.degrees(phi), 2), "rho_deg": round(math.degrees(rh) % 360.0, 2)}
+    return r
+
+
+# grasp of the flag held from the dock to the port and back: index on the +x face (side +1) or -x face,
+# hand turned phi about the flag normal; set by choose_grasp() (desk.analysis checks it)
+GRASP: Tuple[float, float] = (1.0, 0.0)
+
+
+def choose_grasp(step: float = 10.0) -> Tuple[float, float]:
+    """The grasp for which the port (head 12 mm out and seated) and the dock are all reached with the least
+    worst tilt error, among those whose hand pose is clear of the phone, the holder and the desk."""
+    qh, Tp = hold_pose()
+    Hs = [port_frame(Tp) @ K.tr(0, 0, -12.0), port_frame(Tp), dock_frame()]
+    res = []
+    for side in (1.0, -1.0):
+        for phi in np.radians(np.arange(-180.0, 180.0, step)):
+            worst = 0.0
+            for H in Hs:
+                r = grip_head_q(H, (side, phi))
+                worst = max(worst, 1e3 if not r.ok else r.tilt_err)
+                if worst > 5.0:
+                    break
+            res.append((worst, side, phi))
+    res.sort()
+    return res
+
+
+def _flag_frame(H: np.ndarray, side: float, phi: float) -> np.ndarray:
+    """Frame on the flag's pinch point: z = side * head x (flag normal), x = cos(phi) head y + sin(phi) head z."""
+    R = np.eye(4)
+    z = side * np.array([1.0, 0, 0])
+    x = np.array([0.0, math.cos(phi), math.sin(phi)])
+    R[:3, 0], R[:3, 1], R[:3, 2] = x, np.cross(z, x), z
+    return H @ K.tr(*D.SLEEVE.pinch) @ R
 
 
 def dock_frame() -> np.ndarray:
-    """Head frame in the dock: face down on the steel disc, sleeve flag toward the operator arm."""
+    """Head frame in the dock: the seat frame (desk.cad.dock_seat_T) on the dock foot; the head turns freely
+    about its axis there (grip_head_q picks the turn)."""
     dx, dy = D.DESK.dock
-    v = np.array(D.DESK.operator_base, float) - np.array([dx, dy])
-    a = math.atan2(v[1], v[0])
-    # head z = -Z (face down); head -y must point toward the operator: y = -v
-    return K.tr(dx, dy, D.DESK.dock_cup_top - 2.0) @ K.rotz(a - math.pi / 2) @ K.rotx(math.pi)
+    return K.tr(dx, dy, 0) @ C.dock_seat_T()
 
 
 def operator_q(p_desk, d_desk, off, up_desk) -> K.IKResult:
@@ -328,9 +595,27 @@ def eye_T() -> np.ndarray:
     return T
 
 
-def desk_items(scene: str = "tap", head_out: float = 6.0) -> List[Item]:
-    """The whole desk. scene: 'tap' (finger on the screen), 'plug' (gripper putting the cable head on the port,
-    head_out mm before it seats), 'dock' (gripper on the head in the dock cup), 'rest'."""
+REST_Q = (-60.0, 130.0, -110.0, -60.0, 0.0)  # operator parked: folded up and turned aside, clear of the desk and of
+                                             # the eyes' view of the screen (desk.analysis)
+PEEL_DEG = 25.0           # unplugging: the head is tipped this far about its magnet face's edge (peel_frame)
+
+
+def peel_frame(H: np.ndarray, rho: float, deg: float = PEEL_DEG) -> np.ndarray:
+    """Head frame tipped `deg` about the edge of its magnet face, the way a person takes a magnetic plug off:
+    the index pad pushes the flag along its normal toward the thumb side (the index is on the head's +x face,
+    turned by rho, with GRASP side +1), and the head turns about the face edge on the thumb side.  The push
+    needs no friction (it goes into the index pad), and the magnet lets go at a fraction of the straight pull.
+    (Tipping it the other way, pushed by the rigid thumb, folds the elbow past its limit: desk.analysis.)"""
+    a = CH.HEAD_FACE_D / 2
+    s = -GRASP[0]
+    Hr = H @ K.rotz(rho)
+    return Hr @ K.tr(s * a, 0, 0) @ K.roty(-s * math.radians(deg)) @ K.tr(-s * a, 0, 0)
+
+
+def desk_items(scene: str = "tap", head_out: float = 6.0, hand_pose: Optional[str] = None) -> List[Item]:
+    """The whole desk. scene: 'tap' (finger on the screen), 'plug' (hand putting the cable head on the port,
+    head_out mm before it seats), 'peel' (the head tipped PEEL_DEG off the port), 'dock' (hand on the head in
+    the dock), 'rest'.  hand_pose: the hand's pose instead of the scene's own (e.g. 'open' at the port)."""
     it: List[Item] = []
     plate = _cq_mesh("plate", C.base_plate)
     it.append(Item(plate, np.eye(4), (0.95, 0.95, 0.96), "base_plate", "desk"))
@@ -342,22 +627,30 @@ def desk_items(scene: str = "tap", head_out: float = 6.0) -> List[Item]:
     it.append(Item(part_mesh("desk_dock"), dock_T, D.WHITE, "dock", "desk"))
     ox, oy = D.DESK.operator_base
     it.append(Item(part_mesh("desk_riser"), K.tr(ox, oy, 0), D.WHITE, "riser", "desk"))
-    cable_end = (dx, dy + 30, 0)
-    T_ = D.TOOL
+    cable_end = (C.CABLE_HOLE[0], C.CABLE_HOLE[1], 0)
     if scene == "plug":
         Hh = port_frame(Tp) @ K.tr(0, 0, -head_out)                # head_out mm before the magnet takes it
-        r = grip_head_q(Hh)
-        it += cable_items(Hh, cable_end)
+        r, g = grip_head_q(Hh, return_frame=True)
+        it += cable_items(Hh @ K.rotz(math.radians(g["rho_deg"])), cable_end)
+    elif scene == "peel":
+        rho = math.radians(grip_head_q(port_frame(Tp), return_frame=True)[1]["rho_deg"])
+        Hp = peel_frame(port_frame(Tp), rho) @ K.tr(0, 0, -head_out)
+        r = grip_head_q(Hp, rho=0.0)
+        it += cable_items(Hp, cable_end)
     else:
         if scene == "tap":
-            p = c + xp * 12.0 + yp * 30.0
-            r = operator_q(p, -n, [T_.tip_x, 0, 0], yp)
-        elif scene == "dock":
-            r = grip_head_q(dock_frame() @ K.tr(0, 0, -head_out))
-        else:
-            r = K.IKResult(np.radians([0, 100, -125, -40, 0]), True, 0.0)
-        it += cable_items(dock_frame() @ K.tr(0, 0, -(head_out if scene == "dock" else 0.0)), cable_end)
-    it += arm_items("operator", r.q, K.base_T("operator"), grip_gap=8.0 if scene in ("plug", "dock") else None)
+            p = c + xp * 8.0 - yp * 30.0                      # lower half: the hand reaches over from above
+            r = tap_q(p, n, yp)
+        Hd = dock_frame() @ K.tr(0, 0, -(head_out if scene == "dock" else 0.0))
+        rho = grip_head_q(dock_frame(), return_frame=True)[1]["rho_deg"]   # the head rests in the dock at this turn
+        if scene == "dock":
+            r = grip_head_q(Hd, rho=math.radians(rho))
+        elif scene != "tap":
+            r = K.IKResult(np.radians(REST_Q), True, 0.0)
+        it += cable_items(Hd @ K.rotz(math.radians(rho)), cable_end)
+    if hand_pose is None:
+        hand_pose = "pinch" if scene in ("plug", "dock", "peel") else ("rest" if scene == "rest" else "tap")
+    it += arm_items("operator", r.q, K.base_T("operator"), hand_pose=hand_pose)
     # mast + eyes
     mx, my = D.DESK.mast
     it.append(Item(part_mesh("desk_mast_base"), K.tr(mx, my, 0), D.WHITE, "mast_base", "desk"))

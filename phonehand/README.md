@@ -68,7 +68,7 @@ pytest phonehand/tests -m "not slow"     # 快速测试（上面列出的命令�
 * [docs/ASSEMBLY.md](docs/ASSEMBLY.md)：装配和工作台布局
 * [docs/PRINTING.md](docs/PRINTING.md)：材料和打印参数
 * [docs/WIRING.md](docs/WIRING.md)：电源、舵机总线、指尖传感器、相机
-* [docs/DESK.md](docs/DESK.md)：桌面双臂版（白色桌面臂 + 弹簧手机夹 + 指尖和小夹爪），尺寸、检查结果、怎么生成
+* [docs/DESK.md](docs/DESK.md)：桌面双臂版（白色桌面臂 + 弹簧手机夹 + 人手大小的拇指和食指），尺寸、检查结果、怎么生成
 
 ## 原则
 

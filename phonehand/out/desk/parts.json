@@ -81,7 +81,7 @@
   ],
   "mass_g_est": 46.3,
   "settings": "0.2 mm, 4 walls, 30% gyroid",
-  "orient": "on its side (horn cheek down), supports under the far cheek",
+  "orient": "on its side (horn cheek down); the link body stands 4.5 mm off the bed: tree supports under it",
   "files": {
    "common": "stl/desk_upper_arm.stl"
   },
@@ -107,7 +107,7 @@
   "files": {
    "common": "stl/desk_upper_arm_lid.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.0
  },
  "desk_forearm": {
   "material": "PETG",
@@ -125,7 +125,7 @@
   ],
   "mass_g_est": 48.9,
   "settings": "0.2 mm, 4 walls, 30% gyroid",
-  "orient": "on its side (horn cheek down), supports under the far cheek",
+  "orient": "on its side (horn cheek down); the link body stands 4.5 mm off the bed: tree supports under it",
   "files": {
    "common": "stl/desk_forearm.stl"
   },
@@ -183,7 +183,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 2661.0,
+  "volume_mm3": 2673.2,
   "bbox_mm": [
    34.8,
    36.7,
@@ -285,93 +285,335 @@
   },
   "build_s": 0.0
  },
- "desk_tool_body": {
+ "desk_palm_dorsal": {
   "material": "PETG",
   "qty": 1,
-  "group": "operator arm",
+  "group": "operator hand",
   "chiral": false,
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 51683.7,
+  "volume_mm3": 33248.3,
   "bbox_mm": [
-   47.0,
-   32.0,
-   62.9
+   86.0,
+   86.0,
+   17.7
   ],
-  "mass_g_est": 32.8,
-  "settings": "0.16 mm, 4 walls, 30% gyroid",
-  "orient": "hub down",
+  "mass_g_est": 21.1,
+  "settings": "0.16 mm, 4 walls, 25% gyroid",
+  "orient": "split face up, tree supports in the pockets",
   "files": {
-   "common": "stl/desk_tool_body.stl"
+   "common": "stl/desk_palm_dorsal.stl"
+  },
+  "build_s": 0.3
+ },
+ "desk_palm_palmar": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 45492.5,
+  "bbox_mm": [
+   86.0,
+   87.5,
+   36.8
+  ],
+  "mass_g_est": 28.9,
+  "settings": "0.16 mm, 4 walls, 25% gyroid",
+  "orient": "split face up, tree supports under the CMC fork",
+  "files": {
+   "common": "stl/desk_palm_palmar.stl"
+  },
+  "build_s": 0.8
+ },
+ "desk_index_yoke": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 4096.2,
+  "bbox_mm": [
+   25.7,
+   16.5,
+   21.0
+  ],
+  "mass_g_est": 4.7,
+  "settings": "0.12 mm, 4 walls, 100%",
+  "orient": "flat side down (y), no supports",
+  "files": {
+   "common": "stl/desk_index_yoke.stl"
+  },
+  "build_s": 0.0
+ },
+ "desk_index_proximal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 11234.3,
+  "bbox_mm": [
+   64.5,
+   19.4,
+   18.3
+  ],
+  "mass_g_est": 7.1,
+  "settings": "0.12 mm, 4 walls, 40%",
+  "orient": "on its side (lateral face down), tree supports under the fork discs",
+  "files": {
+   "common": "stl/desk_index_proximal.stl"
+  },
+  "build_s": 0.2
+ },
+ "desk_index_middle": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 4742.2,
+  "bbox_mm": [
+   39.5,
+   17.5,
+   15.6
+  ],
+  "mass_g_est": 3.0,
+  "settings": "0.12 mm, 4 walls, 40%",
+  "orient": "on its side, tree supports under the fork discs",
+  "files": {
+   "common": "stl/desk_index_middle.stl"
   },
   "build_s": 0.1
  },
- "desk_finger": {
+ "desk_index_distal": {
   "material": "PETG",
   "qty": 1,
-  "group": "operator arm",
+  "group": "operator hand",
   "chiral": false,
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 4193.0,
+  "volume_mm3": 1378.6,
   "bbox_mm": [
-   42.0,
-   14.0,
-   14.0
+   23.9,
+   16.1,
+   12.7
   ],
-  "mass_g_est": 5.3,
+  "mass_g_est": 1.8,
   "settings": "0.12 mm, 4 walls, 100%",
-  "orient": "upright (tube axis vertical)",
+  "orient": "on its side",
   "files": {
-   "common": "stl/desk_finger.stl"
-  },
-  "build_s": 0.0
- },
- "desk_grip_jaw": {
-  "material": "PA12-CF",
-  "qty": 2,
-  "group": "operator arm",
-  "chiral": false,
-  "solids": 1,
-  "valid": true,
-  "watertight": true,
-  "volume_mm3": 2116.9,
-  "bbox_mm": [
-   30.7,
-   30.0,
-   17.4
-  ],
-  "mass_g_est": 2.4,
-  "settings": "0.12 mm, 4 walls, 100%",
-  "orient": "rack teeth up",
-  "files": {
-   "common": "stl/desk_grip_jaw.stl"
-  },
-  "build_s": 0.0
- },
- "desk_grip_pinion": {
-  "material": "PA12-CF",
-  "qty": 1,
-  "group": "operator arm",
-  "chiral": false,
-  "solids": 1,
-  "valid": true,
-  "watertight": true,
-  "volume_mm3": 450.1,
-  "bbox_mm": [
-   14.4,
-   14.4,
-   4.0
-  ],
-  "mass_g_est": 0.5,
-  "settings": "0.12 mm, 100%",
-  "orient": "flat",
-  "files": {
-   "common": "stl/desk_grip_pinion.stl"
+   "common": "stl/desk_index_distal.stl"
   },
   "build_s": 0.2
+ },
+ "desk_index_pad": {
+  "material": "SILICONE-MAG",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 338.1,
+  "bbox_mm": [
+   12.8,
+   15.9,
+   7.4
+  ],
+  "mass_g_est": 0.5,
+  "settings": "cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md), 100%",
+  "orient": "-",
+  "files": {
+   "common": "stl/desk_index_pad.stl"
+  },
+  "build_s": 0.4
+ },
+ "desk_index_nail": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 173.5,
+  "bbox_mm": [
+   9.4,
+   11.4,
+   2.7
+  ],
+  "mass_g_est": 0.2,
+  "settings": "0.08 mm, 100%",
+  "orient": "flat face down",
+  "files": {
+   "common": "stl/desk_index_nail.stl"
+  },
+  "build_s": 0.0
+ },
+ "desk_index_pad_mold": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 6342.7,
+  "bbox_mm": [
+   31.1,
+   24.5,
+   20.0
+  ],
+  "mass_g_est": 3.9,
+  "settings": "0.12 mm, 3 walls, 30%; sand the cavity, mold release",
+  "orient": "open top up",
+  "files": {
+   "common": "stl/desk_index_pad_mold.stl"
+  },
+  "build_s": 0.6
+ },
+ "desk_thumb": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 25756.6,
+  "bbox_mm": [
+   100.9,
+   23.0,
+   20.5
+  ],
+  "mass_g_est": 16.4,
+  "settings": "0.12 mm, 4 walls, 40%",
+  "orient": "on its side, tree supports under the fork discs",
+  "files": {
+   "common": "stl/desk_thumb.stl"
+  },
+  "build_s": 0.3
+ },
+ "desk_thumb_distal": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 3678.5,
+  "bbox_mm": [
+   36.4,
+   20.4,
+   15.8
+  ],
+  "mass_g_est": 4.7,
+  "settings": "0.12 mm, 4 walls, 100%",
+  "orient": "on its side",
+  "files": {
+   "common": "stl/desk_thumb_distal.stl"
+  },
+  "build_s": 0.1
+ },
+ "desk_thumb_pad": {
+  "material": "SILICONE-MAG",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 666.4,
+  "bbox_mm": [
+   20.9,
+   19.7,
+   8.4
+  ],
+  "mass_g_est": 1.0,
+  "settings": "cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md), 100%",
+  "orient": "-",
+  "files": {
+   "common": "stl/desk_thumb_pad.stl"
+  },
+  "build_s": 0.4
+ },
+ "desk_thumb_nail": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 344.4,
+  "bbox_mm": [
+   15.3,
+   14.1,
+   3.0
+  ],
+  "mass_g_est": 0.4,
+  "settings": "0.08 mm, 100%",
+  "orient": "flat face down",
+  "files": {
+   "common": "stl/desk_thumb_nail.stl"
+  },
+  "build_s": 0.0
+ },
+ "desk_thumb_pad_mold": {
+  "material": "PLA",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 10830.8,
+  "bbox_mm": [
+   43.9,
+   28.5,
+   21.2
+  ],
+  "mass_g_est": 6.7,
+  "settings": "0.12 mm, 3 walls, 30%; sand the cavity, mold release",
+  "orient": "open top up",
+  "files": {
+   "common": "stl/desk_thumb_pad_mold.stl"
+  },
+  "build_s": 0.5
+ },
+ "desk_spool": {
+  "material": "PA12-CF",
+  "qty": 2,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 781.0,
+  "bbox_mm": [
+   13.0,
+   9.1,
+   13.0
+  ],
+  "mass_g_est": 0.9,
+  "settings": "0.08 mm, 100%",
+  "orient": "flange down; ream the spline bore to fit",
+  "files": {
+   "common": "stl/desk_spool.stl"
+  },
+  "build_s": 0.0
  },
  "desk_riser": {
   "material": "PETG",
@@ -395,28 +637,6 @@
   },
   "build_s": 0.1
  },
- "desk_tool_lid": {
-  "material": "PETG",
-  "qty": 1,
-  "group": "operator",
-  "chiral": false,
-  "solids": 1,
-  "valid": true,
-  "watertight": true,
-  "volume_mm3": 2378.9,
-  "bbox_mm": [
-   29.2,
-   28.0,
-   6.2
-  ],
-  "mass_g_est": 1.5,
-  "settings": "0.2 mm, 4 walls, 40%",
-  "orient": "plate down",
-  "files": {
-   "common": "stl/desk_tool_lid.stl"
-  },
-  "build_s": 0.0
- },
  "desk_dock": {
   "material": "PETG",
   "qty": 1,
@@ -425,13 +645,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 32188.3,
+  "volume_mm3": 48111.9,
   "bbox_mm": [
-   60.0,
-   60.0,
-   62.0
+   48.0,
+   63.5,
+   152.5
   ],
-  "mass_g_est": 20.4,
+  "mass_g_est": 30.6,
   "settings": "0.2 mm, 3 walls, 25%",
   "orient": "base down",
   "files": {
@@ -447,19 +667,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 4564.7,
+  "volume_mm3": 4002.1,
   "bbox_mm": [
    13.4,
-   32.7,
-   21.0
+   30.2,
+   20.0
   ],
-  "mass_g_est": 5.5,
+  "mass_g_est": 4.8,
   "settings": "0.12 mm, 100%",
-  "orient": "flag face down",
+  "orient": "standing on the tube end (flag upright), no supports",
   "files": {
    "common": "stl/desk_sleeve.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.0
  },
  "desk_mast_base": {
   "material": "PETG",
@@ -503,6 +723,6 @@
   "files": {
    "common": "stl/desk_mast_head.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.0
  }
 }

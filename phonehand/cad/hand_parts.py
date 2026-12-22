@@ -221,9 +221,13 @@ def _core(seg: SegmentSpec, t: float) -> cq.Workplane:
     return body_tip(c)
 
 
-def _pad_region(seg: SegmentSpec) -> cq.Workplane:
+def _pad_regions(seg: SegmentSpec) -> List[cq.Workplane]:
+    """The pulp under the nail line, and around the tip up to the tip's equator (z 0): like a person's pulp,
+    which wraps the fingertip's apex up to the nail's free edge (the desk hand presses with the tip pulp)."""
     L = seg.L
-    return box(0.30 * L, 1.10 * L, -BIG, BIG, -BIG, -0.12 * seg.h1)
+    # (the tip's end cap spans z +-0.9: region faces stay clear of it, or the boolean fails)
+    return [box(0.30 * L, 1.10 * L, -BIG, BIG, -BIG, -0.12 * seg.h1), box(0.88 * L, 1.10 * L, -BIG, BIG, -BIG, -1.0),
+            box(0.95 * L, 1.10 * L, -BIG, BIG, -BIG, 1.0)]
 
 
 def _nail_region(seg: SegmentSpec) -> cq.Workplane:
@@ -232,7 +236,12 @@ def _nail_region(seg: SegmentSpec) -> cq.Workplane:
 
 
 def _pad_shell(seg: SegmentSpec) -> cq.Workplane:
-    return body_tip(seg).intersect(_pad_region(seg)).cut(_core(seg, PAD_T))
+    b = body_tip(seg)
+    parts = [b.intersect(r) for r in _pad_regions(seg)]
+    out = parts[0]
+    for p in parts[1:]:
+        out = out.union(p)
+    return out.cut(_core(seg, PAD_T))
 
 
 def _nail_shell(seg: SegmentSpec) -> cq.Workplane:
@@ -272,7 +281,7 @@ def fingertip_mold(seg: SegmentSpec, distal: cq.Workplane) -> cq.Workplane:
     down, and the silicone is poured into the gap (= the pad) from the open top.  `distal` is the printed
     distal phalanx (with the pad cut away)."""
     L, w0, h0 = seg.L, seg.w0, seg.h0
-    top = -0.12 * seg.h1                                   # pad region upper edge = mold top
+    top = 1.0                                              # pad region upper edge (at the apex) = mold top
     body = box(0.20 * L, 1.10 * L + 3.0, -w0 / 2 - 4.0, w0 / 2 + 4.0, -h0 / 2 - 4.0, top)
     cheeks = box(-8.0, 0.20 * L + 0.5, -w0 / 2 - 4.0, w0 / 2 + 4.0, -9.0, 9.0)
     mold = body.union(cheeks)
