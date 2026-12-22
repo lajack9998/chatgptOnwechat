@@ -238,7 +238,9 @@ def right_index_limits():
 
 
 PALM_PROBES = [(x, y, z) for x in (15.0, 50.0, 85.0) for y in (-36.0, 0.0, 36.0) for z in (-17.0, 17.0)]
-CLEAR_PALM = 12.0      # palm / fist must stay this far above the glass where it overlaps the phone
+CLEAR_PALM = 14.5      # palm / fist must stay this far above the glass where it overlaps the phone (curled digits:
+                       # joint axes, ~6.5 mm of flesh around them); 14.5 = the 12 mm tuned before the pulp contact
+                       # point moved onto the pad surface (kinematics.pad_offset, 2.35 mm higher) - same reach
 CLEAR_DIGIT = 2.0      # non-contact digit segments
 
 
@@ -368,10 +370,13 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     return out
 
 
-GRIP_PRECOMP = {}
+# target of the pulp's lowest point relative to the edge surface, mm (+ = pressed in): the fingers meet the
+# edge 30-65 deg off their pad normal, so the pad's side touches first; with the pulp point held 0.5 mm off
+# the edge the pads press 0.0-0.7 mm in and no rigid phalanx touches (analysis.checks workcell_contact_checks)
+GRIP_PRECOMP = {"index": -0.5, "middle": -0.5, "ring": -0.5, "little": -0.5}
 # contact height across the edge thickness (+ toward the glass), mm: the little finger, which meets the edge
-# with the side of its pad, rests a little toward the back so its curled tip clears the bumper's back rim
-GRIP_DEPTH = {"little": -1.5}
+# with the side of its pad, rests toward the back so its curled tip clears the bumper's back rim
+GRIP_DEPTH = {"little": -3.0}
 GRIP_MAX_NORMAL = {"little": 65.0}
 
 

@@ -18,10 +18,10 @@ from ..model.kinematics import solve_pad_ik
 
 HOVER = 8.0            # mm above the glass
 TRAVEL = 20.0          # mm: lateral moves between targets are made at least this high (never through the glass)
-PRESS = -0.6           # mm (pad pre-compression; the TPU pad and the glass stop the finger)
+PRESS = -0.6           # mm (pad pre-compression; the silicone pad and the glass stop the finger)
 MAX_NORMAL = 60.0
 Q_COMFORT = np.array([0.0, 0.0, 15.0, 0.0, 0.0, 40.0, 45.0])   # relaxed operating posture (redundancy bias)
-CONT_MARGIN = 2.5      # mm of the fist's 12 mm glass margin a press continuation may use (see ik_continue)
+CONT_MARGIN = 2.5      # mm of the fist's glass margin (model/scene.CLEAR_PALM) a press continuation may use (see ik_continue)
 JUMP_DEG = 6.0         # largest joint change between 20 ms path samples before the path is refined
 
 

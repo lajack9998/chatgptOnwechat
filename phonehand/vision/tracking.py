@@ -44,7 +44,7 @@ def nail_tag_pose(digit_spec_segment) -> Tuple[np.ndarray, np.ndarray]:
     from ..cad_geometry import nail_seat_centre
     seg = digit_spec_segment
     c = np.array(nail_seat_centre(seg))
-    px, pz = pad_offset(0.5 * (seg.h0 + seg.h1), seg.L)
+    px, pz = pad_offset(seg.h1, seg.L)
     return c, np.array([px, 0.0, pz])
 
 

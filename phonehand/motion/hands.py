@@ -258,13 +258,17 @@ class Hands:
     PRESS_SLOW = 0.3        # mm per control step for the last SLOW_FROM mm before the expected glass (15 mm/s)
     SLOW_FROM = 3.0         # mm above the expected glass where the slow, force-guarded part begins
     F_HOLD = (0.25, 0.8)    # N: contact force kept while the finger rests on the glass (tap dwell, long press)
+    FEEL_MAX_S = 0.15       # s: once the pad feels the glass, the press ends within this time even short of TOUCH_N
+                            # (the screen took the touch at far less): a soft pad on a phone swaying away from it
+                            # can graze below TOUCH_N for long enough that the phone sees a long press (0.5 s)
 
     def _press(self, cu: float, cv: float, depth_mm: float = PRESS_DEPTH, T: float = 0.2, plan=None) -> Optional[bool]:
         """Guarded press, as a finger feels the glass: move down along the screen normal toward `depth_mm`
         below where the glass is expected (never further, so a dead sensor cannot drive the finger hard into
         the screen) and stop as soon as the fingertip FSR reads TOUCH_N.  The approach is quick down to
         SLOW_FROM above where the glass is expected, then slow (PRESS_SLOW per 20 ms step), so that the force
-        overshoots the threshold by well under 1 N on the 3 N/mm pad.  Returns True on contact, False if the
+        overshoots the threshold by well under 1 N on the 1.6 N/mm silicone pad; and the press ends FEEL_MAX_S
+        after the pad first feels the glass, as a finger lifts after a brief touch.  Returns True on contact, False if the
         glass was not felt, None if the path is unreachable.  Without a force sensor (no pad_force on the
         robot) the press goes to the planned depth PRESS - measured height bias."""
         dn = getattr(self, "_dn", 0.0)
@@ -284,7 +288,7 @@ class Hands:
         if plan is None:
             return None
         fast, slow = plan
-        peak, n_first = 0.0, None
+        peak, n_first, t_on = 0.0, None, 0.0
         path = self._retime(fast) + slow
         # the holding hand stays braced for the whole press as planned (a glass found deeper than believed makes
         # the slow leg longer than the brace asked for before it: once the brace lapsed in mid-press, the sway
@@ -295,7 +299,7 @@ class Hands:
         while i < len(path):
             q = path[i]
             if n_first is not None and i > 0:
-                # on the glass: go on a third of a step at a time (0.1 mm, ~0.3 N), so the press stops close
+                # on the glass: go on a third of a step at a time (0.1 mm, ~0.16 N), so the press stops close
                 # to TOUCH_N instead of a whole step past it, as a finger slows when it feels the glass
                 # (only while it feels the glass: where the contact faded - the hand-held phone swaying off the
                 # pad at a few mm/s - creeping on a third of a step left the pad grazing it for 0.3 s with the FSR
@@ -305,6 +309,7 @@ class Hands:
                     qk = q_prev + (np.asarray(q, float) - q_prev) * k / 3.0
                     self.robot.command(qk)
                     self.robot.step(self.dt)
+                    t_on += self.dt
                     self.q = qk
                     f = force()
                     peak = max(peak, f)
@@ -322,7 +327,7 @@ class Hands:
                     n_first = float(self.planner.pad_unv(q)[2])
                     self._brace(0.6)                    # on the glass: stay braced through the dwell and lift
             i += 1
-            if f >= self.TOUCH_N:
+            if f >= self.TOUCH_N or (n_first is not None and t_on >= self.FEEL_MAX_S):
                 self._n_contact = float(self.planner.pad_unv(self.q)[2])
                 return True
         self._settle(0.05)

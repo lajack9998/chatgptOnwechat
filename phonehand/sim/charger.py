@@ -65,7 +65,7 @@ class CableSim:
         Pm = arm.palm_world()
         want = Pm @ CH.head_in_palm(self._phi_guess(Pm, H))
         # the sleeve must lie between the pads: pinch point within 2.5 mm along the pads' faces (3 mm in all) and the
-        # head axis within 20 deg of the intended one (soft TPU pads and the sleeve flats centre it)
+        # head axis within 20 deg of the intended one (soft silicone pads and the sleeve flats centre it)
         g = CH.grip_point_in_head()
         mid_now = H[:3, :3] @ g + H[:3, 3]
         mid_want = want[:3, :3] @ g + want[:3, 3]
@@ -160,7 +160,7 @@ class CableSim:
                 c, s_ = math.cos(roll), math.sin(roll)
                 self.T_port_head = np.eye(4)
                 self.T_port_head[:2, :2] = [[c, -s_], [s_, c]]
-                # the last few mm the magnet pulls the head home: the soft TPU pads let it slide in the
+                # the last few mm the magnet pulls the head home: the soft silicone pads let it slide in the
                 # pinch, so the grasp is now wherever the seated head is
                 self.T_palm_head = np.linalg.inv(arm.palm_world()) @ (port @ self.T_port_head)
                 arm.phone.set_power(True, t)

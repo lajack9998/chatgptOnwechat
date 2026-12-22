@@ -3,74 +3,96 @@
  "tasks_ok": 6,
  "tasks": 6,
  "plug_requests": 4,
- "unplug_requests": 3,
+ "unplug_requests": 4,
  "magnet_captures": 4,
- "break_aways": 3,
+ "break_aways": 4,
  "dropped": false,
- "min_level": 0.45,
- "final_level": 0.563,
- "charging_now": true,
- "cable_state": "attached",
+ "min_level": 0.487,
+ "final_level": 0.977,
+ "charging_now": false,
+ "cable_state": "docked",
  "consistent": true,
  "events": [
   {
-   "t": 15.36,
-   "clock_h": 12.64,
+   "t": 21.12,
+   "clock_h": 12.88,
    "action": "plug_charger",
-   "why": "plug: battery 45% <= personal threshold 45%",
+   "why": "plug: battery 43% <= personal threshold 45%",
    "hand_ok": true,
    "note": "",
    "cable_after": "attached",
    "powered_after": true,
-   "level_after": 0.517
+   "level_after": 0.487
   },
   {
-   "t": 28.08,
-   "clock_h": 13.17,
+   "t": 34.24,
+   "clock_h": 13.43,
    "action": "unplug_charger",
-   "why": "unplug: top-up to 82% is enough",
+   "why": "unplug: top-up to 78% is enough",
    "hand_ok": true,
    "note": "",
    "cable_after": "docked",
    "powered_after": false,
-   "level_after": 0.847
+   "level_after": 0.827
   },
   {
-   "t": 55.98,
-   "clock_h": 17.25,
+   "t": 55.66,
+   "clock_h": 17.21,
    "action": "plug_charger",
    "why": "plug: opportunistic top-up at 80%",
    "hand_ok": true,
    "note": "",
    "cable_after": "attached",
    "powered_after": true,
-   "level_after": 0.803
+   "level_after": 0.827
   },
   {
-   "t": 75.2,
-   "clock_h": 18.05,
+   "t": 84.92,
+   "clock_h": 18.43,
    "action": "unplug_charger",
    "why": "unplug: full, picked the phone up",
    "hand_ok": true,
    "note": "",
    "cable_after": "docked",
    "powered_after": false,
-   "level_after": 0.961
+   "level_after": 0.972
   },
   {
-   "t": 105.44,
-   "clock_h": 23.61,
+   "t": 106.46,
+   "clock_h": 23.63,
    "action": "plug_charger",
-   "why": "plug: bedtime, charging overnight from 88%",
+   "why": "plug: bedtime, charging overnight from 96%",
    "hand_ok": true,
    "note": "",
    "cable_after": "attached",
    "powered_after": true,
-   "level_after": 0.841
+   "level_after": 0.876
   },
   {
-   "t": 113.62,
-   "clock_h": 31.77,
+   "t": 122.56,
+   "clock_h": 32.1,
+   "action": "unplug_charger",
+   "why": "unplug: morning, took the phone off the charger at 100%",
+   "hand_ok": true,
+   "note": "pinch missed the cable head (2x)",
+   "cable_after": "docked",
+   "powered_after": false,
+   "level_after": 0.973
+  },
+  {
+   "t": 191.38,
+   "clock_h": 48.62,
+   "action": "plug_charger",
+   "why": "plug: bedtime, charging overnight from 57%",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "attached",
+   "powered_after": true,
+   "level_after": 0.57
+  },
+  {
+   "t": 200.74,
+   "clock_h": 55.28,
    "action": "unplug_charger",
    "why": "unplug: morning, took the phone off the charger at 100%",
    "hand_ok": true,
@@ -78,23 +100,12 @@
    "cable_after": "docked",
    "powered_after": false,
    "level_after": 0.977
-  },
-  {
-   "t": 186.54,
-   "clock_h": 55.35,
-   "action": "plug_charger",
-   "why": "plug: opportunistic top-up at 51%",
-   "hand_ok": true,
-   "note": "",
-   "cable_after": "attached",
-   "powered_after": true,
-   "level_after": 0.563
   }
  ],
  "task_log": [
   {
    "day": 0,
-   "clock_h": 13.84,
+   "clock_h": 13.92,
    "task": "用计算器算 12+7 / compute 12+7 on the calculator",
    "ok": true,
    "steps": [
@@ -107,14 +118,6 @@
      "thought": "tap Calculator"
     },
     {
-     "action": "plug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "plug: battery 45% <= personal threshold 45%"
-    },
-    {
      "action": "tap",
      "x": 170,
      "y": 2085,
@@ -123,12 +126,12 @@
      "thought": "tap C"
     },
     {
-     "action": "unplug_charger",
+     "action": "plug_charger",
      "x": 0,
      "y": 0,
      "ok": true,
      "note": "",
-     "thought": "unplug: top-up to 82% is enough"
+     "thought": "plug: battery 43% <= personal threshold 45%"
     },
     {
      "action": "tap",
@@ -137,6 +140,14 @@
      "ok": true,
      "note": "",
      "thought": "tap 1"
+    },
+    {
+     "action": "unplug_charger",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "unplug: top-up to 78% is enough"
     },
     {
      "action": "tap",
@@ -167,7 +178,7 @@
      "x": 730,
      "y": 2085,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap ="
     },
     {
@@ -181,11 +192,11 @@
    ],
    "phone_log": [
     "open Calculator",
-    "cable attached",
-    "charging started 38%",
     "calc C",
-    "cable detached",
+    "cable attached",
+    "charging started 34%",
     "calc 1",
+    "cable detached",
     "calc 2",
     "calc +",
     "calc 7",
@@ -194,7 +205,7 @@
   },
   {
    "day": 0,
-   "clock_h": 18.5,
+   "clock_h": 18.44,
    "task": "给 Bob 发消息 hi / send the message 'hi' to Bob",
    "ok": true,
    "steps": [
@@ -211,16 +222,8 @@
      "x": 590,
      "y": 620,
      "ok": true,
-     "note": "",
+     "note": "fingertip not measured reliably",
      "thought": "tap Bob"
-    },
-    {
-     "action": "unplug_charger",
-     "x": 0,
-     "y": 0,
-     "ok": true,
-     "note": "",
-     "thought": "unplug: full, picked the phone up"
     },
     {
      "action": "tap",
@@ -243,8 +246,16 @@
      "x": 1009,
      "y": 1550,
      "ok": true,
-     "note": "fingertip not measured reliably",
+     "note": "",
      "thought": "tap Send"
+    },
+    {
+     "action": "unplug_charger",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "unplug: full, picked the phone up"
     },
     {
      "action": "done",
@@ -257,27 +268,27 @@
    ],
    "phone_log": [
     "open Calculator",
-    "cable attached",
-    "charging started 38%",
     "calc C",
-    "cable detached",
+    "cable attached",
+    "charging started 34%",
     "calc 1",
+    "cable detached",
     "calc 2",
     "calc +",
     "calc 7",
     "calc =",
     "cable attached",
-    "charging started 68%",
+    "charging started 70%",
     "open Messages",
-    "cable detached",
     "type h",
     "type i",
-    "send Bob: hi"
+    "send Bob: hi",
+    "cable detached"
    ]
   },
   {
    "day": 0,
-   "clock_h": 21.09,
+   "clock_h": 21.11,
    "task": "打开深色模式 / turn on dark mode in Settings",
    "ok": true,
    "steps": [
@@ -300,7 +311,7 @@
     {
      "action": "tap",
      "x": 590,
-     "y": 2162,
+     "y": 2146,
      "ok": true,
      "note": "",
      "thought": "tap Dark mode"
@@ -316,29 +327,29 @@
    ],
    "phone_log": [
     "open Calculator",
-    "cable attached",
-    "charging started 38%",
     "calc C",
-    "cable detached",
+    "cable attached",
+    "charging started 34%",
     "calc 1",
+    "cable detached",
     "calc 2",
     "calc +",
     "calc 7",
     "calc =",
     "cable attached",
-    "charging started 68%",
+    "charging started 70%",
     "open Messages",
-    "cable detached",
     "type h",
     "type i",
     "send Bob: hi",
+    "cable detached",
     "open Settings",
     "toggle dark_mode"
    ]
   },
   {
    "day": 1,
-   "clock_h": 33.16,
+   "clock_h": 33.32,
    "task": "用计算器算 12+7 / compute 12+7 on the calculator",
    "ok": true,
    "steps": [
@@ -363,7 +374,7 @@
      "x": 170,
      "y": 1785,
      "ok": true,
-     "note": "",
+     "note": "fingertip not measured reliably",
      "thought": "tap 1"
     },
     {
@@ -371,7 +382,7 @@
      "x": 450,
      "y": 1785,
      "ok": true,
-     "note": "",
+     "note": "fingertip not measured reliably",
      "thought": "tap 2"
     },
     {
@@ -409,26 +420,26 @@
    ],
    "phone_log": [
     "open Calculator",
-    "cable attached",
-    "charging started 38%",
     "calc C",
-    "cable detached",
+    "cable attached",
+    "charging started 34%",
     "calc 1",
+    "cable detached",
     "calc 2",
     "calc +",
     "calc 7",
     "calc =",
     "cable attached",
-    "charging started 68%",
+    "charging started 70%",
     "open Messages",
-    "cable detached",
     "type h",
     "type i",
     "send Bob: hi",
+    "cable detached",
     "open Settings",
     "toggle dark_mode",
     "cable attached",
-    "charging started 76%",
+    "charging started 82%",
     "cable detached",
     "open Calculator",
     "calc C",
@@ -441,7 +452,7 @@
   },
   {
    "day": 1,
-   "clock_h": 37.66,
+   "clock_h": 37.75,
    "task": "给 Bob 发消息 hi / send the message 'hi' to Bob",
    "ok": true,
    "steps": [
@@ -495,24 +506,24 @@
     }
    ],
    "phone_log": [
-    "calc C",
-    "cable detached",
+    "charging started 34%",
     "calc 1",
+    "cable detached",
     "calc 2",
     "calc +",
     "calc 7",
     "calc =",
     "cable attached",
-    "charging started 68%",
+    "charging started 70%",
     "open Messages",
-    "cable detached",
     "type h",
     "type i",
     "send Bob: hi",
+    "cable detached",
     "open Settings",
     "toggle dark_mode",
     "cable attached",
-    "charging started 76%",
+    "charging started 82%",
     "cable detached",
     "open Calculator",
     "calc C",
@@ -529,7 +540,7 @@
   },
   {
    "day": 1,
-   "clock_h": 41.95,
+   "clock_h": 42.04,
    "task": "关闭深色模式 / turn off dark mode in Settings",
    "ok": true,
    "steps": [
@@ -552,7 +563,7 @@
     {
      "action": "tap",
      "x": 590,
-     "y": 2156,
+     "y": 2158,
      "ok": true,
      "note": "",
      "thought": "tap Dark mode"
@@ -567,22 +578,22 @@
     }
    ],
    "phone_log": [
-    "calc 1",
+    "cable detached",
     "calc 2",
     "calc +",
     "calc 7",
     "calc =",
     "cable attached",
-    "charging started 68%",
+    "charging started 70%",
     "open Messages",
-    "cable detached",
     "type h",
     "type i",
     "send Bob: hi",
+    "cable detached",
     "open Settings",
     "toggle dark_mode",
     "cable attached",
-    "charging started 76%",
+    "charging started 82%",
     "cable detached",
     "open Calculator",
     "calc C",
@@ -601,45 +612,51 @@
   }
  ],
  "habit_log": [
-  "plug: battery 45% <= personal threshold 45%",
-  "unplug: top-up to 82% is enough",
+  "plug: battery 43% <= personal threshold 45%",
+  "unplug: top-up to 78% is enough",
   "plug: opportunistic top-up at 80%",
   "unplug: full, picked the phone up",
-  "plug: bedtime, charging overnight from 88%",
+  "plug: bedtime, charging overnight from 96%",
   "unplug: morning, took the phone off the charger at 100%",
-  "plug: opportunistic top-up at 51%"
+  "plug: bedtime, charging overnight from 57%",
+  "unplug: morning, took the phone off the charger at 100%"
  ],
  "cable_log": [
-  "pinched the head (docked, offset 0.8 mm, along the pad faces 0.7 mm)",
-  "magnet captured (gap 2.9 mm, lateral 1.2 mm, 4 deg)",
+  "pinched the head (docked, offset 0.6 mm, along the pad faces 0.5 mm)",
+  "magnet captured (gap 2.9 mm, lateral 1.1 mm, 3 deg)",
   "released -> attached",
-  "pinched the head (attached, offset 2.3 mm, along the pad faces 1.6 mm)",
-  "broke away (pulled 2.2 mm, lateral 0.9 mm)",
+  "pinched the head (attached, offset 2.0 mm, along the pad faces 0.7 mm)",
+  "broke away (pulled 2.6 mm, lateral 1.4 mm)",
   "released -> docked",
-  "pinched the head (docked, offset 0.8 mm, along the pad faces 0.7 mm)",
-  "magnet captured (gap 0.8 mm, lateral 1.4 mm, 3 deg)",
+  "pinched the head (docked, offset 0.6 mm, along the pad faces 0.5 mm)",
+  "magnet captured (gap 2.7 mm, lateral 1.5 mm, 2 deg)",
   "released -> attached",
-  "pinched the head (attached, offset 2.1 mm, along the pad faces 0.5 mm)",
-  "broke away (pulled 2.3 mm, lateral 0.7 mm)",
+  "pinched the head (attached, offset 2.4 mm, along the pad faces 1.3 mm)",
+  "broke away (pulled 2.5 mm, lateral 0.7 mm)",
   "released -> docked",
-  "pinched the head (docked, offset 0.8 mm, along the pad faces 0.7 mm)",
-  "magnet captured (gap -1.0 mm, lateral 1.4 mm, 3 deg)",
+  "pinched the head (docked, offset 0.6 mm, along the pad faces 0.5 mm)",
+  "magnet captured (gap 0.4 mm, lateral 1.5 mm, 4 deg)",
   "released -> attached",
-  "pinched the head (attached, offset 2.0 mm, along the pad faces 1.2 mm)",
-  "broke away (pulled 2.7 mm, lateral 1.1 mm)",
+  "pinch missed the sleeve (offset 3.7 mm, along the pad faces 2.3 mm, 1 deg)",
+  "pinch missed the sleeve (offset 3.1 mm, along the pad faces 2.2 mm, 1 deg)",
+  "pinched the head (attached, offset 2.7 mm, along the pad faces 1.9 mm)",
+  "broke away (pulled 2.4 mm, lateral 1.5 mm)",
   "released -> docked",
-  "pinched the head (docked, offset 0.8 mm, along the pad faces 0.7 mm)",
-  "magnet captured (gap 1.4 mm, lateral 1.5 mm, 2 deg)",
-  "released -> attached"
+  "pinched the head (docked, offset 0.6 mm, along the pad faces 0.5 mm)",
+  "magnet captured (gap 0.5 mm, lateral 1.4 mm, 1 deg)",
+  "released -> attached",
+  "pinched the head (attached, offset 2.3 mm, along the pad faces 1.1 mm)",
+  "broke away (pulled 2.3 mm, lateral 0.8 mm)",
+  "released -> docked"
  ],
- "sim_time_s": 186.5,
- "battery_clock_h": 43.35,
- "overnight_charges": 1,
+ "sim_time_s": 200.7,
+ "battery_clock_h": 43.28,
+ "overnight_charges": 2,
  "stray_touches": 0,
- "max_pad_slip_mm": 2.78,
+ "max_pad_slip_mm": 2.72,
  "slid_out_of_pinch": 0,
  "plugs_done": 4,
- "unplugs_done": 3,
+ "unplugs_done": 4,
  "fumbles": 0,
  "hand_reports_true": true,
  "pass": true

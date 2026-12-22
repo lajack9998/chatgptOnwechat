@@ -50,8 +50,10 @@ def apply(T: np.ndarray, p: Sequence[float]) -> np.ndarray:
 
 
 def pad_offset(h_tip: float, L: float) -> Tuple[float, float]:
-    """Contact point of the fingertip pulp in the distal-segment frame (x, z)."""
-    return 0.62 * L, -(0.5 * h_tip + 1.6)   # 1.6 mm TPU pad + conductive fabric
+    """Contact point of the fingertip pulp in the distal-segment frame (x, z): the pulp's lowest point, where
+    cad.hand_parts.body_tip is fullest (x = 0.62 L, height h_tip = the segment's h1).  The magnetic-skin pad is
+    part of that outer surface (cad.hand_parts.fingertip_pad), so the contact is on the silicone itself."""
+    return 0.62 * L, -0.5 * h_tip
 
 
 # --------------------------------------------------------------------------- fingers
@@ -114,7 +116,7 @@ class FingerKin:
     def pad(self, q: Sequence[float]) -> Tuple[np.ndarray, np.ndarray]:
         F = self.frames(q)
         d = self.s.segments[2]
-        px, pz = pad_offset(0.5 * (d.h0 + d.h1), d.L)
+        px, pz = pad_offset(d.h1, d.L)
         p = apply(F[3], (px, 0.0, pz))
         n = F[3][:3, :3] @ np.array([0.0, 0.0, -1.0])
         return p, n
@@ -161,7 +163,7 @@ class ThumbKin:
     def pad(self, q: Sequence[float]) -> Tuple[np.ndarray, np.ndarray]:
         F = self.frames(q)
         d = self.s.segments[2]
-        px, pz = pad_offset(0.5 * (d.h0 + d.h1), d.L)
+        px, pz = pad_offset(d.h1, d.L)
         return apply(F[3], (px, 0.0, pz)), F[3][:3, :3] @ np.array([0.0, 0.0, -1.0])
 
 

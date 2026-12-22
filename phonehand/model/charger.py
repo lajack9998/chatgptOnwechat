@@ -29,11 +29,14 @@ from . import scene as SC
 from .kinematics import FingerKin, HandKin, HandPose, ThumbKin, apply, rx, ry, rz, tr
 from .params import BUMPER_WALL, FINGERS, PHONE, THUMB
 
-# thumb-index pad pinch (right hand) found by a pad-opposition search: 9.0 mm between the pads, pad
-# normals opposed within 21 deg, inside the coupled thumb cone and index abduction limits
+# thumb-index pad pinch (right hand) found by a pad-opposition search with the pulp contact points on the
+# CAD pad surface (kinematics.pad_offset): 8.4 mm between the pads, inside the coupled thumb cone and index
+# abduction limits; the index abducted 2.5 deg so that only the pads, not the rigid distal phalanges, meet
+# the sleeve flats (analysis.life_checks charging/sleeve_vs_pinching_hand, charging/pads_squeeze_the_sleeve)
 PINCH_THUMB = (17.4, 32.2, 3.4, -11.1)
-PINCH_INDEX = (0.0, 55.0, 5.7)
-PINCH_GAP = 9.0               # sleeve flats; the TPU pads squeeze ~0.5 mm each
+PINCH_INDEX = (2.5, 58.5, 6.0)
+PINCH_PAD_GAP = 8.4           # pad to pad in the pinch pose ...
+PINCH_GAP = 9.0               # ... on the sleeve flats: the silicone pads squeeze ~0.3 mm each
 RELEASE_THUMB = (17.4, 20.0, 0.0, -11.1)    # thumb opened ~12 deg at the CMC: releases the sleeve
 
 HEAD_D = 9.0                  # round magnetic head body diameter
@@ -87,7 +90,8 @@ def _pinch_in_palm() -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
 _PINCH = _pinch_in_palm()
 
 
-SLEEVE_TILT = 30.0           # bore of the sleeve tilted toward the pinch axis (design parameter, deg)
+SLEEVE_TILT = 20.0           # bore of the sleeve tilted toward the pinch axis (design parameter, deg; with
+                             # DOCK_PHI chosen for the most joint margin at the port and the dock)
 
 
 def head_in_palm(phi_deg: float, tilt_deg: Optional[float] = None) -> np.ndarray:
@@ -293,15 +297,18 @@ def plug_approach(sc: SC.Scene, standoff: float = 15.0, T_phone: Optional[np.nda
 
 
 # ----------------------------------------------------------------------------- dock
-# Cable head pose in the dock (world frame of the workcell, mm).  Chosen by a posture search: the hand
-# holds the sleeve with the same grasp angle the port needs (phi = DOCK_PHI) and reaches the dock from the
-# plugging posture by a shoulder pitch of -17 deg and a wrist deviation of -15 deg only; the dock is
-# 115 mm under the phone, >= 8 mm clear of both hands; the head lies with its face 18 deg above
-# horizontal against the dock's steel disc (the magnet holds it, 3 N >> head + cable drag).
-DOCK_PHI = -105.3
-DOCK_HEAD = np.array([[0.8902, -0.0925, 0.4461, -16.7],
-                      [0.4526, 0.2920, -0.8426, 95.8],
-                      [-0.0523, 0.9519, 0.3018, 45.9],
+# Cable head pose in the dock (world frame of the workcell, mm).  Position and axis chosen by a posture
+# search: the dock is 115 mm under the phone, >= 8 mm clear of both hands, and the head lies with its face
+# 18 deg above horizontal against the dock's steel disc (the magnet holds it, 3 N >> head + cable drag).
+# SLEEVE_TILT and DOCK_PHI re-solved together for the pinch pose above: port (seated, pre-insert) and dock
+# (seated, pre) all reached, axis within the 5 deg dead band (the magnet captures <= 15), and every arm joint
+# >= 16 deg inside its limits.  The round head's turn about its own axis in the dock (where its sleeve flag
+# points) is the one an exact pinch on the docked head gives (solve_head, grasp angle free, axis exact:
+# phi -99.8 deg), so the hand finds the flag where it left it.
+DOCK_PHI = -103.0
+DOCK_HEAD = np.array([[0.8773, -0.1770, 0.4461, -16.7],
+                      [0.4784, 0.2475, -0.8426, 95.8],
+                      [0.0387, 0.9526, 0.3018, 45.9],
                       [0.0, 0.0, 0.0, 1.0]])
 
 

@@ -3,6 +3,7 @@ charging cable (reach, clearance, sleeve fit)."""
 from __future__ import annotations
 
 import json
+import math
 import os
 import tempfile
 from typing import List
@@ -73,6 +74,18 @@ def charging_checks() -> List[dict]:
     ok_pinch = ThumbKin().feasible(CH.PINCH_THUMB) and FingerKin(FINGERS["index"]).feasible(CH.PINCH_INDEX)
     out.append(_item("charging/pinch_within_joint_limits", ok_pinch, {"thumb": CH.PINCH_THUMB, "index": CH.PINCH_INDEX},
                      "thumb CMC cone, index abduction vs MCP flexion"))
+    hk = HandKin("right")
+    pose = CH.pinch_pose()
+    pt, nt = hk.pad_world(pose, "thumb")
+    pi, ni = hk.pad_world(pose, "index")
+    gap = float(np.linalg.norm(pi - pt))
+    u = (pi - pt) / gap
+    off = max(math.degrees(math.acos(float(np.clip(nt @ u, -1, 1)))), math.degrees(math.acos(float(np.clip(-ni @ u, -1, 1)))))
+    squeeze = (CH.PINCH_GAP - gap) / 2
+    out.append(_item("charging/pads_squeeze_the_sleeve", 0.2 <= squeeze <= 1.0 and off <= 20.0,
+                     {"pad_gap_mm": round(gap, 2), "sleeve_mm": CH.PINCH_GAP, "squeeze_each_mm": round(squeeze, 2),
+                      "pad_normal_off_axis_deg": round(off, 1)},
+                     "pulp contact points on the CAD pad surface: each pad squeezes the sleeve flat 0.2..1 mm, normals <= 20 deg off the pinch axis"))
     pre, seat, ax = CH.plug_approach(sc)
     for nm, p in (("port_seated", seat), ("port_pre_insert", pre)):
         r = CH.solve_head(sc, p, ax, phi=CH.DOCK_PHI, left_pts=L)
@@ -94,17 +107,21 @@ def charging_checks() -> List[dict]:
         Pm = hk.palm_world(pose)
         Ts = Pm @ CH.head_in_palm(CH.DOCK_PHI)
         Sp = S.transform(np.asarray(Ts[:3, :4], np.float64))
-        hits = []
+        hits, pads = [], {}
         for d in ("thumb", "index", "middle"):
             for n, T in IF.digit_parts(d, hk.digit_frames(d, pose.get(d), Pm)).items():
                 v = IF.overlap(IF.placed(n, T), Sp)
-                if v > IF.VOL_TOL:
-                    hits.append((n, round(v, 2)))
+                if n in ("thumb_pad", "index_pad"):
+                    pads[n] = round(v, 2)            # the silicone pads must press into the flats (squeeze)
+                elif v > IF.VOL_TOL:
+                    hits.append((n, round(v, 2)))   # nothing rigid may touch the sleeve
         for n in IF.PALM_PARTS:
             v = IF.overlap(IF.placed(n, Pm), Sp)
             if v > IF.VOL_TOL:
                 hits.append((n, round(v, 2)))
-        out.append(_item("charging/sleeve_vs_pinching_hand", not hits, len(hits), 0, json.dumps(hits)))
+        ok = not hits and len(pads) == 2 and min(pads.values()) > IF.VOL_TOL
+        out.append(_item("charging/sleeve_vs_pinching_hand", ok, {"rigid_hits": len(hits), "pad_press_mm3": pads},
+                         "no rigid part touches the sleeve; both pads press into its flats", json.dumps(hits)))
     except (OSError, ValueError) as e:
         out.append(_item("charging/sleeve_vs_pinching_hand", False, "not run", 0, f"needs the built STL: {e}"))
     return out

@@ -72,7 +72,7 @@ def part_defs() -> List[PartDef]:
                          settings="cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)",
                          orient="-", fill=1.0))
         d.append(PartDef(f"{f.name}_pad_mold", (lambda f=f: H.fingertip_mold(f.segments[2], H.finger_segment(f, 2).solid)),
-                         "PLA", 1, "hand", True, settings="0.12 mm, 3 walls, 30%; sand the cavity, mold release",
+                         "PLA", 1, "tooling", True, settings="0.12 mm, 3 walls, 30%; sand the cavity, mold release",
                          orient="open top up", fill=0.5))
         d.append(PartDef(f"{f.name}_nail", (lambda f=f: H.nail_plate(f.segments[2])), "PLA", 1, "hand", True,
                          settings="0.08 mm, 100%", orient="flat face down", fill=1.0))
@@ -83,7 +83,7 @@ def part_defs() -> List[PartDef]:
         PartDef("thumb_cmc_yoke", H.cmc_yoke, "PA12-CF", 1, "hand", True, orient="flat side down (y)"),
         PartDef("thumb_pad", lambda: H.fingertip_pad(P.THUMB.segments[2]), "SILICONE-MAG", 1, "hand", True,
                 settings="cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)", orient="-", fill=1.0),
-        PartDef("thumb_pad_mold", lambda: H.fingertip_mold(P.THUMB.segments[2], H.thumb_segment(2).solid), "PLA", 1, "hand",
+        PartDef("thumb_pad_mold", lambda: H.fingertip_mold(P.THUMB.segments[2], H.thumb_segment(2).solid), "PLA", 1, "tooling",
                 True, settings="0.12 mm, 3 walls, 30%; sand the cavity, mold release", orient="open top up", fill=0.5),
         PartDef("thumb_nail", lambda: H.nail_plate(P.THUMB.segments[2]), "PLA", 1, "hand", True, settings="0.08 mm, 100%", fill=1.0),
         PartDef("thenar_cover", _thenar_cover, "TPU-85A", 1, "hand", True, settings="0.2 mm, 15% gyroid (soft)", fill=0.35),
@@ -487,7 +487,7 @@ def finger_detail():
         m.apply_translation((f.segments[0].L + f.segments[1].L + 36, 0, 0))
         items.append((m, col))
     render(items, os.path.join(img, "index_exploded.png"), view=(-70, 35), zoom=1.2, size=(1800, 900),
-           title="Index finger exploded: yoke | proximal | middle | distal + TPU pad + fiducial nail")
+           title="Index finger exploded: yoke | proximal | middle | distal + magnetic-skin pad + fiducial nail")
     render(items, os.path.join(img, "index_exploded_palmar.png"), view=(-70, -40), zoom=1.2, size=(1800, 900),
            title="Palmar side: tendon grooves, crimp counterbores, FSR pocket")
 
@@ -510,8 +510,8 @@ def export_glb(items: List[Placed]):
 def write_bom(info: Dict[str, dict]):
     rows = []
     for nm, d in info.items():
-        per = {"hand": 2, "arm": 2}.get(d["group"], 1)
-        rows.append(["printed", nm, d["material"], d["qty"] * per, d["mass_g_est"], d["settings"], d["orient"],
+        per = {"hand": 2, "arm": 2, "tooling": 2}.get(d["group"], 1)    # tooling: a pad mold per hand (mirrored)
+        rows.append(["cast" if d["material"].startswith("SILICONE") else "printed", nm, d["material"], d["qty"] * per, d["mass_g_est"], d["settings"], d["orient"],
                      " / ".join(d["files"].values())])
     from .bom import PURCHASED
     for r in PURCHASED:

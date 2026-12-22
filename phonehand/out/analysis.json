@@ -1,7 +1,7 @@
 {
  "summary": {
   "printability": {
-   "PASS": 67,
+   "PASS": 72,
    "WARN": 0,
    "FAIL": 0
   },
@@ -41,7 +41,7 @@
    "FAIL": 0
   },
   "charging": {
-   "PASS": 6,
+   "PASS": 7,
    "WARN": 0,
    "FAIL": 0
   },
@@ -51,8 +51,8 @@
    "FAIL": 0
   },
   "reach": {
-   "PASS": 3,
-   "WARN": 0,
+   "PASS": 2,
+   "WARN": 1,
    "FAIL": 0
   }
  },
@@ -93,8 +93,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0046,
-     "vol_frac_below_0.8mm": 0.0171,
+     "vol_frac_below_0.4mm": 0.0053,
+     "vol_frac_below_0.8mm": 0.0209,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -121,9 +121,23 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0044,
-     "vol_frac_below_0.8mm": 0.0186,
-     "material": "TPU-85A"
+     "vol_frac_below_0.4mm": 0.0071,
+     "vol_frac_below_0.8mm": 0.031,
+     "material": "SILICONE-MAG"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/index_pad_mold",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.001,
+     "vol_frac_below_0.8mm": 0.0117,
+     "material": "PLA"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
     "detail": ""
@@ -177,8 +191,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0038,
-     "vol_frac_below_0.8mm": 0.0147,
+     "vol_frac_below_0.4mm": 0.0043,
+     "vol_frac_below_0.8mm": 0.018,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -205,9 +219,23 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.004,
-     "vol_frac_below_0.8mm": 0.0171,
-     "material": "TPU-85A"
+     "vol_frac_below_0.4mm": 0.0061,
+     "vol_frac_below_0.8mm": 0.0266,
+     "material": "SILICONE-MAG"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/middle_pad_mold",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.0009,
+     "vol_frac_below_0.8mm": 0.0113,
+     "material": "PLA"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
     "detail": ""
@@ -261,8 +289,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0039,
-     "vol_frac_below_0.8mm": 0.0168,
+     "vol_frac_below_0.4mm": 0.0045,
+     "vol_frac_below_0.8mm": 0.0192,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -289,9 +317,23 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0042,
-     "vol_frac_below_0.8mm": 0.0182,
-     "material": "TPU-85A"
+     "vol_frac_below_0.4mm": 0.0065,
+     "vol_frac_below_0.8mm": 0.0278,
+     "material": "SILICONE-MAG"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/ring_pad_mold",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.001,
+     "vol_frac_below_0.8mm": 0.0118,
+     "material": "PLA"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
     "detail": ""
@@ -345,8 +387,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0053,
-     "vol_frac_below_0.8mm": 0.021,
+     "vol_frac_below_0.4mm": 0.0064,
+     "vol_frac_below_0.8mm": 0.0249,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -373,9 +415,23 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0049,
-     "vol_frac_below_0.8mm": 0.0212,
-     "material": "TPU-85A"
+     "vol_frac_below_0.4mm": 0.0079,
+     "vol_frac_below_0.8mm": 0.035,
+     "material": "SILICONE-MAG"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/little_pad_mold",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.0012,
+     "vol_frac_below_0.8mm": 0.0132,
+     "material": "PLA"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
     "detail": ""
@@ -429,8 +485,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0016,
-     "vol_frac_below_0.8mm": 0.0061,
+     "vol_frac_below_0.4mm": 0.0018,
+     "vol_frac_below_0.8mm": 0.008,
      "material": "PETG"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -457,9 +513,23 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0034,
-     "vol_frac_below_0.8mm": 0.015,
-     "material": "TPU-85A"
+     "vol_frac_below_0.4mm": 0.0042,
+     "vol_frac_below_0.8mm": 0.0186,
+     "material": "SILICONE-MAG"
+    },
+    "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
+    "detail": ""
+   },
+   {
+    "name": "print/thumb_pad_mold",
+    "status": "PASS",
+    "value": {
+     "watertight": true,
+     "solids": 1,
+     "fits_bed": true,
+     "vol_frac_below_0.4mm": 0.001,
+     "vol_frac_below_0.8mm": 0.008,
+     "material": "PLA"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
     "detail": ""
@@ -975,8 +1045,8 @@
      "watertight": true,
      "solids": 1,
      "fits_bed": true,
-     "vol_frac_below_0.4mm": 0.0022,
-     "vol_frac_below_0.8mm": 0.0058,
+     "vol_frac_below_0.4mm": 0.0023,
+     "vol_frac_below_0.8mm": 0.0065,
      "material": "TPU-95A"
     },
     "limit": "single valid watertight solid, fits the bed; worst slicing axis: < 1% of the volume narrower than one 0.4 mm line, < 4% narrower than 0.8 mm",
@@ -1635,14 +1705,14 @@
    {
     "name": "torque/wrist_flex_right",
     "status": "PASS",
-    "value": 3.76,
+    "value": 3.75,
     "limit": ">= 1.5 (capacity at the tendon torque limit / dynamic gravity load)",
     "detail": "load 202 g at 75 mm x2.0: 0.30 N.m; capacity 1.11 N.m"
    },
    {
     "name": "torque/wrist_dev_right",
     "status": "PASS",
-    "value": 3.01,
+    "value": 3.0,
     "limit": ">= 1.5 (rated servo torque x min virtual-work ratio x 0.9 / dynamic gravity load)",
     "detail": "load 202 g at 75 mm (horizontal) x2.0; ratio 1.56..2.50; capacity 0.89 N.m; need 0.30 N.m"
    },
@@ -1658,12 +1728,12 @@
     "status": "PASS",
     "value": 2.77,
     "limit": ">= 1.5 (rated servo torque x min virtual-work ratio x 0.9 / dynamic gravity load)",
-    "detail": "worst pose [0.0, 0.0, -10.0, -10.0]; ratio 1.56..2.50; capacity 0.89 N.m; need 0.32 N.m"
+    "detail": "worst pose [-15.0, 0.0, -10.0, -10.0]; ratio 1.56..2.50; capacity 0.89 N.m; need 0.32 N.m"
    },
    {
     "name": "wrist/dev_pushrod_force",
     "status": "PASS",
-    "value": 85.8,
+    "value": 85.9,
     "limit": "<= 300 N and <= Euler buckling / 3 (2 mm steel rod, M3 steel ball studs)",
     "detail": "worst-pose rod force for the dynamic left-wrist load; transmission <= 42 deg; rod 53.6 mm, Euler 539 N"
    },
@@ -1691,14 +1761,14 @@
    {
     "name": "torque/right_shoulder_pitch_gravity_no_spring",
     "status": "PASS",
-    "value": 1.856,
+    "value": 1.858,
     "limit": "info",
     "detail": "peak gravity torque over pitch -42..16 deg; capacity 2.65 N.m"
    },
    {
     "name": "torque/right_shoulder_pitch_with_spring",
     "status": "PASS",
-    "value": 3.27,
+    "value": 3.26,
     "limit": ">= 1.5 (servo torque, capped for the pinion, x gear / worst residual torque)",
     "detail": "residual 0.59..0.81 N.m (same sign = no backlash crossing)"
    },
@@ -1720,8 +1790,8 @@
     "name": "spring/right_no_sign_change",
     "status": "PASS",
     "value": [
-     0.586,
-     0.811
+     0.587,
+     0.812
     ],
     "limit": "residual keeps one sign",
     "detail": ""
@@ -1729,7 +1799,7 @@
    {
     "name": "torque/left_shoulder_pitch_gravity_no_spring",
     "status": "PASS",
-    "value": 2.499,
+    "value": 2.501,
     "limit": "info",
     "detail": "peak gravity torque over pitch -40..-2 deg; capacity 2.65 N.m"
    },
@@ -1758,8 +1828,8 @@
     "name": "spring/left_no_sign_change",
     "status": "PASS",
     "value": [
-     1.309,
-     1.439
+     1.311,
+     1.44
     ],
     "limit": "residual keeps one sign",
     "detail": ""
@@ -1810,21 +1880,21 @@
    {
     "name": "precision/open_loop_tip_play",
     "status": "PASS",
-    "value": 1.86,
+    "value": 1.89,
     "limit": "<= 4 mm open loop",
     "detail": "closed by visual servoing (fingertip fiducial + capacitive/FSR contact)"
    },
    {
     "name": "precision/tip_resolution",
     "status": "PASS",
-    "value": 0.195,
+    "value": 0.2,
     "limit": "<= 0.5 mm per servo step",
     "detail": ""
    },
    {
     "name": "speed/press_release_stroke",
     "status": "PASS",
-    "value": 0.096,
+    "value": 0.095,
     "limit": "<= 0.25 s (a human finger's press-and-lift 0.15-0.3 s)",
     "detail": "servo capability only: the 6 mm down-and-up stroke of the finger; a whole tap in the e2e simulation (aim, looks, guarded press, dwell, lift) takes longer - see out/e2e_seeds.json contact_s and the per-task sim times"
    },
@@ -1875,7 +1945,7 @@
    {
     "name": "grip/statics_max_finger_force",
     "status": "PASS",
-    "value": 0.73,
+    "value": 0.72,
     "limit": "<= capacity/1.5 = 3.96 N",
     "detail": "worst load case: tap(-25,-60); mu=0.6, 2.0g dynamic"
    }
@@ -1891,9 +1961,9 @@
    {
     "name": "workcell/pad_compression_depth",
     "status": "PASS",
-    "value": 0.6,
+    "value": 0.7,
     "limit": "<= 1.0 mm (TPU-85A pad, 3 mm thick: a light grip compresses it 0.3-1 mm)",
-    "detail": "little_pad"
+    "detail": "middle_pad"
    }
   ],
   "hold": [
@@ -2036,12 +2106,24 @@
       -11.1
      ],
      "index": [
-      0.0,
-      55.0,
-      5.7
+      2.5,
+      58.5,
+      6.0
      ]
     },
     "limit": "thumb CMC cone, index abduction vs MCP flexion",
+    "detail": ""
+   },
+   {
+    "name": "charging/pads_squeeze_the_sleeve",
+    "status": "PASS",
+    "value": {
+     "pad_gap_mm": 8.38,
+     "sleeve_mm": 9.0,
+     "squeeze_each_mm": 0.31,
+     "pad_normal_off_axis_deg": 16.6
+    },
+    "limit": "pulp contact points on the CAD pad surface: each pad squeezes the sleeve flat 0.2..1 mm, normals <= 20 deg off the pinch axis",
     "detail": ""
    },
    {
@@ -2052,10 +2134,10 @@
      "axis_err_deg": 5.0,
      "clearance_pen_mm": 0.0,
      "q": [
-      -8.0,
+      -7.6,
       2.7,
-      -2.2,
-      7.6
+      -1.6,
+      9.5
      ]
     },
     "limit": "<= 0.5 mm, <= 10 deg (magnet captures <= 15 deg), hands/phone clear",
@@ -2069,10 +2151,10 @@
      "axis_err_deg": 5.0,
      "clearance_pen_mm": 0.0,
      "q": [
-      -4.4,
+      -4.1,
       1.7,
-      1.1,
-      11.7
+      1.6,
+      12.9
      ]
     },
     "limit": "<= 0.5 mm, <= 10 deg (magnet captures <= 15 deg), hands/phone clear",
@@ -2094,7 +2176,7 @@
     "status": "PASS",
     "value": {
      "pos_err_mm": 0.001,
-     "axis_err_deg": 2.0,
+     "axis_err_deg": 2.3,
      "clearance_pen_mm": 0.0
     },
     "limit": "<= 0.5 mm, <= 10 deg, hands/phone clear",
@@ -2103,8 +2185,14 @@
    {
     "name": "charging/sleeve_vs_pinching_hand",
     "status": "PASS",
-    "value": 0,
-    "limit": 0,
+    "value": {
+     "rigid_hits": 0,
+     "pad_press_mm3": {
+      "thumb_pad": 45.88,
+      "index_pad": 11.39
+     }
+    },
+    "limit": "no rigid part touches the sleeve; both pads press into its flats",
     "detail": "[]"
    }
   ],
@@ -2246,8 +2334,8 @@
    },
    {
     "name": "reach/left_thumb_coverage",
-    "status": "PASS",
-    "value": 0.245,
+    "status": "WARN",
+    "value": 0.194,
     "limit": ">= 0.20 (one-handed thumb zone of a 6.1 in phone)",
     "detail": ""
    }

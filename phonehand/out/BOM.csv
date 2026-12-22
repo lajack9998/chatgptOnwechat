@@ -3,31 +3,36 @@ printed,index_proximal,PETG,2,7.8,"0.16 mm layers, 4 walls, 30% gyroid","on its 
 printed,index_middle,PETG,2,3.3,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/index_middle.stl / stl/left/index_middle.stl
 printed,index_distal,PETG,2,1.0,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/index_distal.stl / stl/left/index_distal.stl
 printed,index_yoke,PA12-CF,2,2.8,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/index_yoke.stl / stl/left/index_yoke.stl
-printed,index_pad,TPU-85A,2,0.4,"0.12 mm, 100% infill",contact face up,stl/right/index_pad.stl / stl/left/index_pad.stl
+cast,index_pad,SILICONE-MAG,2,0.5,"cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)",-,stl/right/index_pad.stl / stl/left/index_pad.stl
+printed,index_pad_mold,PLA,2,3.9,"0.12 mm, 3 walls, 30%; sand the cavity, mold release",open top up,stl/right/index_pad_mold.stl / stl/left/index_pad_mold.stl
 printed,index_nail,PLA,2,0.2,"0.08 mm, 100%",flat face down,stl/right/index_nail.stl / stl/left/index_nail.stl
 printed,middle_proximal,PETG,2,9.1,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/middle_proximal.stl / stl/left/middle_proximal.stl
 printed,middle_middle,PETG,2,4.4,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/middle_middle.stl / stl/left/middle_middle.stl
 printed,middle_distal,PETG,2,1.2,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/middle_distal.stl / stl/left/middle_distal.stl
 printed,middle_yoke,PA12-CF,2,3.0,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/middle_yoke.stl / stl/left/middle_yoke.stl
-printed,middle_pad,TPU-85A,2,0.5,"0.12 mm, 100% infill",contact face up,stl/right/middle_pad.stl / stl/left/middle_pad.stl
+cast,middle_pad,SILICONE-MAG,2,0.6,"cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)",-,stl/right/middle_pad.stl / stl/left/middle_pad.stl
+printed,middle_pad_mold,PLA,2,4.4,"0.12 mm, 3 walls, 30%; sand the cavity, mold release",open top up,stl/right/middle_pad_mold.stl / stl/left/middle_pad_mold.stl
 printed,middle_nail,PLA,2,0.3,"0.08 mm, 100%",flat face down,stl/right/middle_nail.stl / stl/left/middle_nail.stl
 printed,ring_proximal,PETG,2,7.3,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_proximal.stl / stl/left/ring_proximal.stl
 printed,ring_middle,PETG,2,3.6,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_middle.stl / stl/left/ring_middle.stl
-printed,ring_distal,PETG,2,1.1,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_distal.stl / stl/left/ring_distal.stl
+printed,ring_distal,PETG,2,1.0,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/ring_distal.stl / stl/left/ring_distal.stl
 printed,ring_yoke,PA12-CF,2,2.5,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/ring_yoke.stl / stl/left/ring_yoke.stl
-printed,ring_pad,TPU-85A,2,0.4,"0.12 mm, 100% infill",contact face up,stl/right/ring_pad.stl / stl/left/ring_pad.stl
+cast,ring_pad,SILICONE-MAG,2,0.5,"cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)",-,stl/right/ring_pad.stl / stl/left/ring_pad.stl
+printed,ring_pad_mold,PLA,2,4.1,"0.12 mm, 3 walls, 30%; sand the cavity, mold release",open top up,stl/right/ring_pad_mold.stl / stl/left/ring_pad_mold.stl
 printed,ring_nail,PLA,2,0.2,"0.08 mm, 100%",flat face down,stl/right/ring_nail.stl / stl/left/ring_nail.stl
 printed,little_proximal,PETG,2,4.3,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/little_proximal.stl / stl/left/little_proximal.stl
 printed,little_middle,PETG,2,1.9,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/little_middle.stl / stl/left/little_middle.stl
 printed,little_distal,PETG,2,0.7,"0.16 mm layers, 4 walls, 30% gyroid","on its side (lateral face down), tree supports under the fork discs",stl/right/little_distal.stl / stl/left/little_distal.stl
 printed,little_yoke,PA12-CF,2,1.8,"0.16 mm layers, 4 walls, 30% gyroid","flat side down (y), no supports",stl/right/little_yoke.stl / stl/left/little_yoke.stl
-printed,little_pad,TPU-85A,2,0.3,"0.12 mm, 100% infill",contact face up,stl/right/little_pad.stl / stl/left/little_pad.stl
+cast,little_pad,SILICONE-MAG,2,0.4,"cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)",-,stl/right/little_pad.stl / stl/left/little_pad.stl
+printed,little_pad_mold,PLA,2,3.3,"0.12 mm, 3 walls, 30%; sand the cavity, mold release",open top up,stl/right/little_pad_mold.stl / stl/left/little_pad_mold.stl
 printed,little_nail,PLA,2,0.2,"0.08 mm, 100%",flat face down,stl/right/little_nail.stl / stl/left/little_nail.stl
 printed,thumb_metacarpal,PETG,2,10.7,"0.16 mm layers, 4 walls, 30% gyroid","on its side, tree supports under the fork discs",stl/right/thumb_metacarpal.stl / stl/left/thumb_metacarpal.stl
 printed,thumb_proximal,PETG,2,6.6,"0.16 mm layers, 4 walls, 30% gyroid","on its side, tree supports under the fork discs",stl/right/thumb_proximal.stl / stl/left/thumb_proximal.stl
 printed,thumb_distal,PETG,2,2.6,"0.16 mm layers, 4 walls, 30% gyroid","on its side, tree supports under the fork discs",stl/right/thumb_distal.stl / stl/left/thumb_distal.stl
 printed,thumb_cmc_yoke,PA12-CF,2,6.3,"0.16 mm layers, 4 walls, 30% gyroid",flat side down (y),stl/right/thumb_cmc_yoke.stl / stl/left/thumb_cmc_yoke.stl
-printed,thumb_pad,TPU-85A,2,0.8,"0.12 mm, 100% infill",as modelled,stl/right/thumb_pad.stl / stl/left/thumb_pad.stl
+cast,thumb_pad,SILICONE-MAG,2,1.0,"cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)",-,stl/right/thumb_pad.stl / stl/left/thumb_pad.stl
+printed,thumb_pad_mold,PLA,2,6.7,"0.12 mm, 3 walls, 30%; sand the cavity, mold release",open top up,stl/right/thumb_pad_mold.stl / stl/left/thumb_pad_mold.stl
 printed,thumb_nail,PLA,2,0.4,"0.08 mm, 100%",as modelled,stl/right/thumb_nail.stl / stl/left/thumb_nail.stl
 printed,thenar_cover,TPU-85A,2,2.4,"0.2 mm, 15% gyroid (soft)",as modelled,stl/right/thenar_cover.stl / stl/left/thenar_cover.stl
 printed,palm_dorsal,PETG,2,19.0,"0.16 mm layers, 4 walls, 30% gyroid","split face down, tree supports in pockets",stl/right/palm_dorsal.stl / stl/left/palm_dorsal.stl
@@ -64,7 +69,7 @@ printed,neck_yoke,PETG,1,25.6,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,
 printed,neck_base,PETG,1,40.7,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/neck_base.stl
 printed,mast_base,PETG,1,70.9,"0.16 mm layers, 4 walls, 30% gyroid",as modelled,stl/common/mast_base.stl
 printed,phone_bumper,TPU-95A,1,12.2,"0.16 mm, 100%",as modelled,stl/common/phone_bumper.stl
-printed,charger_sleeve,TPU-95A,1,3.8,"0.12 mm, 100%",flag face on the bed,stl/common/charger_sleeve.stl
+printed,charger_sleeve,TPU-95A,1,3.6,"0.12 mm, 100%",flag face on the bed,stl/common/charger_sleeve.stl
 printed,charger_dock,PETG,1,17.6,"0.16 mm layers, 4 walls, 30% gyroid",base plate on the bed,stl/common/charger_dock.stl
 purchased,"Feetech STS3215 smart servo (7.4 V, 19.5 kg.cm, 12-bit magnetic encoder)","45.2x24.7x35 mm, TTL bus",29,~95,14 per forearm + 1 spare,
 purchased,"Feetech STS3215 smart servo, 12 V version (30 kg.cm stall)","45.2x24.7x35 mm, TTL bus",4,~120,"shoulder yaw + pitch, both arms (as the SO-101 follower arm uses it)",
@@ -75,12 +80,16 @@ purchased,Silicone wire AWG24 red/black,5 m,1,~8,6 V feed to the palms along the
 purchased,Mean Well LRS-100-12,12 V 8.5 A,1,~90,"shoulder bus (4 x 12 V STS3215), fuse 5 A",
 purchased,Mean Well LRS-200-7.5 (or 7.4-8.4 V 25 A PSU),7.5 V 26.7 A,1,~180,STS bus power; fuse each arm 10 A,
 purchased,Buck converter 6.0 V 5 A,e.g. XL4016 module,1,~25,SCS0009 bus,
-purchased,Waveshare ESP32-S3-Zero,"23.5x18 mm, 12-bit ADC1 x 5+",2,~25,"one per arm, in forearm slot (4,1): fingertip FSR + PhotoMOS touch switches (USB CDC); left one also IMU + piezo PWM",
+purchased,Waveshare ESP32-S3-Zero,"23.5x18 mm, 12-bit ADC1 x 5+",2,~25,"one per arm, in forearm slot (4,1): fingertip touch sensors (I2C via the multiplexer) + PhotoMOS touch switches (USB CDC); left one also IMU + piezo PWM",
 purchased,Perfboard 40 x 22 mm + 10 kOhm / 1 kOhm resistors,"hand-wired, no PCB designed",2,~3,"forearm slot (4,1) electronics board",
-purchased,Interlink FSR 400 Short,5.6 mm active,10,~45,one per fingertip,
+purchased,"Melexis MLX90393SLW (3-axis magnetometer, I2C, QFN 3x3)",,20,~25,2 per fingertip touch board (model/tactile.py),
+purchased,"Fingertip touch board 8 x 4.4 x 0.8 mm (2 x MLX90393, 100 nF x 2, address straps)","flex or 0.8 mm FR4, made to order",10,~10,"one per fingertip, potted under the pad",
+purchased,TCA9548A I2C multiplexer breakout,8 channels,2,~10,one per hand: one channel per fingertip,
+purchased,Smooth-On Ecoflex 00-50 + Ease Release 200,trial size,1,~35,fingertip pads (cast),
+purchased,NdFeB magnetic powder MQFP-B (~5 um),50 g,1,~30,"30 wt% in the pad silicone, magnetised after casting",
+purchased,Conductive carbon black (e.g. Vulcan XC72R),20 g,1,~10,8 wt% in the 0.3 mm outer skin (capacitive touch),
 purchased,Panasonic AQY212EH PhotoMOS,"60 V 0.5 A, 1 Form A",10,~8,fingertip electrode <-> system ground switch,
-purchased,"Conductive fabric (silver-plated nylon, touchscreen glove grade)",<1 ohm/sq,1,~20,wrap over TPU pads,
-purchased,"Silicone wire AWG32, 3 colours",10 m each,3,~15,fingertip sensors,
+purchased,"Silicone wire AWG32, 5 colours",10 m each,5,~15,"fingertip touch boards (VDD, GND, SDA, SCL) + skin electrode",
 purchased,"UHMWPE braided line 0.50 mm (PE #4, ~265 N)",100 m spool,1,~40,all tendons (~24 m per arm incl. spare),
 purchased,PTFE tube 1.0 ID / 2.0 OD,5 m,3,~15,"Bowden sheaths (26 per arm, 0.06-0.45 m each: ~11-13 m in all)",
 purchased,Copper crimp sleeves 1.0 mm (double barrel),100 pcs,1,~10,tendon anchors in counterbores,
@@ -98,9 +107,9 @@ purchased,M2.5 x 25 socket head (self-tapping into PETG),,8,~0.3,"palm lugs: 2 p
 purchased,M3 x 10/16 socket head + M3 x 5.7 brass heat-set insert (knurled OD ~4.6; CAD hole dia 4.0),,80,~0.3,"forearm deck (10/arm), covers (10/arm), wrist flange (4/arm)",
 purchased,"M3 ball link + ball stud, M3 threaded rod 60 mm (cut: 53.6 mm ball to ball)",RC car type,2,~6,wrist deviation pushrod (1 per arm),
 purchased,M3 grub screw 4 mm,,56,~0.2,"capstan cable clamps (2 per capstan, 26 capstans) + spares",
-purchased,M2 x 12 socket head,,110,~0.1,"capstans onto the stock servo horns: 4 per capstan through the 9.5 mm long holes (26 capstans) + spares",
+purchased,M2 x 12 socket head,,110,~0.1,capstans onto the stock servo horns: 4 per capstan through the 9.5 mm long holes (26 capstans) + spares,
 purchased,M3 x 12 socket head,,30,~0.2,"capstan centre screw (replaces the stock horn screw: it sits in a 9 mm deep counterbore), 26 + spares",
-purchased,M2 x 5 socket head,,30,~0.1,"pushrod horns and pinions onto the stock servo horns (4 each: 6 horns) + spares",
+purchased,M2 x 5 socket head,,30,~0.1,pushrod horns and pinions onto the stock servo horns (4 each: 6 horns) + spares,
 purchased,M3 x 10 socket head + M3 nyloc nut,,16,~0.2,"shoulder servo tabs (4 per servo, 4 servos)",
 purchased,M3 x 20 socket head + M3 nyloc nut,,4,~0.2,"forearm floor splice: 2 per arm, across the tray split",
 purchased,M3 x 8 socket head + M3 x 5.7 brass heat-set insert (knurled OD ~4.6; CAD hole dia 4.0),,6,~0.3,yaw retainers -> turret journals (3 per shoulder),
