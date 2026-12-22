@@ -76,6 +76,7 @@ def evaluate(D, H):
 
 def kelly_path(tr):
     """测试段按 1/4 凯利、单笔上限 2% 逐笔复利（理论值，未计容量）。"""
+    tr = tr.sort_values(["t0", "s"], kind="stable")
     f = np.minimum(kelly(tr.p.where(tr.side > 0, 1 - tr.p), tr.cost), .02)
     g = np.cumsum(log_growth(f, tr.pay.values == 1, tr.cost.values))
     return dict(final=float(np.exp(g[-1])), mdd=float(1 - np.exp((g - np.maximum.accumulate(g)).min()))) if len(tr) else {}

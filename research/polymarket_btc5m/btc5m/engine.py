@@ -32,7 +32,8 @@ def simulate(D, f):
     first = np.r_[True, t0[1:] != t0[:-1]] if len(i) else np.zeros(0, bool)   # 表已按 (t0, s) 排序
     i = i[first]
     return pd.DataFrame(dict(t0=D["t0"][i], s=D["s"][i], side=side[i], price=np.asarray(px)[i],
-                             cost=np.asarray(cost)[i], pay=pay[i], pnl=(pay - cost)[i], p=D["p"][i]))
+                             cost=np.asarray(cost)[i], pay=pay[i], pnl=(pay - cost)[i], p=D["p"][i],
+                             asset=D["asset"][i] if "asset" in D else 0))
 
 
 def summary(tr):

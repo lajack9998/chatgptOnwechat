@@ -153,3 +153,13 @@ def test_preopen_z_uses_forming_strike(tmp_path):
     sp = F.Spot(str(tmp_path)); real = np.log(sp.at((d.t0 + d.s).values.astype(int)) / k)
     i = (d.s == 0).values
     assert np.corrcoef(d.z[i], real[i])[0, 1] > .95
+
+
+def test_pooled_assets_do_not_collapse():
+    """两个资产在同一 t0 都有信号时应算两笔。"""
+    from btc5m.round_4 import pool
+    d = dict(t0=np.array([300, 300, 600]), s=np.array([10, 15, 10]), up=np.ones(3), p=np.full(3, .9), fask=np.full(3, .5),
+             fbid=np.full(3, .49), pfun=lambda: 0)
+    P = pool([d, d])
+    r = simulate(P, lambda D: (np.ones(6), "take", np.full(6, .6)))
+    assert len(r) == 4 and r.asset.tolist() == [0, 0, 1, 1]
