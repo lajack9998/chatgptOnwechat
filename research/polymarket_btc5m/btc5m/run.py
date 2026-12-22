@@ -91,6 +91,20 @@ def cached_build(a, lat, slip):
     return d[np.isfinite(d.z) & np.isfinite(d.up)]
 
 
+def load_ledger(fn, rnd):
+    """历轮账本。同一轮不许重跑：测试段只能看一次，旧记录不可覆盖。"""
+    old = pd.read_csv(fn) if os.path.exists(fn) else pd.DataFrame(columns=["round", "name", "val_p", "test_p"])
+    if (old["round"] == rnd).any():
+        raise SystemExit(f"第 {rnd} 轮已在账本中，拒绝重跑")
+    return old
+
+
+def gate_fdr(old_p, new_p):
+    """BH-FDR，总数包含历轮全部假设；返回本轮各假设是否通过。"""
+    allp = np.r_[np.asarray(old_p, float), np.asarray(new_p, float)]
+    return bh(allp, FDR_Q)[len(old_p):]
+
+
 def main(a):
     """多轮迭代规则（在计算任何盈亏之前定下）：
       G1 训练段均值为正
@@ -100,6 +114,8 @@ def main(a):
          单侧 p < 0.05 / 历史累计开启次数
     """
     os.makedirs(a.out, exist_ok=True)
+    lf = f"{a.out}/ledger.csv"
+    old = load_ledger(lf, a.round)
     H = importlib.import_module(f"btc5m.{a.module}").registry()
     base = cached_build(a, a.latency, 0.0)
     sc = fit_scale(cut(base, "train"))
@@ -109,12 +125,8 @@ def main(a):
     for lat, slip, nm in ((8, 0.0, "slow8"), (a.latency, .01, "slip1c")):
         _, s = evaluate(to_dict(cut(cached_build(a, lat, slip), "val"), sc), H)
         res[f"{nm}_mean"] = s["mean"]
-    lf = f"{a.out}/ledger.csv"
-    old = pd.read_csv(lf) if os.path.exists(lf) else pd.DataFrame(columns=["round", "test_p"])
-    old = old[old["round"] != a.round]
-    allp = np.r_[old["val_p"].values if len(old) else [], res.val_p.values].astype(float)
     res["G1"] = res.train_mean > 0
-    res["G2"] = bh(allp, FDR_Q)[len(old):] & (res.val_n >= MIN_VAL)
+    res["G2"] = gate_fdr(old.val_p, res.val_p) & (res.val_n >= MIN_VAL)
     res["G3"] = (res.slow8_mean > 0) & (res.slip1c_mean > 0)
     opened = np.flatnonzero(res.G1 & res.G2 & res.G3 & (res.train_n + res.val_n >= MIN_TOTAL))
     n_open = int(old.test_p.notna().sum()) + len(opened)
@@ -129,14 +141,14 @@ def main(a):
             paths[H[i][1]] = kelly_path(t)
     pd.concat([old, res], ignore_index=True).to_csv(lf, index=False)
     print("markets", {k: int(cut(base, k).t0.nunique()) for k in SPLIT}, "scales", np.round(sc, 3))
-    print("total hypotheses", len(allp), "| raw val p<.05:", int((res.val_p < .05).sum()),
+    print("total hypotheses", len(old) + len(res),
           "| G1", int(res.G1.sum()), "| G1+G2", int((res.G1 & res.G2).sum()),
           "| G1-3", len(opened), "| test opened", a.open_test, "| PASS", int(res.G4.sum()))
-    for k in ("train", "val"):
-        v = model_vs_market(cut(base, k), sc)
-        v.to_csv(f"{a.out}/model_vs_market_{k}.csv", index=False); print(k); print(v.round(4).to_string())
-    cols = ["family", "name", "train_n", "train_mean", "train_t", "val_n", "val_mean", "val_t", "val_p", "slow8_mean", "slip1c_mean", "test_n", "test_mean", "test_p", "G4"]
-    print(res.sort_values("val_p")[cols].head(a.top).round(4).to_string())
+    # 验证段明细只写入账本，不打印：新假设只能从训练段得来
+    v = model_vs_market(cut(base, "train"), sc)
+    v.to_csv(f"{a.out}/model_vs_market_train_r{a.round}.csv", index=False); print(v.round(4).to_string())
+    cols = ["family", "name", "train_n", "train_mean", "train_t", "G1", "G2", "G3", "test_n", "test_mean", "test_p", "G4"]
+    print(res.sort_values("train_t", ascending=False)[cols].head(a.top).round(4).to_string())
     print(json.dumps(paths, ensure_ascii=False))
 
 

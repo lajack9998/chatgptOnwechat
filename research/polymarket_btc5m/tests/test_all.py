@@ -3,7 +3,7 @@ from btc5m import features as F
 from btc5m.engine import bh, simulate, summary
 from btc5m.hypotheses import registry, et, weekday, value_limit
 from btc5m.pricing import fee, kelly, twap_moments, prob_up
-from btc5m.run import to_dict, BUCKETS
+from btc5m.run import to_dict, BUCKETS, load_ledger, gate_fdr
 
 T0 = 1790000100 // 900 * 900
 
@@ -100,3 +100,18 @@ def test_misc():
     assert c + fee(c) == pytest.approx(.58)
     D = dict(t0=np.array([pd.Timestamp("2026-10-30 13:30", tz="UTC").timestamp(), pd.Timestamp("2026-11-02 14:30", tz="UTC").timestamp()]))
     assert et(D).tolist() == [9.5, 9.5] and weekday(D).tolist() == [4, 0]
+
+
+def test_round_cannot_be_rerun(tmp_path):
+    fn = str(tmp_path / "ledger.csv")
+    assert len(load_ledger(fn, 1)) == 0
+    pd.DataFrame([dict(round=1, name="x", val_p=.5, test_p=np.nan)]).to_csv(fn, index=False)
+    assert len(load_ledger(fn, 2)) == 1
+    with pytest.raises(SystemExit):
+        load_ledger(fn, 1)
+
+
+def test_fdr_counts_all_rounds():
+    assert gate_fdr([], [.004]).tolist() == [True]
+    assert gate_fdr([.5] * 99, [.004]).tolist() == [False]      # 0.004 > 0.1/100
+    assert gate_fdr([.5] * 99, [.0009]).tolist() == [True]
