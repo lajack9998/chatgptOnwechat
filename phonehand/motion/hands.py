@@ -250,12 +250,14 @@ class Hands:
         self._run(back)
         return True
 
-    CONTACT_N = 0.2         # FSR reading that means the pad is on the glass (sensor threshold ~0.1-0.2 N)
-    TOUCH_N = 0.6           # fingertip FSR force that ends a guarded press (a light human tap is ~0.5-1 N)
+    # fingertip touch: the magnetic-skin sensor feels ~12 mN (a human fingertip ~10 mN, model/tactile.py), so
+    # the hand can touch as lightly as a person does
+    CONTACT_N = 0.04        # skin reading that means the pad is on the glass (detection 12 mN, noise 3 mN)
+    TOUCH_N = 0.35          # force that ends a guarded press (people tap a touchscreen with ~0.2-1 N)
 
     PRESS_SLOW = 0.3        # mm per control step for the last SLOW_FROM mm before the expected glass (15 mm/s)
     SLOW_FROM = 3.0         # mm above the expected glass where the slow, force-guarded part begins
-    F_HOLD = (0.4, 1.2)     # N: contact force kept while the finger rests on the glass (tap dwell, long press)
+    F_HOLD = (0.25, 0.8)    # N: contact force kept while the finger rests on the glass (tap dwell, long press)
 
     def _press(self, cu: float, cv: float, depth_mm: float = PRESS_DEPTH, T: float = 0.2, plan=None) -> Optional[bool]:
         """Guarded press, as a finger feels the glass: move down along the screen normal toward `depth_mm`
@@ -1325,9 +1327,9 @@ class Hands:
             rep.ok, rep.note = False, "lift-off failed"
         return rep
 
-    F_SWIPE = (0.3, 1.0)    # N: band the stroke force is trimmed toward (aim 0.65 N; stick-slip of the pad on the glass
-                            # adds ~+-0.8 N peaks: a person's swipe is ~0.5-1.5 N)
-    PAD_K_N_MM = 3.0        # fingertip pad contact stiffness (TPU-85A pad over the distal phalanx), for the trim
+    F_SWIPE = (0.2, 0.7)    # N: band the stroke force is trimmed toward (aim 0.45 N; stick-slip of the pad on the glass
+                            # adds peaks: a person's light swipe is ~0.3-1 N)
+    PAD_K_N_MM = 1.6        # fingertip pad contact stiffness (cast magnetic silicone pad, model/tactile.py), for the trim
 
     def _stroke(self, nominal: List[np.ndarray], p0, p1_uv) -> None:
         """Run a stroke on the glass keeping the pad force in F_SWIPE with the fingertip FSR (the glass is not
@@ -1410,7 +1412,7 @@ class Hands:
             self.robot.command(q)
             self.robot.step(self.dt)
             if force is not None and s_ < L - rise0:
-                # proportional depth trim toward the middle of F_SWIPE (pad ~3 N/mm: half the error per step).  Its
+                # proportional depth trim toward the middle of F_SWIPE (pad ~1.6 N/mm: half the error per step).  Its
                 # range must cover the glass's tilt error over the stroke: the phone estimate's ~1 deg tilt is
                 # ~1 mm over a 60 mm stroke, and a 0.8 mm cap once let the force run up to 10 N
                 f = force()

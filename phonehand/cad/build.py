@@ -32,7 +32,8 @@ from .lib import box, cyl_x, cyl_z, ellipse_loft, place
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "out")
 
-DENSITY = {"PETG": 1.27, "PA12-CF": 1.15, "PLA": 1.24, "TPU-85A": 1.20, "TPU-95A": 1.21}
+DENSITY = {"PETG": 1.27, "PA12-CF": 1.15, "PLA": 1.24, "TPU-85A": 1.20, "TPU-95A": 1.21,
+           "SILICONE-MAG": 1.45}     # Ecoflex 00-50 + 30 wt% NdFeB powder, cast (model/tactile.py)
 
 
 @dataclass
@@ -67,8 +68,12 @@ def part_defs() -> List[PartDef]:
                              orient="on its side (lateral face down), tree supports under the fork discs"))
         d.append(PartDef(f"{f.name}_yoke", (lambda f=f: H.mcp_yoke(f)), "PA12-CF", 1, "hand", True,
                          orient="flat side down (y), no supports"))
-        d.append(PartDef(f"{f.name}_pad", (lambda f=f: H.fingertip_pad(f.segments[2])), "TPU-85A", 1, "hand", True,
-                         settings="0.12 mm, 100% infill", orient="contact face up", fill=1.0))
+        d.append(PartDef(f"{f.name}_pad", (lambda f=f: H.fingertip_pad(f.segments[2])), "SILICONE-MAG", 1, "hand", True,
+                         settings="cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)",
+                         orient="-", fill=1.0))
+        d.append(PartDef(f"{f.name}_pad_mold", (lambda f=f: H.fingertip_mold(f.segments[2], H.finger_segment(f, 2).solid)),
+                         "PLA", 1, "hand", True, settings="0.12 mm, 3 walls, 30%; sand the cavity, mold release",
+                         orient="open top up", fill=0.5))
         d.append(PartDef(f"{f.name}_nail", (lambda f=f: H.nail_plate(f.segments[2])), "PLA", 1, "hand", True,
                          settings="0.08 mm, 100%", orient="flat face down", fill=1.0))
     for k, nm in enumerate(("metacarpal", "proximal", "distal")):
@@ -76,8 +81,10 @@ def part_defs() -> List[PartDef]:
                          orient="on its side, tree supports under the fork discs"))
     d += [
         PartDef("thumb_cmc_yoke", H.cmc_yoke, "PA12-CF", 1, "hand", True, orient="flat side down (y)"),
-        PartDef("thumb_pad", lambda: H.fingertip_pad(P.THUMB.segments[2]), "TPU-85A", 1, "hand", True,
-                settings="0.12 mm, 100% infill", fill=1.0),
+        PartDef("thumb_pad", lambda: H.fingertip_pad(P.THUMB.segments[2]), "SILICONE-MAG", 1, "hand", True,
+                settings="cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md)", orient="-", fill=1.0),
+        PartDef("thumb_pad_mold", lambda: H.fingertip_mold(P.THUMB.segments[2], H.thumb_segment(2).solid), "PLA", 1, "hand",
+                True, settings="0.12 mm, 3 walls, 30%; sand the cavity, mold release", orient="open top up", fill=0.5),
         PartDef("thumb_nail", lambda: H.nail_plate(P.THUMB.segments[2]), "PLA", 1, "hand", True, settings="0.08 mm, 100%", fill=1.0),
         PartDef("thenar_cover", _thenar_cover, "TPU-85A", 1, "hand", True, settings="0.2 mm, 15% gyroid (soft)", fill=0.35),
         PartDef("palm_dorsal", lambda: _palm()[0], "PETG", 1, "hand", True, orient="split face down, tree supports in pockets",

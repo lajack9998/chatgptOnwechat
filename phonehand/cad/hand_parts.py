@@ -240,23 +240,46 @@ def _nail_shell(seg: SegmentSpec) -> cq.Workplane:
 
 
 def fsr_z(seg: SegmentSpec) -> float:
-    """Pad/core interface under the pulp centre (FSR seat)."""
+    """Pad/core interface under the pulp centre (touch sensor board seat)."""
     return -(seg.h1 - 2 * PAD_T) / 2
+
+
+SKIN_BOARD = (8.4, 4.8, 2.0)     # pocket for the fingertip touch board (2 x MLX90393 in line on 8 x 4.4 x 0.8 mm)
 
 
 def fingertip_features(out: cq.Workplane, seg: SegmentSpec) -> cq.Workplane:
     L = seg.L
     out = out.cut(_pad_shell(seg)).cut(_nail_shell(seg))
-    # FSR 400 head pocket in the core under the pad + a 0.5 mm tail tunnel toward the wire groove side
+    # touch board pocket in the core, open to the pad (the magnetometers face the magnetic pad), and a
+    # 1.5 mm tunnel for its 5 wires toward the wire groove side
     zc = fsr_z(seg)
-    out = out.cut(cyl_z(P.FSR_HEAD_D / 2 + 0.2, zc - 1.0, zc + 0.5, x=0.62 * L))
-    out = out.cut(box(0.30 * L - 0.5, 0.62 * L, -BIG, -1.0, zc - 1.0, zc + 0.5))
+    bl, bw, bh = SKIN_BOARD
+    xc = 0.62 * L
+    out = out.cut(box(xc - bl / 2, xc + bl / 2, -bw / 2, bw / 2, zc - 0.2, zc + bh - 0.2))   # sensors face the pad
+    out = out.cut(box(0.30 * L - 0.5, xc, -BIG, -1.0, zc - 1.0, zc + 0.5))
     return out
 
 
 def fingertip_pad(seg: SegmentSpec) -> cq.Workplane:
-    """TPU 85A pad: a constant-thickness shell over the pulp (outer surface continuous with the finger)."""
+    """The fingertip pad: magnetic silicone with a conductive outer skin, cast onto the printed distal phalanx in
+    fingertip_mold (a constant-thickness shell over the pulp, outer surface continuous with the finger).  This
+    solid is the pad's shape for reference / the mold; it is not printed."""
     return _pad_shell(seg)
+
+
+def fingertip_mold(seg: SegmentSpec, distal: cq.Workplane) -> cq.Workplane:
+    """Open casting mold for the pad: the printed distal phalanx hangs on its DIP pin between two cheeks, pad side
+    down, and the silicone is poured into the gap (= the pad) from the open top.  `distal` is the printed
+    distal phalanx (with the pad cut away)."""
+    L, w0, h0 = seg.L, seg.w0, seg.h0
+    top = -0.12 * seg.h1                                   # pad region upper edge = mold top
+    body = box(0.20 * L, 1.10 * L + 3.0, -w0 / 2 - 4.0, w0 / 2 + 4.0, -h0 / 2 - 4.0, top)
+    cheeks = box(-8.0, 0.20 * L + 0.5, -w0 / 2 - 4.0, w0 / 2 + 4.0, -9.0, 9.0)
+    mold = body.union(cheeks)
+    mold = mold.cut(distal).cut(_pad_shell(seg))           # cavity = the finished fingertip's outer shape
+    mold = mold.cut(box(-10.0, 0.20 * L, -w0 / 2 - 0.6, w0 / 2 + 0.6, -BIG, BIG))   # cheeks: two plates beside the joint
+    mold = mold.cut(cyl_y(P.PIN_HOLE_PRESS / 2, -BIG, BIG))   # DIP pin locates the phalanx
+    return mold
 
 
 def nail_plate(seg: SegmentSpec) -> cq.Workplane:

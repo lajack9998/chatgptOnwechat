@@ -50,7 +50,7 @@ TENDON_D = 0.50             # UHMWPE (Dyneema) braided line, 0.5 mm, MBS ~ 265 N
 TENDON_HOLE = 1.20          # printed tendon channel diameter (PTFE-sleeved where curved)
 SHEATH_OD = 2.00            # PTFE Bowden sheath 1.0 ID / 2.0 OD
 SHEATH_ID = 1.00
-WIRE_CHANNEL = 2.40         # 3 x AWG32 silicone wires (FSR x2 + capacitive tip x1)
+WIRE_CHANNEL = 2.40         # 5 x AWG32 silicone wires (touch board VDD/GND/SDA/SCL + conductive skin)
 MIN_WALL = 1.20             # minimum printed wall (3 perimeters of a 0.4 nozzle)
 NOZZLE = 0.4
 

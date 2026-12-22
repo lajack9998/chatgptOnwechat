@@ -11,10 +11,12 @@ import numpy as np
 from ..model import params as P
 from ..model import scene as SC
 from ..model.kinematics import HandKin, HandPose, rx, ry, rz, tr
+from ..model.tactile import SKIN
 from ..motion.feetech import MockBus, ServoModel
 from ..motion.tendon import JOINTS, SERVO_IDS, ArmMap, full_joints, q7_from_full  # noqa: F401
 from ..vision.tracking import mm_to_native_px
 from .phone_ui import Phone
+from .tactile import SkinSim, TouchReading
 
 FIST = SC.FIST_POSE
 TOUCH_RELEASE_MM = 0.4
@@ -31,25 +33,24 @@ class SimRightArm:
     contact: bool = False
     touches: List[Tuple[str, float, float, float]] = field(default_factory=list)
     hold: Optional[object] = None                     # motion.hold.LiveHold: the phone is held in mid-air
-    pad_k_n_mm: float = 3.0                           # TPU fingertip pad contact stiffness
+    pad_k_n_mm: float = SKIN.pad_stiffness_n_mm       # cast silicone fingertip pad (close to finger pulp)
     # stick-slip of the pad on the glass (like finger pulp): once in contact, the contact patch stays where it
     # landed and the pad shears; it slides only when the shear force exceeds friction (mu * normal force)
     pad_k_t_n_mm: float = 0.25                        # tangential (shear) stiffness of pad + fabric
-    pad_mu: float = 0.5                               # conductive fabric on glass
+    pad_mu: float = SKIN.pad_mu                       # conductive silicone skin on glass
     pad_centroid_shift: float = 0.15                  # touch centroid follows this share of the shear
     _anchor: Optional[np.ndarray] = None
     cable: Optional[object] = None                    # sim.charger.CableSim (magnetic charging cable)
     thumb: Optional[Tuple[float, float, float, float]] = None   # None = fist; else e.g. the cable pinch
-    # fingertip FSR as the Interlink FSR 400 behaves (datasheet): no output below its turn-on force, a part-to-
-    # part gain spread of about +-10 %, read through the MCU's 12-bit ADC with a few counts of noise
-    fsr_on_n: float = 0.15
-    fsr_gain_sd: float = 0.10
-    fsr_noise_n: float = 0.015
+    # fingertip touch: the magnetic-skin sensor (model/tactile.py, sim/tactile.py) - noise, gain error, drift,
+    # detection threshold and late slip flags as the decoded sensor has them
+    skin: Optional[SkinSim] = None
+    _shear: Tuple[float, float] = (0.0, 0.0)
 
     def __post_init__(self):
         rng = np.random.default_rng(self.seed)
-        self._fsr_rng = np.random.default_rng((self.seed, 4005))
-        self._fsr_gain = float(np.clip(1.0 + self._fsr_rng.normal(0.0, self.fsr_gain_sd), 0.75, 1.25))
+        if self.skin is None:
+            self.skin = SkinSim(seed=self.seed)
         models = {}
         for n, sid in SERVO_IDS.items():
             if n in ("index_abd", "little_abd"):
@@ -232,13 +233,17 @@ class SimRightArm:
             return 0.0
         return float(self.pad_k_n_mm * max(0.0, -p[2]))
 
-    def pad_force(self) -> float:
-        """Fingertip FSR reading (N), as the controller sees it: zero below the sensor's turn-on force, the
-        sensor's own gain error and ADC noise above it."""
+    def touch_reading(self) -> TouchReading:
+        """What the fingertip's magnetic skin reports now: normal force, shear (in the glass plane), where on
+        the pad (relative to the pad centre; the simulation puts every touch at the centre), and slip."""
         f = self.true_pad_force()
-        if f < self.fsr_on_n:
-            return 0.0
-        return float(max(0.0, f * self._fsr_gain + self._fsr_rng.normal(0.0, self.fsr_noise_n)))
+        sh = self._shear if f > 0 else (0.0, 0.0)
+        return self.skin.read(self.t, f, sh, (0.0, 0.0) if f > 0 else None)
+
+    def pad_force(self) -> float:
+        """Fingertip normal force (N) as the controller reads it from the skin sensor: zero below its
+        detection threshold (~12 mN, like a human fingertip's ~10 mN), calibrated with noise above it."""
+        return self.touch_reading().normal_n
 
     def finger_frames_world(self):
         q = self.true_q7()
@@ -251,8 +256,8 @@ class SimRightArm:
         p, _ = self.pad_phone()
         sw, sh = P.PHONE.screen
         on_glass = abs(p[0]) <= sw / 2 and abs(p[1]) <= sh / 2
-        # capacitive contact with the touch controller's hysteresis: a touch starts when the conductive TPU
-        # pad is within 0.05 mm of the glass and ends only once the pad has lifted past 0.4 mm (the panel's
+        # capacitive contact with the touch controller's hysteresis: a touch starts when the conductive skin of
+        # the pad is within 0.05 mm of the glass and ends only once the pad has lifted past 0.4 mm (the panel's
         # release threshold) - a pad hovering at the threshold does not chatter down/up/down
         touching = on_glass and (p[2] <= 0.05 or (self.contact and p[2] <= TOUCH_RELEASE_MM))
         xy = np.asarray(p[:2], float)
@@ -265,10 +270,14 @@ class SimRightArm:
             if d > slip:
                 self._anchor = xy - off * (slip / d)
                 off = xy - self._anchor
+                if d - slip > 0.02:                        # the patch let go: the skin feels the slip
+                    self.skin.note_slip(self.t)
+            self._shear = (float(self.pad_k_t_n_mm * off[0]), float(self.pad_k_t_n_mm * off[1]))
             xy = self._anchor + self.pad_centroid_shift * off
             self._last_xy = xy
         else:
             self._anchor = None
+            self._shear = (0.0, 0.0)
             if self.contact:                              # the lift-off is reported where the patch was
                 xy = getattr(self, "_last_xy", xy)
         x, y = mm_to_native_px(xy[0], xy[1])

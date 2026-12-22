@@ -318,3 +318,23 @@ def test_check_charging_command_reads_the_status_bar(monkeypatch):
     assert wf.steps[0].charging is False and wf.steps[0].do == "check_charging"
     with pytest.raises(ValueError):
         Workflow.from_dict({"name": "c", "steps": [{"do": "check_charging"}]})
+
+
+def test_fingertip_skin_like_a_human_fingertip():
+    """The simulated fingertip feels ~12 mN (a human ~10 mN), reports nothing off contact, re-zeroes its drift,
+    and flags a slip shortly after the patch lets go."""
+    from phonehand.model.tactile import HUMAN, SKIN
+    from phonehand.sim.tactile import SkinSim
+    assert SKIN.detect_n <= 1.5 * HUMAN.detect_n
+    s = SkinSim(seed=3)
+    off = [s.read(0.001 * i, 0.0).contact for i in range(400)]
+    assert not any(off)
+    light = [s.read(1.0 + 0.0025 * i, 0.020).contact for i in range(400)]
+    assert sum(light) >= 0.97 * len(light)
+    s.read(2.5, 0.0)                     # off contact: baseline re-zeroed
+    r = s.read(2.6, 0.5, (0.05, 0.0), (0.0, 0.0))
+    assert r.contact and abs(r.normal_n - 0.5) < 0.05 and abs(r.shear_n[0] - 0.05) < 0.02 and not r.slipping
+    s.note_slip(3.0)
+    assert not s.read(3.002, 0.4).slipping
+    assert s.read(3.015, 0.4).slipping
+    assert not s.read(3.2, 0.4).slipping
