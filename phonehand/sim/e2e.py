@@ -219,6 +219,7 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
                "tap_err_max_mm": float(np.max(all_err)) if all_err else None, "stray_touches": all_stray,
                "contact_s": _contact_stats(results), "peak_force_n": _force_stats(results),
                "fist_glass_min_mm": round(float(world.arm.fist_glass_min_mm), 2),
+               "fist_glass_at": getattr(world.arm, "fist_glass_at", None),
                "hands_overlap_max_mm": round(float(world.arm.hands_overlap_max_mm), 2),
                "hands_overlap_at": getattr(world.arm, "hands_overlap_at", None), "results": results}
     return summary
@@ -390,7 +391,7 @@ def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
            "fist_glass_min_mm": min(r["fist_glass_min_mm"] for r in runs),
            "hands_overlap_max_mm": max(r["hands_overlap_max_mm"] for r in runs),
            "per_seed": [{k: r[k] for k in ("seed", "phone_err", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",
-                                           "tap_err_max_mm", "fist_glass_min_mm", "hands_overlap_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]],
+                                           "tap_err_max_mm", "fist_glass_min_mm", "fist_glass_at", "hands_overlap_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]],
                                                                   "why": [_why(t) for t in r["results"] if not t["success"]],
                                                                   "strays": [_why(t) for t in r["results"] if t["success"] and t["stray_touches"]]}
                         for r in runs]}

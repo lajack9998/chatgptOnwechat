@@ -29,14 +29,14 @@ from . import scene as SC
 from .kinematics import FingerKin, HandKin, HandPose, ThumbKin, apply, rx, ry, rz, tr
 from .params import BUMPER_WALL, FINGERS, PHONE, THUMB
 
-# thumb-index pad pinch (right hand) found by a pad-opposition search with the pulp contact points on the
-# CAD pad surface (kinematics.pad_offset): 8.4 mm between the pads, inside the coupled thumb cone and index
-# abduction limits; the index abducted 2.5 deg so that only the pads, not the rigid distal phalanges, meet
+# thumb-index pad pinch (right hand) found by a pad-opposition search on the CAD pad surface: the two pad
+# surfaces 7.5 mm apart along the pinch axis (pinch_pads), inside the coupled thumb cone and index abduction
+# limits; the index abducted 2.5 deg so that only the pads, not the rigid distal phalanges, meet
 # the sleeve flats (analysis.life_checks charging/sleeve_vs_pinching_hand, charging/pads_squeeze_the_sleeve)
 PINCH_THUMB = (17.4, 32.2, 3.4, -11.1)
 PINCH_INDEX = (2.5, 58.5, 6.0)
-PINCH_PAD_GAP = 8.4           # pad to pad in the pinch pose ...
-PINCH_GAP = 9.0               # ... on the sleeve flats: the silicone pads squeeze ~0.3 mm each
+PINCH_PAD_GAP = 7.5           # pad surface to pad surface along the pinch axis in the pinch pose ...
+PINCH_GAP = 9.0               # ... on the sleeve flats: the silicone pads squeeze ~0.75 mm each
 RELEASE_THUMB = (17.4, 20.0, 0.0, -11.1)    # thumb opened ~12 deg at the CMC: releases the sleeve
 
 HEAD_D = 9.0                  # round magnetic head body diameter
@@ -69,16 +69,27 @@ def pinch_pose(wrist=(0.0, 0.0), thumb=PINCH_THUMB) -> HandPose:
                     ring=f["ring"], little=f["little"])
 
 
+def pinch_pads(hk: HandKin, pose: HandPose):
+    """((thumb contact, normal), (index contact, normal), pinch axis a), world, where a flat flag squeezed between the two
+    pads touches them: the flag lies across the pinch axis (the line through the two pulp reference points,
+    kinematics.pad_offset), and each pad meets it with its lowest point along that axis (kinematics.pad_contact)
+    - so the pad gap is (index contact - thumb contact) . a, the distance between the two pad surfaces along
+    the axis (the contacts are offset sideways; checked against the CAD pad meshes in analysis.life_checks
+    charging/pads_squeeze_the_sleeve and charging/sleeve_vs_pinching_hand)."""
+    pt0, _ = hk.pad_world(pose, "thumb")
+    pi0, _ = hk.pad_world(pose, "index")
+    a = (pi0 - pt0) / np.linalg.norm(pi0 - pt0)
+    return hk.pad_world(pose, "thumb", toward=a), hk.pad_world(pose, "index", toward=-a), a
+
+
 def _pinch_in_palm() -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Pinch point, pinch axis (thumb -> index) and the distal reference direction, in the palm frame."""
     hk = HandKin("right")
     pose = pinch_pose()
     Pm = hk.palm_world(pose)
     Pi = np.linalg.inv(Pm)
-    pt, _ = hk.pad_world(pose, "thumb")
-    pi, _ = hk.pad_world(pose, "index")
-    pt, pi = apply(Pi, pt), apply(Pi, pi)
-    a = (pi - pt) / np.linalg.norm(pi - pt)
+    (pt, _), (pi, _), a = pinch_pads(hk, pose)
+    pt, pi, a = apply(Pi, pt), apply(Pi, pi), Pi[:3, :3] @ a
     mid = (pt + pi) / 2
     # distal reference: from the palm centre toward the pinch point, made orthogonal to the pinch axis
     d = mid - np.array([50.0, 0.0, 0.0])

@@ -167,7 +167,7 @@ def grip_contact(items: Sequence["Bd.Item"], H: np.ndarray, step: float = 0.25) 
     return out
 
 
-GRIP_AREA_MIN = 15.0      # mm2 per pad: a fingertip pad squeezed 0.8 mm onto a flat (a person's ~20-40 mm2 at 1-3 N)
+GRIP_AREA_MIN = 15.0      # mm2 per pad: a fingertip pad squeezed ~0.9 mm onto a flat (a person's ~20-40 mm2 at 1-3 N)
 MU_PAD = 0.8              # silicone skin on the TPU flag (dry); measure on the built hand (docs/TOUCH.md)
 
 
@@ -203,12 +203,26 @@ def pinch_force() -> dict:
     return out
 
 
+OVERLAP_TOL = 0.5          # mm3: tessellation noise of two curved faces 0.2 mm apart
+
+
+def _overlap_mm3(a: trimesh.Trimesh, b: trimesh.Trimesh) -> float:
+    import manifold3d as mf
+
+    def man(m):
+        return mf.Manifold(mf.Mesh(vert_properties=np.asarray(m.vertices, np.float32),
+                                   tri_verts=np.asarray(m.faces, np.uint32)))
+    return float((man(a) ^ man(b)).volume())
+
+
 def hand_self_check(pose: str) -> List[Tuple[str, str, float]]:
     """Parts of the hand that come closer than 0.1 mm in a pose (joint gaps are 0.3 mm, pocket clearances
-    0.2 mm by design): palm vs fingers, thumb, servos, spools; finger segments vs each other and the thumb."""
+    0.2 mm by design): palm vs fingers, thumb, servos, spools; finger segments vs each other and the thumb.
+    Pairs that touch by design (pinned joints, servo on its spool, hub in the palm) are checked for overlap
+    volume instead (reported with a negative value, mm3)."""
     items = [x for x in Bd.hand_items(np.eye(4), pose) if x.name != "tendon"]
     groups: Dict[str, List[trimesh.Trimesh]] = {}
-    alias = {"palm_dorsal": "palm", "palm_palmar": "palm", "index_pad": "index_distal", "index_nail": "index_distal",
+    alias = {"palm_dorsal": "palm", "palm_palmar": "palm", "wrist_hub": "hub", "index_pad": "index_distal", "index_nail": "index_distal",
              "thumb_pad": "thumb_distal", "thumb_nail": "thumb_distal"}
     for it in items:
         m = it.mesh.copy()
@@ -221,12 +235,17 @@ def hand_self_check(pose: str) -> List[Tuple[str, str, float]]:
     # parts that touch by design: pinned joints (tongue in fork) and the servo on its spool
     touching = {("palm", "index_yoke"), ("index_yoke", "index_proximal"), ("index_proximal", "index_middle"),
                 ("index_middle", "index_distal"), ("palm", "thumb"), ("thumb", "thumb_distal"),
-                ("servo_index_mcp", "spool_0"), ("servo_index_pip", "spool_1")}
+                ("servo_index_mcp", "spool_0"), ("servo_index_pip", "spool_1"), ("palm", "hub")}
     bad = []
     keys = sorted(cm)
     for i, a in enumerate(keys):
         for b in keys[i + 1:]:
             if (a, b) in touching or (b, a) in touching:
+                # pinned / seated pairs sit 0.2-0.3 mm apart by design, so they may come closer than 0.1 mm
+                # but must not interpenetrate (once the CMC bridge filled the thumb tongue's slot: ~960 mm3)
+                v = _overlap_mm3(cm[a], cm[b])
+                if v > OVERLAP_TOL:
+                    bad.append((a, b, -round(v, 1)))
                 continue
             m = trimesh.collision.CollisionManager()
             m.add_object(b, cm[b])
@@ -383,8 +402,8 @@ def main() -> dict:
                 rr = Bd.grip_head_q(K.tr(sx + dx, sy + dy, sz + dz) @ S0)
                 worst = max(worst, 99.0 if not rr.ok else rr.tilt_err)
     out["dock_pick"]["worst_tilt_within_8mm_deg"] = round(worst, 2)
-    # the gripper at the port and at the dock: nothing of the operator may touch the holder, the phone or the
-    # desk; the head + sleeve touch nothing but the jaws (seated / docked: checked 0.5 mm before the magnet face
+    # the pinch at the port and at the dock: nothing of the operator may touch the holder, the phone or the
+    # desk; the head + sleeve touch nothing but the two fingertip pads (seated / docked: checked 0.5 mm before the magnet face
     # lands, where it only touches the port / the steel disc)
     for nm, scene, ho, hp in (("collisions_head_12mm_out", "plug", 12.0, None), ("collisions_head_seated", "plug", 0.5, None),
                               ("collisions_hand_open_at_port", "plug", 0.5, "open"), ("collisions_peel", "peel", 0.5, None),

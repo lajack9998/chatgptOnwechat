@@ -50,10 +50,38 @@ def apply(T: np.ndarray, p: Sequence[float]) -> np.ndarray:
 
 
 def pad_offset(h_tip: float, L: float) -> Tuple[float, float]:
-    """Contact point of the fingertip pulp in the distal-segment frame (x, z): the pulp's lowest point, where
-    cad.hand_parts.body_tip is fullest (x = 0.62 L, height h_tip = the segment's h1).  The magnetic-skin pad is
-    part of that outer surface (cad.hand_parts.fingertip_pad), so the contact is on the silicone itself."""
+    """The pulp's lowest point in the distal-segment frame (x, z), where cad.hand_parts.body_tip is fullest
+    (x = 0.62 L, height h_tip = the segment's h1): the contact only when the pad presses straight palmar
+    (the phalanx within ~10 deg of the surface).  Contacts use pad_contact, which follows the tilt."""
     return 0.62 * L, -0.5 * h_tip
+
+
+PAD_SURFACE_FILE = __import__("os").path.join(__import__("os").path.dirname(__file__), "pad_surface.npz")
+PAD_BETA = 12.0             # 1/mm: softness of the smooth lowest point (pad_contact); its bias is about 1/PAD_BETA
+_PAD_PTS: Dict[str, np.ndarray] = {}
+
+
+def _pad_points(digit: str) -> np.ndarray:
+    if not _PAD_PTS:
+        with np.load(PAD_SURFACE_FILE) as z:          # cad/pad_surface.py, from the built pads
+            _PAD_PTS.update({k: z[k].astype(float) for k in z.files})
+    return _PAD_PTS[digit]
+
+
+def pad_contact(digit: str, g: Optional[Sequence[float]] = None) -> np.ndarray:
+    """Where the pad of `digit` meets a flat surface it presses in direction g (unit, distal-segment frame, into
+    the surface; None = straight palmar, -z): the lowest point of the CAD pad surface along g
+    (model/pad_surface.npz).  A smooth maximum (soft-argmax, PAD_BETA) so that IK sees a continuous contact;
+    the soft point is moved out along g by its mean depth, so its height along g is within ~0.05 mm of the
+    true lowest point.  A finger tapping at 55 deg meets the glass with the rounded tip, ~5-6 mm toward the
+    tip from the pulp's lowest point, as a person's does."""
+    V = _pad_points(digit)
+    g = np.array([0.0, 0.0, -1.0]) if g is None else np.asarray(g, float) / np.linalg.norm(g)
+    h = V @ g
+    w = np.exp(PAD_BETA * (h - h.max()))
+    w /= w.sum()
+    p = w @ V
+    return p + g * (h.max() - p @ g)
 
 
 # --------------------------------------------------------------------------- fingers
@@ -113,13 +141,16 @@ class FingerKin:
         T4 = T3 @ tr(segs[2].L)
         return [T0, T1, T2, T3, T4]
 
-    def pad(self, q: Sequence[float]) -> Tuple[np.ndarray, np.ndarray]:
+    def pad(self, q: Sequence[float], toward: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
+        """(contact point, pad normal) in the palm frame; toward: the direction the pad presses into a surface
+        (palm frame), so the contact is the pad's lowest point along it (pad_contact); None = the pulp point
+        pad_offset (a reference on the pulp, not a contact)."""
         F = self.frames(q)
+        R = F[3][:3, :3]
         d = self.s.segments[2]
-        px, pz = pad_offset(d.h1, d.L)
-        p = apply(F[3], (px, 0.0, pz))
-        n = F[3][:3, :3] @ np.array([0.0, 0.0, -1.0])
-        return p, n
+        loc = (pad_offset(d.h1, d.L)[0], 0.0, pad_offset(d.h1, d.L)[1]) if toward is None else \
+            pad_contact(self.s.name, R.T @ toward)
+        return apply(F[3], loc), R @ np.array([0.0, 0.0, -1.0])
 
 
 class ThumbKin:
@@ -160,11 +191,14 @@ class ThumbKin:
         T4 = T3 @ tr(segs[2].L)
         return [T0, T1, T2, T3, T4]
 
-    def pad(self, q: Sequence[float]) -> Tuple[np.ndarray, np.ndarray]:
+    def pad(self, q: Sequence[float], toward: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
+        """As FingerKin.pad."""
         F = self.frames(q)
+        R = F[3][:3, :3]
         d = self.s.segments[2]
-        px, pz = pad_offset(d.h1, d.L)
-        return apply(F[3], (px, 0.0, pz)), F[3][:3, :3] @ np.array([0.0, 0.0, -1.0])
+        loc = (pad_offset(d.h1, d.L)[0], 0.0, pad_offset(d.h1, d.L)[1]) if toward is None else \
+            pad_contact("thumb", R.T @ toward)
+        return apply(F[3], loc), R @ np.array([0.0, 0.0, -1.0])
 
 
 # --------------------------------------------------------------------------- hand / arm
@@ -215,10 +249,15 @@ class HandKin:
         P = np.eye(4) if palm is None else palm
         return [P @ self._m(F) for F in self.digit_kin(digit).frames(q)]
 
-    def pad_world(self, pose: HandPose, digit: str, q=None) -> Tuple[np.ndarray, np.ndarray]:
+    def pad_world(self, pose: HandPose, digit: str, q=None, toward: Optional[np.ndarray] = None
+                  ) -> Tuple[np.ndarray, np.ndarray]:
+        """(contact point, pad normal) in the world; toward: the direction (world) the pad presses into the
+        surface it touches - the inward screen normal for a tap - so the contact is the pad's lowest point along
+        it, the rounded tip when the finger is steep; None = the pulp reference point (pad_offset)."""
         q = pose.get(digit) if q is None else q
-        p, n = self.digit_kin(digit).pad(q)
         P = self.palm_world(pose)
+        t = None if toward is None else self._mp(P[:3, :3].T @ np.asarray(toward, float))
+        p, n = self.digit_kin(digit).pad(q, t)
         return apply(P, self._mp(p)), P[:3, :3] @ self._mp(n)
 
 

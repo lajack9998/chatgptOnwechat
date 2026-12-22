@@ -19,7 +19,7 @@
   "files": {
    "common": "stl/desk_base_foot.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.3
  },
  "desk_shoulder": {
   "material": "PETG",
@@ -41,7 +41,7 @@
   "files": {
    "common": "stl/desk_shoulder.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_shoulder_lid": {
   "material": "PETG",
@@ -85,7 +85,7 @@
   "files": {
    "common": "stl/desk_upper_arm.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_upper_arm_lid": {
   "material": "PETG",
@@ -107,7 +107,7 @@
   "files": {
    "common": "stl/desk_upper_arm_lid.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_forearm": {
   "material": "PETG",
@@ -129,7 +129,7 @@
   "files": {
    "common": "stl/desk_forearm.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_forearm_lid": {
   "material": "PETG",
@@ -173,7 +173,7 @@
   "files": {
    "common": "stl/desk_wrist.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_wrist_lid": {
   "material": "PETG",
@@ -293,19 +293,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 33248.3,
+  "volume_mm3": 32344.2,
   "bbox_mm": [
    86.0,
    86.0,
-   17.7
+   19.8
   ],
-  "mass_g_est": 21.1,
+  "mass_g_est": 20.5,
   "settings": "0.16 mm, 4 walls, 25% gyroid",
-  "orient": "split face up, tree supports in the pockets",
+  "orient": "split face down (1620 mm2 on the bed), tree supports in the pockets",
   "files": {
    "common": "stl/desk_palm_dorsal.stl"
   },
-  "build_s": 0.3
+  "build_s": 0.6
  },
  "desk_palm_palmar": {
   "material": "PETG",
@@ -315,19 +315,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 45492.5,
+  "volume_mm3": 43401.5,
   "bbox_mm": [
    86.0,
    87.5,
    36.8
   ],
-  "mass_g_est": 28.9,
+  "mass_g_est": 27.6,
   "settings": "0.16 mm, 4 walls, 25% gyroid",
-  "orient": "split face up, tree supports under the CMC fork",
+  "orient": "split face down (1656 mm2 on the bed), tree supports under the CMC fork",
   "files": {
    "common": "stl/desk_palm_palmar.stl"
   },
-  "build_s": 0.8
+  "build_s": 1.5
  },
  "desk_index_yoke": {
   "material": "PA12-CF",
@@ -337,19 +337,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 4096.2,
+  "volume_mm3": 3999.7,
   "bbox_mm": [
    25.7,
    16.5,
    21.0
   ],
-  "mass_g_est": 4.7,
+  "mass_g_est": 4.6,
   "settings": "0.12 mm, 4 walls, 100%",
   "orient": "flat side down (y), no supports",
   "files": {
    "common": "stl/desk_index_yoke.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_index_proximal": {
   "material": "PETG",
@@ -371,7 +371,7 @@
   "files": {
    "common": "stl/desk_index_proximal.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.5
  },
  "desk_index_middle": {
   "material": "PETG",
@@ -393,7 +393,7 @@
   "files": {
    "common": "stl/desk_index_middle.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_index_distal": {
   "material": "PETG",
@@ -415,7 +415,7 @@
   "files": {
    "common": "stl/desk_index_distal.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.4
  },
  "desk_index_pad": {
   "material": "SILICONE-MAG",
@@ -437,7 +437,7 @@
   "files": {
    "common": "stl/desk_index_pad.stl"
   },
-  "build_s": 0.4
+  "build_s": 0.7
  },
  "desk_index_nail": {
   "material": "PLA",
@@ -459,12 +459,12 @@
   "files": {
    "common": "stl/desk_index_nail.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_index_pad_mold": {
   "material": "PLA",
   "qty": 1,
-  "group": "operator hand",
+  "group": "tooling",
   "chiral": false,
   "solids": 1,
   "valid": true,
@@ -481,7 +481,7 @@
   "files": {
    "common": "stl/desk_index_pad_mold.stl"
   },
-  "build_s": 0.6
+  "build_s": 0.8
  },
  "desk_thumb": {
   "material": "PETG",
@@ -503,7 +503,7 @@
   "files": {
    "common": "stl/desk_thumb.stl"
   },
-  "build_s": 0.3
+  "build_s": 0.5
  },
  "desk_thumb_distal": {
   "material": "PETG",
@@ -525,7 +525,7 @@
   "files": {
    "common": "stl/desk_thumb_distal.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.3
  },
  "desk_thumb_pad": {
   "material": "SILICONE-MAG",
@@ -547,7 +547,7 @@
   "files": {
    "common": "stl/desk_thumb_pad.stl"
   },
-  "build_s": 0.4
+  "build_s": 0.8
  },
  "desk_thumb_nail": {
   "material": "PLA",
@@ -569,12 +569,12 @@
   "files": {
    "common": "stl/desk_thumb_nail.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_thumb_pad_mold": {
   "material": "PLA",
   "qty": 1,
-  "group": "operator hand",
+  "group": "tooling",
   "chiral": false,
   "solids": 1,
   "valid": true,
@@ -591,7 +591,7 @@
   "files": {
    "common": "stl/desk_thumb_pad_mold.stl"
   },
-  "build_s": 0.5
+  "build_s": 0.8
  },
  "desk_spool": {
   "material": "PA12-CF",
@@ -601,7 +601,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 781.0,
+  "volume_mm3": 778.7,
   "bbox_mm": [
    13.0,
    9.1,
@@ -609,11 +609,33 @@
   ],
   "mass_g_est": 0.9,
   "settings": "0.08 mm, 100%",
-  "orient": "flange down; ream the spline bore to fit",
+  "orient": "flange down; press onto the servo spline warmed to ~180 C (forms the teeth)",
   "files": {
    "common": "stl/desk_spool.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
+ },
+ "desk_wrist_hub": {
+  "material": "PA12-CF",
+  "qty": 1,
+  "group": "operator hand",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 3482.1,
+  "bbox_mm": [
+   6.0,
+   28.8,
+   28.8
+  ],
+  "mass_g_est": 4.0,
+  "settings": "0.12 mm, 4 walls, 100%",
+  "orient": "flat, counterbores up",
+  "files": {
+   "common": "stl/desk_wrist_hub.stl"
+  },
+  "build_s": 0.1
  },
  "desk_riser": {
   "material": "PETG",
@@ -635,7 +657,7 @@
   "files": {
    "common": "stl/desk_riser.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_dock": {
   "material": "PETG",
@@ -679,7 +701,7 @@
   "files": {
    "common": "stl/desk_sleeve.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_mast_base": {
   "material": "PETG",
@@ -701,7 +723,7 @@
   "files": {
    "common": "stl/desk_mast_base.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_mast_head": {
   "material": "PETG",
@@ -723,6 +745,6 @@
   "files": {
    "common": "stl/desk_mast_head.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  }
 }

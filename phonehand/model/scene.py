@@ -11,7 +11,7 @@ from typing import Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
-from .kinematics import (D2R, MIRROR, FingerKin, HandKin, HandPose, ThumbKin, apply, rx, ry, rz,
+from .kinematics import (D2R, MIRROR, FingerKin, HandKin, HandPose, IKResult, ThumbKin, apply, rx, ry, rz,
                          solve_pad_ik, tr)
 from .params import BUMPER_WALL, EYES, FINGERS, GRIP, PHONE, THUMB, WRIST
 
@@ -226,7 +226,7 @@ def right_index_fk(sc: Scene, q: Sequence[float]):
     """q = (shoulder yaw, shoulder pitch, wrist flex, wrist dev, index abd, mcp, pip) -> pad (world)."""
     hk = HandKin("right", right_mount_q(sc, q[0], q[1]))
     pose = HandPose(wrist=(q[2], q[3]), index=(q[4], q[5], q[6]))
-    return hk.pad_world(pose, "index")
+    return hk.pad_world(pose, "index", toward=-sc.screen_normal())    # the pad's lowest point toward the glass
 
 
 def right_index_limits():
@@ -238,9 +238,10 @@ def right_index_limits():
 
 
 PALM_PROBES = [(x, y, z) for x in (15.0, 50.0, 85.0) for y in (-36.0, 0.0, 36.0) for z in (-17.0, 17.0)]
-CLEAR_PALM = 14.5      # palm / fist must stay this far above the glass where it overlaps the phone (curled digits:
-                       # joint axes, ~6.5 mm of flesh around them); 14.5 = the 12 mm tuned before the pulp contact
-                       # point moved onto the pad surface (kinematics.pad_offset, 2.35 mm higher) - same reach
+CLEAR_PALM = 14.5      # palm / fist joint points must stay this far above the glass where they overlap the phone
+                       # (curled digits: joint axes, FIST_FLESH of flesh around them), i.e. >= 14.5 - CONT_MARGIN
+                       # - 6.5 = 5.5 mm of skin gap as planned; measured in the 8-world closed-loop run (sim/robot
+                       # _monitor_clearance, with pose and zero errors) the smallest skin gap is 6.6 mm
 CLEAR_DIGIT = 2.0      # non-contact digit segments
 
 
@@ -302,6 +303,34 @@ HANDS_COMFORT = 1.5    # more than that, where a posture allows it (motion/plann
 LEVER_ERR = 0.044      # mm of planning margin per mm from the measured fingertip (tan 2.5 deg; right_clearance)
 
 
+def _right_points(sc: Scene, q: Sequence[float]):
+    """Tapping hand: palm probes + the fist digits' joint points (pts), the index's proximal joints (idx), and
+    the index frames."""
+    hk = HandKin("right", right_mount_q(sc, q[0], q[1]))
+    pose = HandPose(wrist=(q[2], q[3]), index=(q[4], q[5], q[6]), **FIST_POSE)
+    Pm = hk.palm_world(pose)
+    pts = [apply(Pm, p) for p in PALM_PROBES]
+    for d in ("thumb", "middle", "ring", "little"):
+        F = hk.digit_frames(d, pose.get(d), Pm)
+        pts += [F[2][:3, 3], F[3][:3, 3], F[4][:3, 3]]
+    F = hk.digit_frames("index", pose.index, Pm)
+    return pts, [F[1][:3, 3], F[2][:3, 3]], F
+
+
+FIST_FLESH = 6.5       # mm of flesh around a curled digit's joint point (13 mm thick fingers)
+
+
+def right_fist_glass_gap(sc: Scene, q: Sequence[float]) -> Tuple[float, float, int]:
+    """Measured (not a capped penalty): the tapping fist's skin gap to the glass where it is over the phone or
+    near its edge - (palm surface gap, curled digits' skin gap = joint point height - FIST_FLESH, index of the
+    nearest digit point: thumb, middle, ring, little x (MCP-PIP, PIP-DIP, tip))."""
+    pts, _, _ = _right_points(sc, q)
+    big = 1.0e4
+    h = big - _above_glass(sc, np.array(pts), big, np.inf)        # distance to the glass (edge-aware), uncapped
+    npb = len(PALM_PROBES)
+    return float(h[:npb].min()), float(h[npb:].min() - FIST_FLESH), int(np.argmin(h[npb:]))
+
+
 def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_MARGIN, truth: bool = False) -> np.ndarray:
     """Penalties (mm, >= 0): fist / digits / index proximal segments too close to the glass (first
     N_GLASS_TERMS), the tapping hand within hands_margin of the holding hand, then the index abduction coupling.
@@ -311,15 +340,7 @@ def right_clearance(sc: Scene, q: Sequence[float], hands_margin: float = HANDS_M
     fist 50 mm away is also off by the rotation errors about it - the stereo phone orientation (~2.5 deg under
     calibration error) and the wrist servos' zero offsets - which once put the tucked thumb 4 mm nearer the
     holding fingers than believed.  The simulator's contact monitor passes truth=True and hands_margin=0: the flesh as it is."""
-    hk = HandKin("right", right_mount_q(sc, q[0], q[1]))
-    pose = HandPose(wrist=(q[2], q[3]), index=(q[4], q[5], q[6]), **FIST_POSE)
-    Pm = hk.palm_world(pose)
-    pts = [apply(Pm, p) for p in PALM_PROBES]
-    for d in ("thumb", "middle", "ring", "little"):
-        F = hk.digit_frames(d, pose.get(d), Pm)
-        pts += [F[2][:3, 3], F[3][:3, 3], F[4][:3, 3]]
-    F = hk.digit_frames("index", pose.index, Pm)
-    idx = [F[1][:3, 3], F[2][:3, 3]]
+    pts, idx, F = _right_points(sc, q)
     allp = np.array(pts + idx)
     r = np.full(len(allp), R_RIGHT_DIGIT)
     r[:len(PALM_PROBES)] = R_RIGHT_PALM
@@ -352,7 +373,7 @@ P_MC_MID = 0.5 * THUMB.segments[0].L
 def left_thumb_fk(sc: Scene, q: Sequence[float]):
     hk = sc.left()
     pose = HandPose(wrist=sc.left_wrist, thumb=tuple(q))      # thumb FK relative to the phone is offset-free
-    return hk.pad_world(pose, "thumb")
+    return hk.pad_world(pose, "thumb", toward=-sc.screen_normal())
 
 
 def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
@@ -370,20 +391,32 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     return out
 
 
-# target of the pulp's lowest point relative to the edge surface, mm (+ = pressed in): the fingers meet the
-# edge 30-65 deg off their pad normal, so the pad's side touches first; with the pulp point held 0.5 mm off
-# the edge the pads press 0.0-0.7 mm in and no rigid phalanx touches (analysis.checks workcell_contact_checks)
-GRIP_PRECOMP = {"index": -0.5, "middle": -0.5, "ring": -0.5, "little": -0.5}
-# contact height across the edge thickness (+ toward the glass), mm: the little finger, which meets the edge
-# with the side of its pad, rests toward the back so its curled tip clears the bumper's back rim
-GRIP_DEPTH = {"little": -3.0}
+# how far the pad's lowest point toward the edge (kinematics.pad_contact) presses into the edge surface, mm:
+# 0.5 mm of the 1.8 mm silicone pad (analysis.checks workcell_contact_checks)
+GRIP_PRECOMP: Dict[str, float] = {}
+# contact height across the edge thickness (+ toward the glass), mm
+GRIP_DEPTH: Dict[str, float] = {}
 GRIP_MAX_NORMAL = {"little": 65.0}
+# fingers that do not grip the edge, at a fixed pose: the little finger is too short to reach the far edge
+# with its pad (with the contact on the true pad surface its pad stays >= 3.6 mm off it while the middle
+# phalanx is already inside the phone); a scan of its flexion found only nearly straight poses clear of the
+# phone, so it lies along the phone's back - pad just touching, rigid parts 1.5 mm clear - as many people's
+# little finger does under a phone.  It carries no load in the grip statics.
+GRIP_REST = {"little": (0.0, 10.0, 10.0)}
+GRIP_SLIDE_T: Dict[str, Tuple[float, float]] = {}   # mm the contact may move across the edge face from its target
 
 
 def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
     hk = sc.left()
     res = {}
     for name, (pt, n) in grip_finger_targets(sc).items():
+        if name in GRIP_REST:
+            q = np.array(GRIP_REST[name], float)
+            r = IKResult(q, 0.0, 0.0, True)
+            r.contact = hk.pad_world(HandPose(wrist=sc.left_wrist), name, q, toward=-n)[0]
+            r.bearing = False
+            res[name] = r
+            continue
         fk_ = hk.fingers[name]
         lo, hi = fk_.limits
 
@@ -393,17 +426,25 @@ def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
         v_t = float((np.linalg.inv(sc.phone_world()) @ np.r_[pt, 1.0])[1])
         dv_lo, dv_hi = (-Hp / 2 + 8) - v_t, (Hp / 2 - 8) - v_t
 
-        def f(q, name=name, pt=pt, vhat=vhat, dv_lo=dv_lo, dv_hi=dv_hi):
-            # the contact may slide along the straight part of the edge (not onto the rounded corners):
-            # project out the v component that stays inside that band
-            p, nn = hk.pad_world(HandPose(wrist=sc.left_wrist), name, q)
-            return p - float(np.clip((p - pt) @ vhat, dv_lo, dv_hi)) * vhat, nn
+        what = sc.screen_normal()
+        Tp = PHONE.body[2]
+        w_t = float((np.linalg.inv(sc.phone_world()) @ np.r_[pt, 1.0])[2])
+        tl, th = GRIP_SLIDE_T.get(name, (0.0, 0.0))
+        dw_lo, dw_hi = max(tl, -Tp + 1.5 - w_t), min(th, -1.5 - w_t)        # stay 1.5 mm off both faces
+
+        def f(q, name=name, pt=pt, vhat=vhat, dv_lo=dv_lo, dv_hi=dv_hi, dw_lo=dw_lo, dw_hi=dw_hi):
+            # the contact may slide along the straight part of the edge (not onto the rounded corners), and
+            # across the edge face where GRIP_SLIDE_T allows: project out the components inside those bands
+            p, nn = hk.pad_world(HandPose(wrist=sc.left_wrist), name, q, toward=-n)   # pressing into the edge
+            p = p - float(np.clip((p - pt) @ vhat, dv_lo, dv_hi)) * vhat
+            return p - float(np.clip((p - pt) @ what, dw_lo, dw_hi)) * what, nn
         target = pt - n * GRIP_PRECOMP.get(name, 0.5)     # pad pre-compression (mm)
         # the short little finger meets the edge with the side of its pad (as a human's does)
         r = solve_pad_ik(f, np.array([0.0, 40.0, 80.0]), lo, hi, target, n,
                          max_normal_deg=GRIP_MAX_NORMAL.get(name, 50.0),
                          extra=lambda q, fk_=fk_: [fk_.abd_excess(q)], extra_tol=0.05,
                          seeds=[np.array([0, 20, 60]), np.array([0, 60, 90]), np.array([0, 10, 100])], tol_mm=2.0)
-        r.contact = hk.pad_world(HandPose(wrist=sc.left_wrist), name, r.q)[0]
+        r.contact = hk.pad_world(HandPose(wrist=sc.left_wrist), name, r.q, toward=-n)[0]
+        r.bearing = True
         res[name] = r
     return res

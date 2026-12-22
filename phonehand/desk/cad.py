@@ -271,7 +271,7 @@ def clamp_pad() -> cq.Workplane:
     return _rbox(0, D.SCREEN_X + 1.0 - (C.rail_x[1] + 2), 0, C.jaw_pad_t + 0.6, -C.rail_hh + 2.6, C.rail_hh - 2.6, 1.0)
 
 
-# ----------------------------------------------------------------------------- operator: finger + mini gripper
+# ----------------------------------------------------------------------------- operator: cable sleeve for the pinch
 def desk_sleeve() -> cq.Workplane:
     """Grip flag for the round magnetic head, for the hand's thumb-index pinch (TPU 95A, printed flat on the flag face).
     Head frame: z = head axis toward the magnet face, origin on the face.  A split tube clamps the head body

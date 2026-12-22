@@ -27,6 +27,7 @@ CLR = 0.2
 M2_TAP, M2_CLR, M2_HEAD = 1.7, 2.3, 4.2
 LOCK_D = 1.55                  # 1.5 mm steel lock dowels (printed hole, ream 1.5)
 SPOOL = dict(r=HD.SPOOL_R, flange_r=6.5, hub_r=5.5, bottom=0.5, groove_w=1.3, flange_t=1.0)
+SPOOL_END_X = 3.4              # loop-end channels: between the screw head (r 2.0) and the groove floor (r 4.25)
 
 
 # ----------------------------------------------------------------------------- shapes in the palm frame
@@ -154,27 +155,39 @@ def cmc_fork() -> cq.Workplane:
 def cmc_bridge() -> cq.Workplane:
     """Solid web from the palm's palmar wall to the CMC fork."""
     T0 = HD.thumb_frames()[0]
-    c = T0[:3, 3]
+    c, inside = _bridge_ends()
     a = HD.THUMB.abd_offset
     back = (T0 @ np.array([-a, 0, 0, 1.0]))[:3]
-    inside = np.array([back[0] + 4.0, back[1] - 8.0, -6.0])
     return rod(back, inside, 9.0).union(rod(c, inside, 7.0))
+
+
+def _bridge_ends():
+    T0 = HD.thumb_frames()[0]
+    a = HD.THUMB.abd_offset
+    back = (T0 @ np.array([-a, 0, 0, 1.0]))[:3]
+    return T0[:3, 3], np.array([back[0] + 4.0, back[1] - 8.0, -6.0])
 
 
 # ----------------------------------------------------------------------------- index yoke
 def index_yoke() -> cq.Workplane:
     """The hand edition's MCP yoke for a passive finger (lock hole, no abduction lever), with the tendon slot
-    opened to +-6.6 mm so the MCP loop strands (z +-5.8 at the groove) pass with clearance."""
+    opened to +-7.2 mm and run through to 1 mm behind the joint axis, so the MCP loop strands (z +-5.8 at the
+    groove, 0.5 mm line) pass the yoke with >= 1 mm clearance all the way into the groove."""
     y = H.mcp_yoke(HD.INDEX)
-    jm = HD.INDEX.joints[0]
     a = HD.INDEX.abd_offset
-    return y.cut(box(-(a + 8.0), -jm.R + 1, -3.2, 3.2, -6.6, 6.6))
+    return y.cut(box(-(a + 8.0), -1.0, -3.2, 3.2, -7.2, 7.2))
 
 
 # ----------------------------------------------------------------------------- spool
 def spool() -> cq.Workplane:
     """Tendon spool on the SCS0009 output spline (servo frame: y up from the case top).  One groove of radius
-    SPOOL_R at y = SPOOL_STACK; the loop wraps 1.5 turns and both ends are crimped in the cross hole."""
+    SPOOL_R at y = SPOOL_STACK; the loop wraps 1.5 turns.  Its two ends leave the groove through two radial
+    holes into two axial channels (x = +-SPOOL_END_X) up through the top flange, where each end is stopped by a
+    crimp sleeve in a counterbore (the crimps sit outside the 1.3 mm groove).  Pre-tension: pull the line taut
+    with the joint at its calibration angle and crimp the second end (re-crimp after the line's first ~10 h:
+    UHMWPE creeps; there is no screw tensioner).  The bore (4.6 mm, under the spline) is pressed onto the
+    servo's spline with the spool warmed to ~180 C, so the spline forms its own teeth in the PA12-CF; the M2
+    horn screw holds it on axially."""
     s = SPOOL
     yg = HD.SPOOL_STACK
     y0 = s["bottom"]
@@ -183,38 +196,89 @@ def spool() -> cq.Workplane:
     sp = cyl_y(s["hub_r"], y0, yf0).union(cyl_y(s["flange_r"], yf0, yf0 + s["flange_t"]))
     sp = sp.union(cyl_y(s["r"] - 0.25, yf0 + s["flange_t"] - 0.01, yg + s["groove_w"] / 2 + 0.01))
     sp = sp.union(cyl_y(s["flange_r"], yg + s["groove_w"] / 2, yf1))
-    sp = sp.cut(cyl_y(2.45, y0 - 1, y0 + 3.5))                        # spline bore: ream to fit the SCS0009 spline
+    sp = sp.cut(cyl_y(2.3, y0 - 1, y0 + 3.5))                         # spline bore, pressed on hot (forms the teeth)
     sp = sp.cut(cyl_y(1.15, y0 - 1, yf1 + 1))                         # M2 horn screw
-    sp = sp.cut(cyl_y(2.2, yf1 - 1.6, yf1 + 1))                       # screw head
-    sp = sp.cut(cyl_x(0.65, -BIG, BIG, z=0.0).translate((0, yg, 0)))  # cross hole for the crimp
+    sp = sp.cut(cyl_y(2.0, yf1 - 1.6, yf1 + 1))                       # screw head
+    for sx in (SPOOL_END_X, -SPOOL_END_X):
+        sp = sp.cut(cyl_y(0.5, yg - 0.5, yf1 + 1, x=sx))              # axial channel for one loop end
+        sp = sp.cut(cyl_x(0.5, min(sx, sx * 2), max(sx, sx * 2)).translate((0, yg, 0)))   # radial: groove -> channel
+        sp = sp.cut(cyl_y(1.2, yf1 - 2.5, yf1 + 1, x=sx))             # crimp stop counterbore (2.0 x 2.5 crimp)
+    return sp
     return sp
 
 
 # ----------------------------------------------------------------------------- palm
-def _hub_holes() -> List[cq.Workplane]:
-    """4 x M2 through the wrist boss into the J5 horn (PCD 14, 45 deg), heads inside the palm; horn screw hole."""
-    x_face = -HD.PALM_X                 # the J5 horn face in the palm frame
-    out = []
+# wrist hub: a disc screwed to the J5 horn first (4 x M2 at PCD 14, heads on its open face, so a driver
+# reaches them), then the palm slides over it and is held by 2 radial M2 from the back and the front of the
+# wrist boss into heat-set inserts in the disc's rim - every screw is driven from outside
+HUB_R = 14.4                   # disc radius (recess in the boss: + 0.2 mm)
+HUB_T = 6.0                    # disc thickness: from the horn face to the palm (x 7 .. 13)
+BOSS_R = 19.0                  # wrist boss around the recess (the radial screws' heads seat 2.2 mm into it)
+HUB_SCREW_ANGLES = (90.0, 270.0)   # radial screws at +z (dorsal cover) and -z (palmar tray), between the horn screws
+
+
+def _hub_axis_x() -> float:
+    return -HD.PALM_X + HUB_T / 2
+
+
+def wrist_hub() -> cq.Workplane:
+    """The disc between the J5 horn and the palm (palm frame): 4 counterbored M2 x 6 into the horn's threaded
+    holes, a centre hole clearing the horn screw, and 2 radial M2 x 3 heat-set insert holes in the rim."""
+    x0 = -HD.PALM_X
+    d = cyl_x(HUB_R, x0, x0 + HUB_T)
     for k in range(4):
         a = math.radians(45 + 90 * k)
         y, z = 7.0 * math.cos(a), 7.0 * math.sin(a)
-        out.append(cyl_x(M2_CLR / 2, x_face - 1, x_face + 12.0, y=y, z=z))
-        out.append(cyl_x(M2_HEAD / 2, x_face + 4.0, x_face + 12.0, y=y, z=z))
-    out.append(cyl_x(3.2, x_face - 1, x_face + 12.0))
+        d = d.cut(cyl_x(M2_CLR / 2, x0 - 1, x0 + HUB_T + 1, y=y, z=z))
+        d = d.cut(cyl_x(M2_HEAD / 2, x0 + HUB_T - 1.8, x0 + HUB_T + 1, y=y, z=z))
+    d = d.cut(cyl_x(3.2, x0 - 1, x0 + HUB_T + 1))
+    xc = _hub_axis_x()
+    for a in HUB_SCREW_ANGLES:
+        s = 1.0 if a == 90.0 else -1.0
+        d = d.cut(cyl_z(1.6, s * (HUB_R - 4.0) if s > 0 else -HUB_R - 1, HUB_R + 1 if s > 0 else -(HUB_R - 4.0), x=xc))
+    return d
+
+
+def _hub_holes() -> List[cq.Workplane]:
+    """The recess the wrist hub sits in, and the 2 radial M2 clearance holes + head counterbores through the
+    wrist boss (from its outer face: reachable with the hand on the arm)."""
+    x0 = -HD.PALM_X
+    out = [cyl_x(HUB_R + 0.2, x0 - 1, x0 + HUB_T + 0.2)]
+    xc = _hub_axis_x()
+    for a in HUB_SCREW_ANGLES:
+        s = 1.0 if a == 90.0 else -1.0
+        lo, hi = (HUB_R - 0.5, BIG) if s > 0 else (-BIG, -(HUB_R - 0.5))
+        out.append(cyl_z(M2_CLR / 2, lo, hi, x=xc))
+        hl, hh = (BOSS_R - 2.2, BIG) if s > 0 else (-BIG, -(BOSS_R - 2.2))
+        out.append(cyl_z(M2_HEAD / 2, hl, hh, x=xc))
     return out
+
+
+def cmc_joint_cuts() -> List[cq.Workplane]:
+    """What the CMC bridge must not fill (palm frame): the thumb tongue's slot between the fork plates (tongue
+    R 10 x 9 + the joint gaps), the joint pin hole through to the outside, and the lock-dowel holes."""
+    from ..cad.hand_parts import G, RG
+    T0 = HD.thumb_frames()[0]
+    R, t = P.THUMB.cmc_R, P.THUMB.cmc_t
+    slot = cyl_y(R + RG + 0.3, -(t / 2 + G), t / 2 + G)
+    pin = cyl_y(P.PIN_HOLE_PRESS / 2, -BIG, BIG)
+    lock = _lock_holes_parent(0.0, BIG, CMC_LOCK_R)
+    # the thumb touch board's 5 wires: out of the metacarpal at the joint, through the bridge into the cavity
+    c, inside = _bridge_ends()
+    return [place(slot, T0), place(pin, T0), place(lock, T0), rod(c, inside, 1.4)]
 
 
 @lru_cache(maxsize=1)
 def palm_body() -> cq.Workplane:
     outer = PL.outer_shape()
     x_face = -HD.PALM_X
-    body = outer.union(cyl_x(16.0, x_face, 13.0))                     # wrist boss on the J5 horn
+    body = outer.union(cyl_x(BOSS_R, x_face, 13.0))                   # wrist boss around the hub on the J5 horn
     body = body.cut(_inner())
     feats = [drive_cradle(d) for d in HD.DRIVES] + [yoke_seat()]
     body = body.union(union_all(feats).intersect(outer))
     body = body.union(cmc_bridge()).union(cmc_fork())
     body = body.union(union_all([cyl_z(3.4, -BIG, BIG, x=x, y=y) for x, y in SCREWS]).intersect(outer))
-    cuts = [drive_pocket(d) for d in HD.DRIVES] + yoke_pocket() + _hub_holes()
+    cuts = [drive_pocket(d) for d in HD.DRIVES] + yoke_pocket() + _hub_holes() + cmc_joint_cuts()
     cuts.append(cyl_x(3.0, x_face + 4.0, 20.0, y=-20.0, z=-1.0))     # servo + touch-board cables out at the wrist
     for c in cuts:
         body = body.cut(c)
@@ -269,5 +333,6 @@ def parts() -> Dict[str, cq.Workplane]:
         "desk_thumb_nail": H.nail_plate(dt),
         "desk_thumb_pad_mold": H.fingertip_mold(dt, thumb_distal()),
         "desk_spool": spool(),
+        "desk_wrist_hub": wrist_hub(),
     }
     return d

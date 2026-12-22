@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 
 from ..model import params as P
-from ..model.kinematics import pad_offset
+from ..model.kinematics import pad_contact, pad_offset
 from .camera import Camera
 
 DICT = cv2.aruco.DICT_4X4_50
@@ -40,7 +40,8 @@ def tag_corners(centre: np.ndarray, size: float, R: np.ndarray = np.eye(3)) -> n
 
 
 def nail_tag_pose(digit_spec_segment) -> Tuple[np.ndarray, np.ndarray]:
-    """(tag centre, pad contact point) in the distal phalanx frame (x along the phalanx, z dorsal)."""
+    """(tag centre, pulp's straight-palmar lowest point) in the distal phalanx frame (x along the phalanx, z
+    dorsal); the contact on a tilted surface is kinematics.pad_contact (fingertip)."""
     from ..cad_geometry import nail_seat_centre
     seg = digit_spec_segment
     c = np.array(nail_seat_centre(seg))
@@ -190,8 +191,9 @@ def phone_pose_stereo(dets_l: Dict[int, np.ndarray], dets_r: Dict[int, np.ndarra
 
 
 def fingertip(dets_l: Dict[int, np.ndarray], dets_r: Optional[Dict[int, np.ndarray]], cl: Camera, cr: Optional[Camera],
-              T_world_phone: np.ndarray, tag_id: int, seg) -> Optional[TipEstimate]:
-    """Pad point of the digit carrying nail tag `tag_id`, in the phone frame."""
+              T_world_phone: np.ndarray, tag_id: int, seg, digit: str = "index") -> Optional[TipEstimate]:
+    """Pad contact point of the digit carrying nail tag `tag_id`, in the phone frame: the pad's lowest point
+    toward the glass for the phalanx orientation the eyes measure (kinematics.pad_contact)."""
     if tag_id not in dets_l:
         return None
     c_loc, pad_loc = nail_tag_pose(seg)
@@ -217,6 +219,7 @@ def fingertip(dets_l: Dict[int, np.ndarray], dets_r: Optional[Dict[int, np.ndarr
         R = Tw[:3, :3] @ Rc
         t = Tw[:3, :3] @ tvec.ravel() + Tw[:3, 3]
         n = 1
+    pad_loc = pad_contact(digit, R.T @ -np.asarray(T_world_phone, float)[:3, 2])
     pad_w = R @ pad_loc + t
     Tpw = np.linalg.inv(T_world_phone)
     pad_p = Tpw[:3, :3] @ pad_w + Tpw[:3, 3]

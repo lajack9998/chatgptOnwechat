@@ -368,8 +368,6 @@ class EyeSpec:
 EYES = EyeSpec()
 
 # Fingertip sensing
-FSR_MODEL = "Interlink FSR 400 Short (5.6 mm active, 7.6 mm head)"
-FSR_HEAD_D = 7.6
 TOUCH_SWITCH = "Panasonic AQY212EH PhotoMOS (fingertip <-> ground, isolates/enables capacitive touch)"
 FIDUCIAL_NAIL = (7.0, 7.0)   # ArUco DICT_4X4_50 sticker (1.17 mm modules) on thumb & index nails
 

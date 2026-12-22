@@ -166,12 +166,13 @@ class SimRightArm:
         if self.thumb is not None or self._n_mon % 3:
             return                                   # the cable pinch has its own geometry (model/charger.py)
         sc = self.true_scene.with_phone(self.true_phone_world())
-        c = SC.right_clearance(sc, self.true_q7(), hands_margin=0.0, truth=True)
-        npb = len(SC.PALM_PROBES)
+        q = self.true_q7()
+        c = SC.right_clearance(sc, q, hands_margin=0.0, truth=True)
         g = SC.N_GLASS_TERMS
-        d_palm = SC.CLEAR_PALM - float(c[:npb].max())
-        d_dig = SC.CLEAR_PALM - float(c[npb:g - 2].max()) - 6.5
-        self.fist_glass_min_mm = min(self.fist_glass_min_mm, d_palm, d_dig)
+        d_palm, d_dig, _ = SC.right_fist_glass_gap(sc, q)          # measured skin gaps, not capped penalties
+        if min(d_palm, d_dig) < self.fist_glass_min_mm:
+            self.fist_glass_min_mm = min(d_palm, d_dig)
+            self.fist_glass_at = (round(self.t, 2), "palm" if d_palm <= d_dig else "digits", np.round(q, 1).tolist())
         h = float(c[g:-1].max())
         self.step_hands_overlap_mm = max(getattr(self, "step_hands_overlap_mm", 0.0), h)
         if h > self.hands_overlap_max_mm:

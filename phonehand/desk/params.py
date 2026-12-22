@@ -100,7 +100,7 @@ class DeskSleeveSpec:
                                                               # overhang the outer edge (only the pads touch the flag)
     flag_z: Tuple[float, float] = (-22.0, -5.0)               # flag extent behind the face (flush with the tube end:
                                                               # the part prints standing on that end)
-    t: float = 9.0                                            # flag thickness (the pads squeeze it 0.8 mm each)
+    t: float = 9.0                                            # flag thickness (the pads squeeze it ~0.9 mm each: 7.15 mm pinch gap)
 
 
 SLEEVE = DeskSleeveSpec()

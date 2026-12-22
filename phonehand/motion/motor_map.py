@@ -159,10 +159,25 @@ def _disk_path(key: tuple) -> str:
     return os.path.join(d, f"motor_map_{h}.npz")
 
 
+def _inputs_digest() -> str:
+    """Digest of everything the map is computed from besides the key's numbers: the kinematics, scene, params
+    and this module's source, and the pad surface the contact is taken on (model/pad_surface.npz) - so a
+    model change can never reuse a stale map from out/cache (once a contact-point change did)."""
+    import hashlib
+    import os
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    h = hashlib.sha1()
+    for rel in ("model/kinematics.py", "model/scene.py", "model/params.py", "model/pad_surface.npz",
+                "motion/motor_map.py", "cad_geometry.py"):
+        with open(os.path.join(root, rel), "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:16]
+
+
 def for_scene(sc: SC.Scene) -> MotorMap:
     """Cached per right-arm placement and phone layout (in memory and on disk under out/cache; the map is in
     the phone frame, so small changes of the phone's measured pose do not invalidate it as seeds)."""
-    key = ("v9-hands-lever", tuple(np.round(np.asarray(sc.right_cfg, float), 1)), tuple(np.round(SC.nominal_phone_key(), 1)),
+    key = ("v10-pad-contact", _inputs_digest(), tuple(np.round(np.asarray(sc.right_cfg, float), 1)), tuple(np.round(SC.nominal_phone_key(), 1)),
            tuple(np.round(np.r_[[x for v in SC.FIST_POSE.values() for x in v]], 1)))
     if key not in _CACHE:
         p = _disk_path(key)

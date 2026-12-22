@@ -44,7 +44,7 @@ SPOOL_R = 4.5                                           # spool groove radius (t
 POSES: Dict[str, Tuple[float, float]] = {
     "tap": (0.0, 0.0),                # pointing press: index straight, the forearm aimed at the screen, the tip pulp
                                       # meets the glass with the finger ~70 deg to it (desk.build.tap_frame)
-    "pinch": (62.3, 0.0),             # fingertip surfaces 7.4 mm apart (meshes): the 9 mm flag squeezes 0.8 mm into each pad
+    "pinch": (62.3, 0.0),             # fingertip surfaces 7.15 mm apart (meshes): the 9 mm flag squeezes ~0.9 mm into each pad
     "open": (30.0, 0.0),              # before / after a pinch: the index pad ~25 mm off the thumb pad
     "rest": (35.0, 40.0),
 }
@@ -79,7 +79,8 @@ def pose_q(name: str) -> Tuple[float, float, float]:
 #     in front of the palm's back wall.  The PIP loop passes the MCP spool (top face at y = +0.15) at y = +2.
 # A third servo for the thumb does not fit beside them inside a human-sized palm (a layout search over every
 # axis-aligned position found none; in the thenar it would hang 18-28 mm under the palm and into the wrist).
-SPOOL_STACK = 8.0       # case top -> groove mid-plane: spline 1.0 + horn 2.5 + spool hub 2.85 + flange 1.0 + half groove 0.65
+SPOOL_STACK = 8.0       # case top -> groove mid-plane: the spool sits 0.5 mm above the case top directly on the
+                        # output spline (no horn: its bore is pressed onto the spline hot, desk/hand_cad.spool)
 SHAFT_OFF = 5.9         # SCS0009 shaft from the case centre along L
 EAR_SPAN = 32.5         # SCS0009 ear tip to ear tip, along L
 EAR_T = 2.5

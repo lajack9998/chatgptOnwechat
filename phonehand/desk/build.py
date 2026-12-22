@@ -50,21 +50,22 @@ PRINT = {
     "desk_clamp_jaw": ("PETG", 2, "holder arm", "0.16 mm, 5 walls, 40% gyroid", "on its side"),
     "desk_clamp_pad": ("TPU-85A", 2, "holder arm", "0.12 mm, 100%", "flat"),
     # operator hand (desk/hand.py): palm shells, index finger and thumb at human size
-    "desk_palm_dorsal": ("PETG", 1, "operator hand", "0.16 mm, 4 walls, 25% gyroid", "split face up, tree supports in the pockets"),
-    "desk_palm_palmar": ("PETG", 1, "operator hand", "0.16 mm, 4 walls, 25% gyroid", "split face up, tree supports under the CMC fork"),
+    "desk_palm_dorsal": ("PETG", 1, "operator hand", "0.16 mm, 4 walls, 25% gyroid", "split face down (1620 mm2 on the bed), tree supports in the pockets"),
+    "desk_palm_palmar": ("PETG", 1, "operator hand", "0.16 mm, 4 walls, 25% gyroid", "split face down (1656 mm2 on the bed), tree supports under the CMC fork"),
     "desk_index_yoke": ("PA12-CF", 1, "operator hand", "0.12 mm, 4 walls, 100%", "flat side down (y), no supports"),
     "desk_index_proximal": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 40%", "on its side (lateral face down), tree supports under the fork discs"),
     "desk_index_middle": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 40%", "on its side, tree supports under the fork discs"),
     "desk_index_distal": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 100%", "on its side"),
     "desk_index_pad": ("SILICONE-MAG", 1, "operator hand", "cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md), 100%", "-"),
     "desk_index_nail": ("PLA", 1, "operator hand", "0.08 mm, 100%", "flat face down"),
-    "desk_index_pad_mold": ("PLA", 1, "operator hand", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
+    "desk_index_pad_mold": ("PLA", 1, "tooling", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
     "desk_thumb": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 40%", "on its side, tree supports under the fork discs"),
     "desk_thumb_distal": ("PETG", 1, "operator hand", "0.12 mm, 4 walls, 100%", "on its side"),
     "desk_thumb_pad": ("SILICONE-MAG", 1, "operator hand", "cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md), 100%", "-"),
     "desk_thumb_nail": ("PLA", 1, "operator hand", "0.08 mm, 100%", "flat face down"),
-    "desk_thumb_pad_mold": ("PLA", 1, "operator hand", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
-    "desk_spool": ("PA12-CF", 2, "operator hand", "0.08 mm, 100%", "flange down; ream the spline bore to fit"),
+    "desk_thumb_pad_mold": ("PLA", 1, "tooling", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
+    "desk_wrist_hub": ("PA12-CF", 1, "operator hand", "0.12 mm, 4 walls, 100%", "flat, counterbores up"),
+    "desk_spool": ("PA12-CF", 2, "operator hand", "0.08 mm, 100%", "flange down; press onto the servo spline warmed to ~180 C (forms the teeth)"),
     "desk_riser": ("PETG", 1, "operator arm", "0.2 mm, 4 walls, 30% gyroid", "flat"),
     "desk_dock": ("PETG", 1, "desk", "0.2 mm, 3 walls, 25%", "base down"),
     "desk_sleeve": ("TPU-95A", 1, "cable head", "0.12 mm, 100%", "standing on the tube end (flag upright), no supports"),
@@ -76,16 +77,23 @@ FILL = 0.5
 # purchased parts: (item, spec, qty, unit mass / note, supplier hint)
 PURCHASED = [
     ("Bus servo", "Feetech STS3215 12 V (30 kg.cm), with 25T horn and screws", 10, "55 g", "Feetech / LeRobot SO-101 kits"),
-    ("Mini servo", "Feetech SCS0009 (index finger: MCP loop, PIP loop), 6 V", 2, "13 g", "Feetech"),
+    ("Mini servo", "Feetech SCS0009 (index finger: MCP loop, PIP loop), 6 V; its own M2 horn screw holds the spool", 2, "13 g", "Feetech"),
     ("Buck converter", "6.0 V 2 A (SCS0009 from the 12 V supply), with a bus power-injection splice", 1, "", "docs/WIRING.md"),
     ("Tendon", "UHMWPE braided line 0.50 mm (PE #4)", 1, "1 m", "two closed loops, ~0.2 m each"),
-    ("Crimp sleeve", "copper 1.0 mm double barrel", 6, "", "loop ends in the phalanx counterbores and the spools"),
+    ("Crimp sleeve", "copper crimp stop for 0.5 mm line, OD <= 2.0 x 2.5 mm", 10, "", "loop ends at the spools 4, loop anchors in the phalanges 2, DIP coupling cables 4"),
     ("Dowel pin", "ISO 2338 3m6, cut to length: MCP x 1, PIP x 1, DIP x 1, yoke hinge x 2, thumb CMC x 1, thumb IP x 1", 7, "", ""),
     ("Lock dowel", "1.5 mm x 6 steel (thumb CMC x 2, thumb IP x 2)", 4, "", ""),
     ("Lock pin", "2 mm x 20 steel (index yoke: abduction locked)", 1, "", ""),
-    ("Screw", "M2 x 8 pan (palm shells) + M2 x 3 heat-set inserts", 6, "", ""),
+    ("Screw", "M2 x 6 pan (palm shells: 3 mm clamp + 3 mm insert) + M2 x 3 heat-set inserts", 6, "", ""),
+    ("Screw", "M2 x 6 pan (palm boss onto the wrist hub, radial, from the back and the front) + M2 x 3 heat-set inserts", 2, "", ""),
+    ("Screw", "M2 x 8 pan + M2 nut (cable sleeve: pinch screw across the 7 mm split tube)", 1, "", ""),
     ("Touch sensor", "fingertip touch board: 2 x Melexis MLX90393 on 8 x 4.4 x 0.8 mm (docs/TOUCH.md)", 2, "", "index + thumb"),
-    ("Microcontroller", "Waveshare ESP32-S3-Zero (in the palm cavity): reads both touch boards (I2C), USB to the PC", 1, "", ""),
+    ("Microcontroller", "Waveshare ESP32-S3-Zero (in the palm cavity): reads both touch boards on its two I2C controllers "
+     "(index on I2C0, thumb on I2C1: both boards use addresses 0x0C/0x0D, so no TCA9548A), USB to the PC", 1, "",
+     "palm-cavity fit not yet checked in CAD (a 12 g lump in the mass model)"),
+    ("Fingertip wire", "AWG32 silicone wire, 5 colours (VDD, GND, SDA, SCL, skin electrode), ~0.35 m per fingertip", 10, "", "index x 5 + thumb x 5"),
+    ("Servo feed", "AWG24 silicone pair, 6 V from the buck converter to the two SCS0009 in the palm, ~1.2 m along the arm", 1, "", "with the servo bus cable"),
+    ("USB cable", "thin flexible USB-C (ESP32-S3-Zero to the PC), 1.5 m, routed along the arm past J5", 1, "", ""),
     ("Touch switch", "Panasonic AQY212EH PhotoMOS (fingertip skin <-> ground)", 2, "", ""),
     ("Pad materials", "Ecoflex 00-50, NdFeB powder MQFP-B, conductive carbon black (docs/TOUCH.md)", 1, "", ""),
     ("Servo bus board", "Feetech FE-URT-1 or Waveshare Bus Servo Adapter (A), USB", 1, "", ""),
@@ -95,7 +103,7 @@ PURCHASED = [
     ("Shoulder screw", "M4 x 6 shoulder (or M4 x 12 socket head as axle)", 6, "", ""),
     ("Heat-set insert", "M4 x 4 short (CAD hole 5.6 mm)", 6, "", "idler in each link wall"),
     ("Screw", "M2 x 8 pan (lids, servo cases)", 82, "", ""),
-    ("Screw", "M2 x 6 pan (horn through the fork cheek: 7.6 mm from seat to case; J5 hub)", 32, "", ""),
+    ("Screw", "M2 x 6 pan (horn through the fork cheek: 7.6 mm from seat to case; wrist hub onto the J5 horn x 4)", 32, "", ""),
     ("Screw", "M4 x 16 socket head (holder foot, dock, mast base through the plate)", 12, "", "with nut"),
     ("Screw", "M4 x 45 socket head (riser through the plate)", 4, "", "with nut"),
     ("Screw", "M4 x 10 socket head (operator foot into the riser inserts)", 4, "", ""),
@@ -109,7 +117,7 @@ PURCHASED = [
     ("Mast tube", f"aluminium 20 x 1.5 mm, {D.DESK.eyes_h - 60:.0f} mm long", 1, "", ""),
     ("Stereo eyes", "the hand edition's eye_housing (2 x 38 mm UVC boards) - see docs/ASSEMBLY.md", 1, "", ""),
     ("Charging cable", "magnetic USB-C cable with round 9 mm head (+ printed desk_sleeve)", 1, "", ""),
-    ("Steel disc", "10 x 1 mm (dock seat)", 1, "", ""),
+    ("Steel disc", "9.5 x 1 mm (dock seat: passes the 9.8 mm cup into its 10.2 mm pocket; a drop of CA)", 1, "", ""),
     ("TPU phone bumper", "the hand edition's phone_bumper (ArUco ears)", 1, "", ""),
 ]
 
@@ -146,7 +154,8 @@ def write_bom(info: Dict[str, dict]) -> None:
         w = csv.writer(f)
         w.writerow(["type", "item", "material / spec", "qty (whole desk)", "mass_g_each / note", "settings / supplier", "orientation / where", "file"])
         for nm, d in info.items():
-            w.writerow(["printed", nm, d["material"], d["qty"], d["mass_g_est"], d["settings"], d["orient"], d["files"]["common"]])
+            kind = "cast" if d["material"].startswith("SILICONE") else "printed"
+            w.writerow([kind, nm, d["material"], d["qty"], d["mass_g_est"], d["settings"], d["orient"], d["files"]["common"]])
         for item, spec, qty, note, sup in PURCHASED:
             w.writerow(["purchased", item, spec, qty, note, sup, "", ""])
 
@@ -266,7 +275,8 @@ def hand_items(Ff: np.ndarray, pose: str = "tap") -> List[Item]:
     mcp, pip = HD.POSES[pose]
     Fi = HD.index_frames(mcp, pip)
     Ft = HD.thumb_frames()
-    it = [Item(part_mesh("desk_palm_dorsal"), Pm, W, "palm_dorsal", "operator"),
+    it = [Item(part_mesh("desk_wrist_hub"), Pm, DK, "wrist_hub", "operator"),
+          Item(part_mesh("desk_palm_dorsal"), Pm, W, "palm_dorsal", "operator"),
           Item(part_mesh("desk_palm_palmar"), Pm, W, "palm_palmar", "operator"),
           Item(part_mesh("desk_index_yoke"), Pm @ Fi[0], DK, "index_yoke", "operator")]
     for k, nm in ((1, "index_proximal"), (2, "index_middle"), (3, "index_distal")):
@@ -295,7 +305,7 @@ def hand_items(Ff: np.ndarray, pose: str = "tap") -> List[Item]:
 
 
 INDEX_R_PASS = HD.INDEX.r_pass
-HAND_NAMES = ("palm_dorsal", "palm_palmar", "index_yoke", "index_proximal", "index_middle", "index_distal", "index_pad",
+HAND_NAMES = ("wrist_hub", "palm_dorsal", "palm_palmar", "index_yoke", "index_proximal", "index_middle", "index_distal", "index_pad",
               "index_nail", "thumb", "thumb_distal", "thumb_pad", "thumb_nail", "servo_index_mcp", "servo_index_pip",
               "spool", "tendon")
 
@@ -305,7 +315,8 @@ def hand_mass_com(pose: str = "tap") -> Tuple[float, np.ndarray]:
     meshes (density x the infill share their settings give), the two SCS0009, the touch MCU and wiring."""
     fill = {"palm_dorsal": 0.45, "palm_palmar": 0.45, "index_proximal": 0.6, "index_middle": 0.6, "thumb": 0.6}
     dens = {"index_pad": DENSITY["SILICONE-MAG"], "thumb_pad": DENSITY["SILICONE-MAG"], "index_nail": DENSITY["PLA"],
-            "thumb_nail": DENSITY["PLA"], "index_yoke": DENSITY["PA12-CF"], "spool": DENSITY["PA12-CF"]}
+            "thumb_nail": DENSITY["PLA"], "index_yoke": DENSITY["PA12-CF"], "spool": DENSITY["PA12-CF"],
+            "wrist_hub": DENSITY["PA12-CF"]}
     m_tot, mc = 0.0, np.zeros(3)
     for it in hand_items(np.eye(4), pose):
         if it.name == "tendon":

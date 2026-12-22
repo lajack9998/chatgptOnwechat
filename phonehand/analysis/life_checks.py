@@ -76,16 +76,14 @@ def charging_checks() -> List[dict]:
                      "thumb CMC cone, index abduction vs MCP flexion"))
     hk = HandKin("right")
     pose = CH.pinch_pose()
-    pt, nt = hk.pad_world(pose, "thumb")
-    pi, ni = hk.pad_world(pose, "index")
-    gap = float(np.linalg.norm(pi - pt))
-    u = (pi - pt) / gap
+    (pt, nt), (pi, ni), u = CH.pinch_pads(hk, pose)
+    gap = float((pi - pt) @ u)
     off = max(math.degrees(math.acos(float(np.clip(nt @ u, -1, 1)))), math.degrees(math.acos(float(np.clip(-ni @ u, -1, 1)))))
     squeeze = (CH.PINCH_GAP - gap) / 2
     out.append(_item("charging/pads_squeeze_the_sleeve", 0.2 <= squeeze <= 1.0 and off <= 20.0,
                      {"pad_gap_mm": round(gap, 2), "sleeve_mm": CH.PINCH_GAP, "squeeze_each_mm": round(squeeze, 2),
                       "pad_normal_off_axis_deg": round(off, 1)},
-                     "pulp contact points on the CAD pad surface: each pad squeezes the sleeve flat 0.2..1 mm, normals <= 20 deg off the pinch axis"))
+                     "each pad's lowest point along the pinch axis (CAD pad surface): each pad squeezes the sleeve flat 0.2..1 mm, normals <= 20 deg off the pinch axis"))
     pre, seat, ax = CH.plug_approach(sc)
     for nm, p in (("port_seated", seat), ("port_pre_insert", pre)):
         r = CH.solve_head(sc, p, ax, phi=CH.DOCK_PHI, left_pts=L)

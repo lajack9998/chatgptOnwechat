@@ -21,6 +21,7 @@ from typing import Dict, List
 import numpy as np
 import trimesh
 
+from ..cad_geometry import PAD_T
 from ..model import params as P
 from ..model.kinematics import FingerKin, HandPose, ThumbKin, MIRROR, apply
 
@@ -528,18 +529,25 @@ def grip_checks() -> List[dict]:
     res = []
     sc = SC.build_scene()
     grip = SC.solve_grip(sc)
-    for k, r in grip.items():
+    bearing = {k: r for k, r in grip.items() if getattr(r, "bearing", True)}
+    for k, r in bearing.items():
         res.append(item(f"grip/{k}_contact_error", r.pos_err <= 1.0, round(float(r.pos_err), 2), "<= 1.0 mm"))
+    for k in grip:
+        if k not in bearing:
+            res.append(item(f"grip/{k}_rests_without_load", True, {"q": list(SC.GRIP_REST[k])},
+                            "rests along the phone's back (model/scene.GRIP_REST); clear of the phone: workcell/*",
+                            "carries no load in the statics below"))
     Ph = sc.phone_world()
     Pinv = np.linalg.inv(Ph)
     Wp, Hp, Tp = P.PHONE.body
     bw = P.BUMPER_WALL
-    # contacts in the phone frame: 4 fingertip pads on the +u edge pushing -u; middle phalanges /
+    # contacts in the phone frame: the bearing fingertip pads on the +u edge pushing -u; middle phalanges /
     # palm skin under the back (normal +z); the thenar eminence on the -u edge (normal +u).
     contacts = []
-    for k, r in grip.items():
+    for k, r in bearing.items():
         p = apply(Pinv, r.contact)
         contacts.append((p, np.array([-1.0, 0, 0])))
+    nf = len(bearing)
     for v in (-35.0, 0.0, 35.0):
         contacts.append((np.array([Wp / 2 - 12, v, -Tp - 0.6]), np.array([0, 0, 1.0])))
     contacts.append((np.array([-Wp / 2 - bw, -20.0, -Tp / 2]), np.array([1.0, 0, 0])))
@@ -574,13 +582,13 @@ def grip_checks() -> List[dict]:
         com = np.array([0.0, 0.0, -Tp / 2]) / 1000
         fg = m * G * GRIP_DYN * g
         wrench = np.concatenate([fg + fext, np.cross(com, fg) + mext])
-        # minimise the largest fingertip normal force: variables x (cols) and s; fingers are contacts 0..3
+        # minimise the largest fingertip normal force: variables x (cols) and s; fingers are contacts 0..nf-1
         nc = len(cols)
         c = np.zeros(nc + 1); c[-1] = 1.0
         A_eq = np.hstack([A, np.zeros((6, 1))])
         b_eq = -wrench
         A_ub, b_ub = [], []
-        for fi in range(4):
+        for fi in range(nf):
             row = np.zeros(nc + 1)
             for k, (_, _, ci) in enumerate(cols):
                 if ci == fi:
@@ -641,7 +649,7 @@ def workcell_contact_checks() -> List[dict]:
                 "<= 0.2 mm penetration depth (rigid parts never inside the phone/bumper; mesh tolerance)",
                 worst_body[0]),
            item("workcell/pad_compression_depth", worst_pad[1] <= 1.0, round(worst_pad[1], 2),
-                "<= 1.0 mm (TPU-85A pad, 3 mm thick: a light grip compresses it 0.3-1 mm)", worst_pad[0])]
+                f"<= 1.0 mm (cast silicone pad, {PAD_T:g} mm thick: a light grip compresses it 0.3-1 mm)", worst_pad[0])]
     return res
 
 

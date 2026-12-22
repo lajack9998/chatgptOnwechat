@@ -248,7 +248,7 @@ def _nail_shell(seg: SegmentSpec) -> cq.Workplane:
     return body_tip(seg).intersect(_nail_region(seg)).cut(_core(seg, NAIL_T))
 
 
-def fsr_z(seg: SegmentSpec) -> float:
+def skin_board_z(seg: SegmentSpec) -> float:
     """Pad/core interface under the pulp centre (touch sensor board seat)."""
     return -(seg.h1 - 2 * PAD_T) / 2
 
@@ -261,7 +261,7 @@ def fingertip_features(out: cq.Workplane, seg: SegmentSpec) -> cq.Workplane:
     out = out.cut(_pad_shell(seg)).cut(_nail_shell(seg))
     # touch board pocket in the core, open to the pad (the magnetometers face the magnetic pad), and a
     # 1.5 mm tunnel for its 5 wires toward the wire groove side
-    zc = fsr_z(seg)
+    zc = skin_board_z(seg)
     bl, bw, bh = SKIN_BOARD
     xc = 0.62 * L
     out = out.cut(box(xc - bl / 2, xc + bl / 2, -bw / 2, bw / 2, zc - 0.2, zc + bh - 0.2))   # sensors face the pad

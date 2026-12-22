@@ -20,7 +20,7 @@ from ..vision import tracking as TR
 from .planner import HOVER, PRESS, TRAVEL, Planner
 
 # how far below where the eyes expect the glass a guarded press may go looking for it (it stops at TOUCH_N on
-# the fingertip FSR, so this only matters when the glass is not where it was seen: the hand-held phone drifts
+# the fingertip skin sensor, so this only matters when the glass is not where it was seen: the hand-held phone drifts
 # ~0.5-1 mm in the moment between the last look and the touch, and the eyes' height is good to ~0.5 mm)
 PRESS_DEPTH = 3.0
 
@@ -31,7 +31,7 @@ class TapReport:
     hover_error_mm: List[float] = field(default_factory=list)   # vision-measured pad error at each hover
     ok: bool = True
     note: str = ""
-    contacts: int = 0                    # make/break episodes the fingertip FSR felt during the action
+    contacts: int = 0                    # make/break episodes the fingertip skin sensor felt during the action
     peak_force_n: float = 0.0
 
 
@@ -59,12 +59,12 @@ def _engaged(method):
 
 
 class _Touched(Exception):
-    """The fingertip FSR felt the glass on a move meant to stay above it (Hands._guarded): the hand stopped there,
+    """The fingertip skin sensor felt the glass on a move meant to stay above it (Hands._guarded): the hand stopped there,
     as a finger stops on the glass it meets sooner than expected."""
 
 
 class _ContactWatch:
-    """Counts fingertip contact episodes from the FSR at every control step: one starts at >= 0.2 N and ends
+    """Counts fingertip contact episodes from the skin sensor at every control step: one starts at >= 0.2 N and ends
     only after the force has stayed below 0.03 N for LOW_STEPS steps (100 ms).  A capacitive screen keeps the
     touch until the pad is ~0.4 mm off the glass; with the finger holding still, only the hand-held phone's
     own sway can open that gap, and at its few mm/s that takes ~100 ms - a shorter drop-out of a light press
@@ -265,7 +265,7 @@ class Hands:
     def _press(self, cu: float, cv: float, depth_mm: float = PRESS_DEPTH, T: float = 0.2, plan=None) -> Optional[bool]:
         """Guarded press, as a finger feels the glass: move down along the screen normal toward `depth_mm`
         below where the glass is expected (never further, so a dead sensor cannot drive the finger hard into
-        the screen) and stop as soon as the fingertip FSR reads TOUCH_N.  The approach is quick down to
+        the screen) and stop as soon as the fingertip skin sensor reads TOUCH_N.  The approach is quick down to
         SLOW_FROM above where the glass is expected, then slow (PRESS_SLOW per 20 ms step), so that the force
         overshoots the threshold by well under 1 N on the 1.6 N/mm silicone pad; and the press ends FEEL_MAX_S
         after the pad first feels the glass, as a finger lifts after a brief touch.  Returns True on contact, False if the
@@ -292,7 +292,7 @@ class Hands:
         path = self._retime(fast) + slow
         # the holding hand stays braced for the whole press as planned (a glass found deeper than believed makes
         # the slow leg longer than the brace asked for before it: once the brace lapsed in mid-press, the sway
-        # came back and carried the phone 3 mm off a grazing touch the FSR had not felt - the phone saw a tap,
+        # came back and carried the phone 3 mm off a grazing touch the skin sensor had not felt - the phone saw a tap,
         # the hand pressed again)
         self._brace(len(path) * self.dt + 0.3)
         i = 0
@@ -302,7 +302,7 @@ class Hands:
                 # on the glass: go on a third of a step at a time (0.1 mm, ~0.16 N), so the press stops close
                 # to TOUCH_N instead of a whole step past it, as a finger slows when it feels the glass
                 # (only while it feels the glass: where the contact faded - the hand-held phone swaying off the
-                # pad at a few mm/s - creeping on a third of a step left the pad grazing it for 0.3 s with the FSR
+                # pad at a few mm/s - creeping on a third of a step left the pad grazing it for 0.3 s with the skin sensor
                 # below its turn-on force; a finger goes on at its pressing speed until it feels the glass again)
                 q_prev = np.asarray(self.q, float)
                 for k in ((1, 2, 3) if f >= self.CONTACT_N else (3,)):
@@ -333,7 +333,7 @@ class Hands:
         self._settle(0.05)
         peak = max(peak, force())
         self._n_contact = n_first if n_first is not None else float(self.planner.pad_unv(self.q)[2])
-        # the glass was touched (the screen registers a touch at far less than TOUCH_N) if the FSR saw any
+        # the glass was touched (the screen registers a touch at far less than TOUCH_N) if the skin sensor saw any
         # contact at all: that counts as pressed - pressing again would be a second tap
         return peak >= self.CONTACT_N
 
@@ -454,7 +454,7 @@ class Hands:
         return fast, slow
 
     def _dwell(self, hold: float) -> None:
-        """Rest on the glass for `hold` s keeping the pad force in F_HOLD with the fingertip FSR: the
+        """Rest on the glass for `hold` s keeping the pad force in F_HOLD with the fingertip skin sensor: the
         hand-held phone sways and gives way, and a finger follows it rather than lose or re-make contact."""
         force = getattr(self.robot, "pad_force", None)
         if force is None or hold <= 0:
@@ -482,7 +482,7 @@ class Hands:
         """Lift off: straight up along the screen normal, briskly, as a finger springs off the glass, to at least
         5 mm above where the glass was felt (the believed height can be off by the measured bias, and the
         hand-held phone sways toward the finger).  The lift is a continuation of the pressing posture, so the
-        true pad leaves the glass monotonically - no re-contact on the way.  Verified with the fingertip FSR
+        true pad leaves the glass monotonically - no re-contact on the way.  Verified with the fingertip skin sensor
         and the height reached; if the straight lift cannot be made, the finger is drawn off another way
         (_lift_free / _withdraw).  Returns False if the finger could not be taken off the glass."""
         with self._guarded(False):
@@ -518,7 +518,7 @@ class Hands:
                 raise _Touched()
 
     def _felt_glass(self) -> bool:
-        """Inside _guarded: the fingertip FSR feels the glass (only then is it read)."""
+        """Inside _guarded: the fingertip skin sensor feels the glass (only then is it read)."""
         if not getattr(self, "_guard_on", False):
             return False
         force = getattr(self.robot, "pad_force", None)
@@ -527,7 +527,7 @@ class Hands:
     @contextlib.contextmanager
     def _guarded(self, on: bool = True):
         """Moves that are meant to stay above the glass (the approach and the looks before a press) feel for it
-        with the fingertip FSR at every step and stop on it (raise _Touched): a finger that meets the glass
+        with the fingertip skin sensor at every step and stop on it (raise _Touched): a finger that meets the glass
         sooner than expected stops there - it does not go on through, nor lift and come down again."""
         prev = getattr(self, "_guard_on", False)
         self._guard_on = on
@@ -950,7 +950,7 @@ class Hands:
                 # just measured belongs to this posture, and a new posture can carry the pad several mm lower
                 p0 = self.planner.pad_unv(self.q)
                 # sideways only: never lower here - a fresh look can move the believed glass by a few mm, and a
-                # graze below the FSR's turn-on force is a touch the phone counts but the finger cannot feel
+                # graze below the skin sensor's detection force is a touch the phone counts but the finger cannot feel
                 # (charging seed 0); whatever height is left is taken by the slow, force-guarded press
                 n_cmd = max(self.APPROACH - self._dn, float(p0[2]))
                 leg = self.planner.cart(self.q, p0, (cu, cv, n_cmd), 0.15)
@@ -1337,7 +1337,7 @@ class Hands:
     PAD_K_N_MM = 1.6        # fingertip pad contact stiffness (cast magnetic silicone pad, model/tactile.py), for the trim
 
     def _stroke(self, nominal: List[np.ndarray], p0, p1_uv) -> None:
-        """Run a stroke on the glass keeping the pad force in F_SWIPE with the fingertip FSR (the glass is not
+        """Run a stroke on the glass keeping the pad force in F_SWIPE with the fingertip skin sensor (the glass is not
         exactly where the joints think along a 5 cm stroke, and the hand-held phone gives way): the depth is
         trimmed step by step along the screen normal, as a finger keeps its pressure while sliding."""
         force = getattr(self.robot, "pad_force", None)
@@ -1376,7 +1376,7 @@ class Hands:
         hold - at the bottom edge, the app switcher instead of home).  Path: s(tau) = L' tau^2 (2 - tau) over
         L' = stroke + FLICK_OVER, which ends at the mean speed; the pad rises from FLICK_LIFT[0] mm before the
         end so that it is FLICK_LIFT[1] mm up at the end, and goes on rising in the air.  While on the glass the
-        pad force is kept in F_SWIPE with the fingertip FSR (depth trimmed along the normal)."""
+        pad force is kept in F_SWIPE with the fingertip skin sensor (depth trimmed along the normal)."""
         force = getattr(self.robot, "pad_force", None)
         p0 = np.asarray(p0, float)
         d = np.array([p1_uv[0] - p0[0], p1_uv[1] - p0[1]])

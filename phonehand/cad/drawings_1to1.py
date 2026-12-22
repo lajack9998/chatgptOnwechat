@@ -69,10 +69,10 @@ _TOK = [("forearm_cover_front", "前臂外壳（前）"), ("forearm_cover_rear",
         ("desk_index_distal", "食指远节（指尖芯）"), ("desk_index_pad", "食指指肚（磁性硅胶，浇注）"), ("desk_index_nail", "食指指甲"),
         ("desk_index_pad_mold", "食指指肚浇注模"), ("desk_thumb", "拇指（掌骨 + 近节一体）"), ("desk_thumb_distal", "拇指远节（指尖芯）"),
         ("desk_thumb_pad", "拇指指肚（磁性硅胶，浇注）"), ("desk_thumb_nail", "拇指指甲"), ("desk_thumb_pad_mold", "拇指指肚浇注模"),
-        ("desk_spool", "肌腱卷筒"), ("desk_dock", "充电线座（吊挂式）"), ("desk_riser", "操作臂垫高座"), ("desk_sleeve", "磁吸线头夹片（桌面版）"),
+        ("desk_spool", "肌腱卷筒"), ("desk_wrist_hub", "手腕连接盘（装在 J5 舵盘上）"), ("desk_dock", "充电线座（吊挂式）"), ("desk_riser", "操作臂垫高座"), ("desk_sleeve", "磁吸线头夹片（桌面版）"),
         ("desk_mast_base", "眼睛立杆底座"), ("desk_mast_head", "眼睛立杆顶座")]
 _FINGER = {"index": "食指", "middle": "中指", "ring": "无名指", "little": "小指", "thumb": "拇指"}
-_SEG = {"proximal": "近节", "middle": "中节", "distal": "远节", "nail": "指甲", "pad": "指腹软垫", "yoke": "掌指关节叉座"}
+_SEG = {"proximal": "近节", "middle": "中节", "distal": "远节", "nail": "指甲", "pad": "指腹（磁性硅胶，浇注）", "pad_mold": "指腹浇注模", "yoke": "掌指关节叉座"}
 
 
 def cn_name(name: str) -> str:
@@ -406,7 +406,7 @@ def sheet(pdf: PdfPages, res: dict, info: dict, page: int, total: int, has_left:
     scale_txt = ("1:1" if s == 1.0 else f"1:{int(round(1 / s))}") + (f" + 放大 {big[0]:g}:1" if big else "")
     rows = [("名称", cn_name(res["name"]), 12), ("零件号", res["name"], 8),
             ("材料", info.get("material", "-"), 8),
-            ("数量", f"{info.get('qty', 1)} / " + {"hand": "每只手", "arm": "每条手臂"}.get(info.get("group", ""), "整机共") +
+            ("数量", f"{info.get('qty', 1)} / " + {"hand": "每只手", "arm": "每条手臂", "tooling": "每只手（浇注工装）"}.get(info.get("group", ""), "整机共") +
              ("（另有左手镜像件）" if has_left else ""), 7.5),
             ("质量", f"约 {info.get('mass_g_est', '-')} g", 8),
             ("比例", scale_txt + ("（打印选 100%）" if s == 1.0 else "（零件大于图幅）"), 7.5),

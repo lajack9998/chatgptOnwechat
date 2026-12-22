@@ -51,8 +51,8 @@
    "FAIL": 0
   },
   "reach": {
-   "PASS": 2,
-   "WARN": 1,
+   "PASS": 3,
+   "WARN": 0,
    "FAIL": 0
   }
  },
@@ -1936,16 +1936,22 @@
     "detail": ""
    },
    {
-    "name": "grip/little_contact_error",
+    "name": "grip/little_rests_without_load",
     "status": "PASS",
-    "value": 0.0,
-    "limit": "<= 1.0 mm",
-    "detail": ""
+    "value": {
+     "q": [
+      0.0,
+      10.0,
+      10.0
+     ]
+    },
+    "limit": "rests along the phone's back (model/scene.GRIP_REST); clear of the phone: workcell/*",
+    "detail": "carries no load in the statics below"
    },
    {
     "name": "grip/statics_max_finger_force",
     "status": "PASS",
-    "value": 0.72,
+    "value": 0.99,
     "limit": "<= capacity/1.5 = 3.96 N",
     "detail": "worst load case: tap(-25,-60); mu=0.6, 2.0g dynamic"
    }
@@ -1961,9 +1967,9 @@
    {
     "name": "workcell/pad_compression_depth",
     "status": "PASS",
-    "value": 0.7,
-    "limit": "<= 1.0 mm (TPU-85A pad, 3 mm thick: a light grip compresses it 0.3-1 mm)",
-    "detail": "middle_pad"
+    "value": 0.5,
+    "limit": "<= 1.0 mm (cast silicone pad, 1.8 mm thick: a light grip compresses it 0.3-1 mm)",
+    "detail": "index_pad"
    }
   ],
   "hold": [
@@ -2118,12 +2124,12 @@
     "name": "charging/pads_squeeze_the_sleeve",
     "status": "PASS",
     "value": {
-     "pad_gap_mm": 8.38,
+     "pad_gap_mm": 7.52,
      "sleeve_mm": 9.0,
-     "squeeze_each_mm": 0.31,
+     "squeeze_each_mm": 0.74,
      "pad_normal_off_axis_deg": 16.6
     },
-    "limit": "pulp contact points on the CAD pad surface: each pad squeezes the sleeve flat 0.2..1 mm, normals <= 20 deg off the pinch axis",
+    "limit": "each pad's lowest point along the pinch axis (CAD pad surface): each pad squeezes the sleeve flat 0.2..1 mm, normals <= 20 deg off the pinch axis",
     "detail": ""
    },
    {
@@ -2134,10 +2140,10 @@
      "axis_err_deg": 5.0,
      "clearance_pen_mm": 0.0,
      "q": [
-      -7.6,
-      2.7,
-      -1.6,
-      9.5
+      -7.7,
+      3.1,
+      -1.1,
+      9.2
      ]
     },
     "limit": "<= 0.5 mm, <= 10 deg (magnet captures <= 15 deg), hands/phone clear",
@@ -2151,10 +2157,10 @@
      "axis_err_deg": 5.0,
      "clearance_pen_mm": 0.0,
      "q": [
-      -4.1,
-      1.7,
-      1.6,
-      12.9
+      -4.3,
+      2.1,
+      2.1,
+      12.8
      ]
     },
     "limit": "<= 0.5 mm, <= 10 deg (magnet captures <= 15 deg), hands/phone clear",
@@ -2176,7 +2182,7 @@
     "status": "PASS",
     "value": {
      "pos_err_mm": 0.001,
-     "axis_err_deg": 2.3,
+     "axis_err_deg": 1.9,
      "clearance_pen_mm": 0.0
     },
     "limit": "<= 0.5 mm, <= 10 deg, hands/phone clear",
@@ -2188,8 +2194,8 @@
     "value": {
      "rigid_hits": 0,
      "pad_press_mm3": {
-      "thumb_pad": 45.88,
-      "index_pad": 11.39
+      "thumb_pad": 38.58,
+      "index_pad": 15.88
      }
     },
     "limit": "no rigid part touches the sleeve; both pads press into its flats",
@@ -2314,7 +2320,7 @@
     "status": "PASS",
     "value": {
      "coverage": 0.99,
-     "without_holding_wrist_assist": 0.908,
+     "without_holding_wrist_assist": 0.929,
      "unreachable_cells_mm": [
       [
        -29.0,
@@ -2334,8 +2340,8 @@
    },
    {
     "name": "reach/left_thumb_coverage",
-    "status": "WARN",
-    "value": 0.194,
+    "status": "PASS",
+    "value": 0.235,
     "limit": ">= 0.20 (one-handed thumb zone of a 6.1 in phone)",
     "detail": ""
    }

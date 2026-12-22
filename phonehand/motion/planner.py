@@ -96,11 +96,11 @@ class Planner:
 
     def ik_continue(self, u: float, v: float, n: float, q: np.ndarray):
         """Continue posture q to (u, v, n) when the strict solve would change posture: the strict limits sit
-        just inside what the finger can do (pad within 0.3 mm, tilt <= 60 deg, fist 12 mm off the glass), and
+        just inside what the finger can do (pad within 0.3 mm, tilt <= 60 deg, fist SC.CLEAR_PALM off the glass), and
         a continuation that misses them by a hair is far better than swinging the hand into another posture
         on the way (between two postures the servos sweep the finger through space - into the glass when it
-        is near).  Accepted: pad within 0.6 mm, tilt <= 63 deg, fist points >= 12 - CONT_MARGIN mm off the
-        glass (the curled thumb's tip point at 9.5 mm leaves ~3.5 mm of skin gap: its distal segment is 12 mm
+        is near).  Accepted: pad within 0.6 mm, tilt <= 63 deg, fist points >= CLEAR_PALM - CONT_MARGIN mm off the
+        glass (12 mm, which leaves a few mm of skin gap under the curled thumb, whose distal segment is 12 mm
         thick); else None.  glass_shift: how much farther from the glass the hand truly is than the scene
         says (the eyes' measured height bias, when the pad is truly higher than the joints believe): the
         fist's margin is kept from the glass where it is."""

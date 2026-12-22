@@ -3,6 +3,8 @@ render images, write the BOM and the print table.
 
     python -m phonehand.cad.build            # full build into phonehand/out/
     python -m phonehand.cad.build --fast     # coarser tessellation, no STEP
+    python -m phonehand.cad.drawings_1to1    # then: the 1:1 print drawings out/drawings_1to1.pdf (from out/step;
+                                             # rerun after every full build, they are not part of it)
 """
 from __future__ import annotations
 
