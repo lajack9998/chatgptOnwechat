@@ -130,3 +130,26 @@ def test_no_lookahead_15m(tmp_path):
     assert A.loc[past, ["ask", "ask5", "z", "z5"]].notna().mean().min() > .9
     pd.testing.assert_frame_equal(A.loc[past, sig], B.loc[past, sig])
     assert not A.loc[~past, sig].equals(B.loc[~past, sig])
+
+
+@pytest.mark.parametrize("dur", [300, 900])
+def test_no_lookahead_preopen(tmp_path, dur):
+    t = T0 + 900 * 4 - 15                      # 开盘前 15 秒
+    def future(b, tr):
+        b = b.copy(); b.loc[b.ts >= t, "close"] *= 1.05
+        tr = tr.copy(); tr.loc[tr.ts > t, "price"] = .5
+        return b, tr
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    A, B = F.build_pre(make(tmp_path / "a", 21), dur), F.build_pre(make(tmp_path / "b", 21, edit=future), dur)
+    past, sig = A.t0 + A.s <= t, ["t0", "s", "z", "ask", "bid"]
+    pd.testing.assert_frame_equal(A.loc[past, sig], B.loc[past, sig])
+    assert not A.loc[~past, sig].equals(B.loc[~past, sig])
+
+
+def test_preopen_z_uses_forming_strike(tmp_path):
+    """开盘前 z 的符号应能预测真实起始价与现价的关系。"""
+    d = F.build_pre(make(tmp_path, 60, seed=5), 300)
+    m = pd.read_parquet(tmp_path / "meta.parquet"); k = m[m.dur == 300].set_index("t0").strike.reindex(d.t0).values
+    sp = F.Spot(str(tmp_path)); real = np.log(sp.at((d.t0 + d.s).values.astype(int)) / k)
+    i = (d.s == 0).values
+    assert np.corrcoef(d.z[i], real[i])[0, 1] > .95

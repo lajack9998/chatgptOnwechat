@@ -226,3 +226,43 @@ def build15(data, latency=5, slip=0.0):
         z5[:, g] = fair_z(spot, t[:, g], q0[:, None] + 300, m5.strike.reindex(q0).values[:, None], B[:, g], var1[:, g])
     F.update(ask5=a5, bid5=b5, z5=z5)
     return pd.DataFrame({k: np.asarray(v).ravel().astype(np.int64 if k == "t0" else np.float32) for k, v in F.items()})
+
+
+GRIDP = np.arange(-45, 11, 5)
+
+
+def build_pre(data, dur, latency=5, slip=0.0, spot=None):
+    """开盘前后的特征表。起始价是 [t0-64, t0-4) 的均价，开盘前可用已实现部分 + 现价预估。
+
+    只用时刻 t 之前的数据；不使用官方起始价（它在 t0 之后才公布），也不需要基差（两端同源，相互抵消）。
+    """
+    spot = spot or Spot(data)
+    m = load_meta(data)[dur]
+    tr = load_trades(data, dur)
+    t0s = np.sort(tr.t0.unique())
+    t0s = t0s[np.isin(t0s, m.index[m.up.notna()])]
+    D = dense(tr, t0s, SECS=PRE + 60)
+    cols, lat = GRIDP + PRE, GRIDP + PRE + latency
+    t, o = t0s[:, None] + GRIDP[None], t0s[:, None]
+    var1 = .5 * (spot.var1(t, 300) + spot.var1(t, 1800))
+    e = o - TWAP_LAG
+    a = e - TWAP_W
+    done, S = np.clip(t, a, e), spot.at(t)
+    r = e - done                                              # 起始价窗口内尚未实现的秒数
+    khat = (spot.psum(np.broadcast_to(a, t.shape), done) + r * S) / TWAP_W
+    h = (o + dur - TWAP_LAG - TWAP_W - np.maximum(t, e)) + TWAP_W / 3 + r / 3
+    F = dict(t0=np.broadcast_to(o, t.shape), s=np.broadcast_to(GRIDP[None], t.shape),
+             up=np.broadcast_to(m.up.reindex(t0s).values[:, None], t.shape),
+             z=np.log(S / khat) / np.sqrt(var1 * h + (.35e-4) ** 2),
+             ask=last_obs(D["ask_last"], cols), bid=last_obs(D["bid_last"], cols),
+             fask=next_obs(D["ask_med"], lat) + slip, fbid=next_obs(D["bid_med"], lat) - slip)
+    return pd.DataFrame({k: np.asarray(v).ravel().astype(np.int64 if k == "t0" else np.float32) for k, v in F.items()})
+
+
+def big_trades(data, thr=1000):
+    """5m 市场每 5 秒格内（(t-5, t]）最大单笔 >= thr 的方向（+1 = 主动推高 Up）。"""
+    tr = load_trades(data, 300)
+    tr = tr[tr["size"] >= thr]
+    s = np.ceil((tr.ts - tr.t0) / 5) * 5
+    d = np.where(tr.is_up == tr.buy, 1.0, -1.0) * tr["size"]
+    return pd.DataFrame(dict(t0=tr.t0.values, s=s.values, big=d.values)).groupby(["t0", "s"]).big.sum()
