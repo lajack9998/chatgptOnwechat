@@ -275,6 +275,23 @@ def screw_sites_palm() -> List[Tuple[str, np.ndarray, np.ndarray]]:
     return out
 
 
+def spool_walls() -> dict:
+    """Walls round the spool's line-anchor chord holes (desk/hand_cad.spool), from the design dimensions: hole to
+    hub skin at the spot face (the thinnest place: the skin curves away from the hole there), hole to the rim of
+    the spline bore, hole to the horn-screw hole.  Each must be >= 0.8 mm (FDM PA12-CF at 0.08 mm layers)."""
+    import math as _m
+    from . import hand_cad as HC
+    s = HC.SPOOL
+    x, y, r = HC.SPOOL_ANCHOR_X, HC.SPOOL_ANCHOR_Y, HC.SPOOL_ANCHOR_R
+    skin = _m.sqrt(s["hub_r"] ** 2 - HC.SPOOL_SPOT_Z ** 2) - (x + r)
+    bore_top = s["bottom"] + 3.5
+    bore = _m.hypot(x - 2.3, y - bore_top) - r
+    horn = x - r - 1.15
+    w = {"to_skin_mm": round(skin, 2), "to_spline_bore_mm": round(bore, 2), "to_horn_screw_mm": round(horn, 2)}
+    w["ok"] = bool(min(skin, bore, horn) >= 0.8)
+    return w
+
+
 def screw_access(pose: str = "rest") -> List[Tuple[str, str, float]]:
     """Driver reach to every screw of the assembled hand: a DRIVER_R shaft from the head seat out along the
     screw axis for DRIVER_L must not touch any part (the counterbores are 4.2 mm, the shaft 3 mm).  Returns the
@@ -403,7 +420,8 @@ def main() -> dict:
                    "pinch_gap_mm": round(Bd.pinch_gap(), 2), "pinch_force": pinch_force(),
                    "servo_travel_deg": {k: [round(v[0], 1), round(v[1], 1)] for k, v in Bd.HD.servo_travel().items()},
                    "self_collisions": {ps: hand_self_check(ps) for ps in ("tap", "pinch", "open", "rest")},
-                   "screw_access_blocked": {ps: screw_access(ps) for ps in ("rest", "pinch")}}
+                   "screw_access_blocked": {ps: screw_access(ps) for ps in ("rest", "pinch")},
+                   "spool_walls": spool_walls()}
     pts, fails, tilts, torques, coll = [], [], [], [], []
     static_tap = [x for x in Bd.desk_items("rest") if x.group != "operator"]
     for i in np.linspace(-sw / 2 + 4, sw / 2 - 4, 5):

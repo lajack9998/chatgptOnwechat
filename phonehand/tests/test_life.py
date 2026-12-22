@@ -338,3 +338,16 @@ def test_a_head_that_slips_out_onto_the_magnet_is_reported_from_the_status_bar()
     assert w.cable.attached and w.cable.state == "attached"
     assert rep.ok and "slipped out of the pinch" in rep.note and "went on" in rep.note
     assert not any("dropped" in l for l in w.cable.log)
+
+
+def test_battery_tracks_its_lowest_level_inside_a_long_step():
+    """A plug step lasts many minutes of battery time: the dip before charging starts must be counted."""
+    from phonehand.sim.phone_ui import Battery
+    b = Battery(level=0.30, time_scale=150.0)
+    b.min_level = b.level
+    b.advance(10.0)                           # 25 min of use: drains
+    low = b.level
+    b.plug(10.0, True)
+    b.advance(20.0)                           # charging: rises again
+    assert b.level > low
+    assert b.min_level == pytest.approx(low)

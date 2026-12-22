@@ -7,7 +7,7 @@
  "magnet_captures": 3,
  "break_aways": 3,
  "dropped": false,
- "min_level": 0.15,
+ "min_level": 0.108,
  "final_level": 0.974,
  "charging_now": false,
  "cable_state": "docked",

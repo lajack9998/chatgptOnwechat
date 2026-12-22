@@ -63,6 +63,7 @@ class Battery:
     idle_s: float = 0.0                       # battery time spent in idle() periods (s)
     _plug_t: float = 0.0
     _t: float = 0.0
+    min_level: float = 1.0                    # lowest state of charge ever reached (tracked on every integration step)
 
     def percent(self) -> int:
         return int(round(100 * self.level))
@@ -84,6 +85,7 @@ class Battery:
             else:
                 p = -load_w
             self.level = float(np.clip(self.level + p * h / 3600.0 / self.capacity_wh, 0.0, 1.0))
+            self.min_level = min(self.min_level, self.level)
             if self.charging and self.level >= 0.9995:
                 self.level = 1.0
             dt -= h

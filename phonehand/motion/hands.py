@@ -1465,7 +1465,7 @@ class Hands:
     def _swept_clear(self, traj: List[np.ndarray]) -> bool:
         from ..model import charger as CH
         L = self._left_pts()
-        return all(float(np.max(CH.clearance_pen(self.scene, q[:4], L))) <= 0.5 for q in traj[::2] + traj[-1:])
+        return all(float(np.max(CH.clearance_pen(self.scene, q[:4], L))) <= 0.5 for q in traj)   # every waypoint
 
     def _joint_to(self, q7: np.ndarray) -> bool:
         """Joint-space move with the pinch hand, via a posture in between if the direct sweep is not clear."""

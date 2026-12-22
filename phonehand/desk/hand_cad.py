@@ -27,9 +27,15 @@ CLR = 0.2
 M2_TAP, M2_CLR, M2_HEAD = 1.7, 2.3, 4.2
 LOCK_D = 1.55                  # 1.5 mm steel lock dowels (printed hole, ream 1.5)
 SPOOL = dict(r=HD.SPOOL_R, flange_r=6.5, hub_r=5.5, bottom=0.5, groove_w=1.3, flange_t=1.0)
-SPOOL_CLAMP_X = 3.6            # line clamp screws (M1.6 self-tapping + washer) at x = +-3.6 on the hub's +z flat
-SPOOL_CLAMP_Y = 4.2            # their axis height (servo frame y): washer (4 mm) between the case top and the flange
-SPOOL_FLAT_Z = 3.0             # the flat on the hub the washers bear on
+# line anchors: each loop end runs through a Ø1.0 chord hole across the hub (axis along z, x = +-SPOOL_ANCHOR_X,
+# at height SPOOL_ANCHOR_Y above the spline bore) and is stopped by a knot on the hole's +z (dorsal) end.  Both
+# ends of each hole open on a flat spot face (|z| >= SPOOL_SPOT_Z: no knife edge where a hole breaks out of the
+# round hub; the knot seats on it).  Walls: >= 0.97 mm to the hub skin (at the spot face), 1.08 mm to the spline
+# bore's rim, 1.55 mm to the horn-screw hole (desk.analysis spool_walls)
+SPOOL_ANCHOR_X = 3.2
+SPOOL_SPOT_Z = 2.9             # wall from hole to skin at the spot face: sqrt(5.5^2 - 2.9^2) - (3.2 + 0.5) = 0.97 mm
+SPOOL_ANCHOR_Y = 5.3
+SPOOL_ANCHOR_R = 0.5
 
 
 # ----------------------------------------------------------------------------- shapes in the palm frame
@@ -99,7 +105,9 @@ def yoke_seat() -> cq.Workplane:
     jm = s.joints[0]
     a = s.abd_offset
     wy = s.yoke_w + 1.0
-    return place(box(-(a + 7.0) - 3.0, jm.R + 1.0, -(wy / 2 + 3.5), wy / 2 + 3.5, -BIG, BIG), HD.finger_frame())
+    # +-(wy/2 + 4.3): past the flex-sweep cut's +-11.5 mm (with only +-3.5 the shells kept 0.75 mm knuckle fins
+    # between the two)
+    return place(box(-(a + 7.0) - 3.0, jm.R + 1.0, -(wy / 2 + 4.3), wy / 2 + 4.3, -BIG, BIG), HD.finger_frame())
 
 
 # ----------------------------------------------------------------------------- thumb
@@ -185,13 +193,16 @@ def index_yoke() -> cq.Workplane:
 def spool() -> cq.Workplane:
     """Tendon spool on the SCS0009 output spline (servo frame: y up from the case top).  One groove of radius
     SPOOL_R at y = SPOOL_STACK; the loop wraps 1.5 turns.  Each of its two ends leaves the groove down through
-    a notch in the lower flange and is clamped on the hub's +z flat: one turn round the shank of an M1.6 x 5
-    self-tapping screw (x = +-SPOOL_CLAMP_X, axis along z) under its washer.  Pre-tension: set the joint and the
-    servo to their calibration angles with the flat facing the dorsal side (+z: the palm splits through the
-    spool, so with the dorsal cover off a driver reaches both screws from above), clamp one end, pull the other
-    taut with pliers and tighten.  Re-tension (UHMWPE creeps over its first ~10 h): loosen, pull, tighten - no
-    crimps here.  The bore (4.6 mm, under the spline) is pressed onto the servo's spline with the spool warmed
-    to ~180 C, so the spline forms its own teeth in the PA12-CF; the M2 horn screw holds it on axially."""
+    a radial notch in the lower flange on the -z side, enters a Ø1.0 chord hole through the hub there (axis along
+    z, x = +-SPOOL_ANCHOR_X, above the spline bore) and comes out on the +z (dorsal) side, where a stopper knot
+    (double overhand, ~2.5 mm: it cannot pull through the 1 mm hole) holds it.  Pre-tension: set the joint and
+    the servo to their calibration angles (the palm splits through the spool, so with the dorsal cover off both
+    knot ends face up), knot one end, pull the other taut with pliers and knot it against the hub; leave 30 mm
+    tails.  Re-tension (UHMWPE creeps over its first ~10 h): untie the second knot, pull, knot again.  No screws
+    or crimps in the spool: the hub (Ø11) has 2.3 mm between the bore and the flange, too little for a screw
+    clamp with sound walls.  The bore (4.6 mm, under the spline) is pressed onto the servo's spline with the
+    spool warmed to 130-140 C in an oven (below PA12's ~178 C melting point; the steel spline forms its own
+    teeth), and an M2 x 8 pan screw into the servo shaft holds it on axially (head pocket Ø4.4)."""
     s = SPOOL
     yg = HD.SPOOL_STACK
     y0 = s["bottom"]
@@ -202,12 +213,16 @@ def spool() -> cq.Workplane:
     sp = sp.union(cyl_y(s["flange_r"], yg + s["groove_w"] / 2, yf1))
     sp = sp.cut(cyl_y(2.3, y0 - 1, y0 + 3.5))                         # spline bore, pressed on hot (forms the teeth)
     sp = sp.cut(cyl_y(1.15, y0 - 1, yf1 + 1))                         # M2 horn screw
-    sp = sp.cut(cyl_y(2.0, yf1 - 1.6, yf1 + 1))                       # screw head
-    sp = sp.cut(box(-10, 10, y0 - 1, yf0, SPOOL_FLAT_Z, 10))          # flat for the clamp washers
-    for sx in (SPOOL_CLAMP_X, -SPOOL_CLAMP_X):
-        sp = sp.cut(cyl_z(0.65, -1.0, 10, x=sx, y=SPOOL_CLAMP_Y))     # 1.3 mm pilot for the M1.6 self-tapper
-        lo, hi = (sx - 0.5, sx + 0.5)
-        sp = sp.cut(box(lo, hi, yf0 - 0.05, yf0 + s["flange_t"] + 0.01, 2.0, 10))   # line notch in the lower flange
+    sp = sp.cut(cyl_y(2.2, yf1 - 1.6, yf1 + 1))                       # screw head (M2 pan, Ø3.8-4.0, + clearance)
+    for sx in (SPOOL_ANCHOR_X, -SPOOL_ANCHOR_X):
+        sp = sp.cut(cyl_z(SPOOL_ANCHOR_R, -10, 10, x=sx, y=SPOOL_ANCHOR_Y))   # chord hole for the line end
+        for z0, z1 in ((SPOOL_SPOT_Z, 10.0), (-10.0, -SPOOL_SPOT_Z)):         # spot faces at both ends, up to
+            sp = sp.cut(box(sx - 1.0 if sx > 0 else sx - 1.4, sx + 1.4 if sx > 0 else sx + 1.0, SPOOL_ANCHOR_Y - 1.0, yf0, z0, z1))   # the flange (no sliver)
+        # radial notch through the lower flange right above the hole's -z end on its spot face (radial sides: no
+        # thin slivers); the line drops from the groove (r 4.5) through it into the hole (entry at r 4.32)
+        ang = math.degrees(math.atan2(-SPOOL_SPOT_Z, sx))
+        notch = box(3.9, s["flange_r"] + 1.0, yf0 - 0.05, yf0 + s["flange_t"] + 0.01, -0.55, 0.55)
+        sp = sp.cut(notch.rotate((0, 0, 0), (0, 1, 0), -ang))
     return sp
 
 
@@ -230,7 +245,7 @@ def _hub_axis_x() -> float:
 
 def wrist_hub() -> cq.Workplane:
     """The disc between the J5 horn and the palm (palm frame): 4 counterbored M2 x 8 into the horn's threaded
-    holes (4.2 mm under the head + 3 mm horn, 0.8 mm short of the servo case), a centre hole clearing the horn
+    holes (4.2 mm under the head: the tip ends 0.8 mm past the back of the 3 mm horn, 1.2 mm short of the servo case), a centre hole clearing the horn
     screw, and 3 radial M2 x 3 heat-set insert holes in the rim."""
     x0 = -HD.PALM_X
     d = cyl_x(HUB_R, x0, x0 + HUB_T)

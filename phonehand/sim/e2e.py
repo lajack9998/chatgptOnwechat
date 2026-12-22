@@ -244,6 +244,7 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
     world = World(seed=seed)
     bat = world.phone.battery
     bat.level = start_level
+    bat.min_level = start_level
     bat.time_scale = time_scale
     habit = ChargingHabit(seed=seed)
     clock = lambda: bat.clock(world.arm.t)
@@ -254,10 +255,11 @@ def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 1
     min_level = 1.0
 
     def low():
-        # lowest battery level: sampled before every step and habit check (a plug-in starts charging inside
-        # the step that plugs, so the level after it is already rising), and after every idle stretch
+        # lowest battery level: the battery model tracks it on every integration step (Battery.min_level), so a
+        # dip inside a long step - a plug step lasts ~16 s of arm time, ~40 min of battery at time_scale 150,
+        # before the magnet captures - is counted too
         nonlocal min_level
-        min_level = min(min_level, bat.level)
+        min_level = min(min_level, bat.level, bat.min_level)
 
     def record(agent, a):
         s_ = agent.log[-1]

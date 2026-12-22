@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import math
 import os
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 import numpy as np
 import trimesh
@@ -37,6 +37,8 @@ SERVO_BACKLASH_DEG = 0.5
 SERVO_SPEED_DPS = 60.0 / 0.222
 TORQUE_LIMIT_FRAC = P.TENDON_TORQUE_FRAC   # firmware torque cap on tendon servos (feetech.Bus.configure_tendons)
 TAP_FORCE_N = 1.5                 # design press force (human taps 0.3-1.5 N)
+GRIP_TAP_N = 1.6                  # press on the held phone in the grip statics: above the largest the 8-world run
+                                  # measured (tap 1.44 N, home gesture 1.56 N)
 GRIP_DYN = 2.0                    # dynamic factor on the phone weight (hand moves / taps)
 SHEATH_BEND_DEG = {"forearm": 40.0, "wrist": 75.0, "palm": 35.0}   # worst-case total bend per region
 
@@ -229,14 +231,67 @@ def tendon_checks() -> List[dict]:
 
 
 # =============================================================================== 4. forces & torques
-def finger_force_capacity(f, q, direction_local=(0, 0, -1)) -> float:
-    """Max fingertip force (N) along the pad normal at configuration q (abd, mcp, pip)."""
-    fk = FingerKin(f)
+def _tendon_torque_limits(f) -> Tuple[float, float]:
+    """(MCP, PIP) joint torque the firmware-capped tendon servo can deliver, N*m (sheath and groove friction)."""
     S = P.STS3215
     T_lim = TORQUE_LIMIT_FRAC * S.stall_kgcm * G / 100 / (P.FOREARM.capstan_r / 1000)
     sheath = math.exp(-MU_SHEATH * math.radians(sum(SHEATH_BEND_DEG.values())))
     tau_mcp = T_lim * sheath * f.joints[0].r_tendon / 1000
     tau_pip = T_lim * sheath * math.exp(-MU_GROOVE * math.radians(f.joints[0].hi)) * f.joints[1].r_tendon / 1000
+    return tau_mcp, tau_pip
+
+
+def _cmc_moment_item(sc, contact: dict, f_hand_world: np.ndarray) -> dict:
+    """Where the yoke load goes: its moment about the two CMC axes of the left thumb at its rest pose
+    (model/scene.LEFT_THUMB_REST).  A moment that pushes the joint into the end stop it rests on is taken by
+    the stop; the rest must be held by the CMC tendon loop (firmware-capped servo, 1.5 margin)."""
+    from ..model import scene as SC
+    from ..model.kinematics import ThumbKin
+    pose = HandPose(wrist=sc.left_wrist, thumb=SC.LEFT_THUMB_REST)
+    hk = sc.left()
+    Pw = hk.palm_world(pose)
+    p = apply(sc.phone_world(), contact["p"])
+    tk = ThumbKin(P.THUMB)
+    q = SC.LEFT_THUMB_REST
+    Fr = tk.frames(q)
+    B = tk.base()
+    T = P.THUMB
+    S = P.STS3215
+    T_lim = TORQUE_LIMIT_FRAC * S.stall_kgcm * G / 100 / (P.FOREARM.capstan_r / 1000)
+    sheath = math.exp(-MU_SHEATH * math.radians(sum(SHEATH_BEND_DEG.values())))
+    out, ok = {}, True
+    for nm, (o, d), rng, r_p in (("cmc_abd", (B[:3, 3], B[:3, 2]), T.cmc_abd, T.abd_r_pulley),
+                                 ("cmc_flex", (Fr[0][:3, 3], Fr[0][:3, 1]), T.cmc_flex, T.cmc_r_pulley)):
+        o_w = apply(Pw, hk._mp(np.asarray(o, float)))
+        d_w = Pw[:3, :3] @ hk._mp(np.asarray(d, float))
+        d_w /= np.linalg.norm(d_w)
+        if hk.side != "right":
+            d_w = -d_w                    # mirroring flips the sense of rotation
+        mom = float(np.cross((p - o_w) / 1000, f_hand_world) @ d_w)
+        qi = q[0] if nm == "cmc_abd" else q[1]
+        at_lo, at_hi = abs(qi - rng[0]) < 0.5, abs(qi - rng[1]) < 0.5
+        on_stop = (mom < 0 and at_lo) or (mom > 0 and at_hi)
+        cap = T_lim * sheath * r_p / 1000
+        held = on_stop or abs(mom) <= cap / 1.5
+        ok &= held
+        out[nm] = {"moment_Nm": round(mom, 3), "taken_by": "end stop" if on_stop else "tendon",
+                   "tendon_cap_Nm": round(cap, 3)}
+    return item("grip/cmc_yoke_load_path", ok, out,
+                "each CMC moment from the yoke load is taken by the end stop the thumb rests on, or is <= 1/1.5 of "
+                "the CMC loop's torque limit", "thumb at rest (-10, -20, -5, 80): both CMC joints on their lower stops")
+
+
+def _cone_tangents(n):
+    a = np.array([1.0, 0, 0]) if abs(n[0]) < 0.9 else np.array([0, 1.0, 0])
+    t1 = np.cross(n, a); t1 /= np.linalg.norm(t1)
+    t2 = np.cross(n, t1)
+    return [t1, -t1, t2, -t2]
+
+
+def finger_force_capacity(f, q, direction_local=(0, 0, -1)) -> float:
+    """Max fingertip force (N) along the pad normal at configuration q (abd, mcp, pip)."""
+    fk = FingerKin(f)
+    tau_mcp, tau_pip = _tendon_torque_limits(f)
     p0, n = fk.pad(q)
     J = np.zeros((3, 2))
     for k, i in enumerate((1, 2)):
@@ -548,7 +603,7 @@ def grip_contacts_from_meshes():
     lo, hi = U.bounds
     groups: Dict[str, list] = {}
     for it in items:
-        if it.group != "hand":
+        if it.group != "hand" or it.side != "left":      # the holding hand only (part names are shared)
             continue
         m = it.mesh
         pts = np.vstack([m.vertices, trimesh.sample.sample_surface(m, 4000, seed=0)[0]])
@@ -564,7 +619,7 @@ def grip_contacts_from_meshes():
         name = it.name
         key = ("thenar" if name == "thenar_cover" else "palm" if name.startswith(("palm", "wrist", "sheath"))
                else name.split("_")[0])
-        g = groups.setdefault(key, [[], [], [], 0.0])
+        g = groups.setdefault(key, [[], [], [], -np.inf])
         g[0].append(pts[t]); g[1].append(nrm); g[2].append(name); g[3] = max(g[3], float(sd.max()))
     out = []
     for key, (P_, N_, names, depth) in groups.items():
@@ -572,7 +627,7 @@ def grip_contacts_from_meshes():
         n = -np.vstack(N_).mean(0)
         n /= np.linalg.norm(n)
         out.append({"part": key, "p": apply(Pinv, p), "n": Pinv[:3, :3] @ n, "pieces": sorted(set(names)),
-                    "depth_mm": round(depth, 2)})
+                    "depth_mm": round(depth, 2)})     # signed: > 0 pressed in, < 0 a gap (within the tolerance)
     return out
 
 
@@ -589,12 +644,11 @@ def grip_checks() -> List[dict]:
     for k in grip:
         if k not in bearing:
             res.append(item(f"grip/{k}_rests_without_load", True, {"q": list(SC.GRIP_REST[k])},
-                            "rests along the phone's back (model/scene.GRIP_REST); clear of the phone: workcell/*",
+                            "hangs ~2 mm behind the phone's back, not touching it (model/scene.GRIP_REST); clear of the phone: workcell/*",
                             "carries no load in the statics below"))
     Ph = sc.phone_world()
     Pinv = np.linalg.inv(Ph)
-    Wp, Hp, Tp = P.PHONE.body
-    bw = P.BUMPER_WALL
+    _, Hp, Tp = P.PHONE.body
     # contacts in the phone frame, as measured on the assembled meshes: the gripping fingers (actuated: their
     # normal force is what the LP minimises) first, then the passive supports (palm / phalanges under the back,
     # the thenar on the far edge, resting digits)
@@ -607,58 +661,101 @@ def grip_checks() -> List[dict]:
                     {c["part"]: {"n": np.round(c["n"], 2).tolist(), "depth_mm": c["depth_mm"]} for c in act + pas},
                     "every gripping finger and at least one passive support touch the phone in the workcell meshes",
                     f"within {GRIP_TOUCH_TOL} mm; force direction = into the phone (phone frame)"))
-    g_world = np.array([0, 0, -1.0])
-    g = Pinv[:3, :3] @ g_world
+    g = Pinv[:3, :3] @ np.array([0, 0, -1.0])
     m = (P.PHONE.mass + 25.0) / 1000
-    # unknowns per contact: normal fn >= 0 and two tangential components (pyramid, 4 edges)
-    def tangents(n):
-        a = np.array([1.0, 0, 0]) if abs(n[0]) < 0.9 else np.array([0, 1.0, 0])
-        t1 = np.cross(n, a); t1 /= np.linalg.norm(t1)
-        t2 = np.cross(n, t1)
-        return [t1, -t1, t2, -t2]
-    # inscribed friction pyramid: generators n + mu*t on the cone surface; a generator's
-    # coefficient is its normal-force share, so a contact's normal force = sum of its coefficients
-    cols = []
-    for ci, (p, n) in enumerate(contacts):
-        for t in tangents(n):
-            cols.append((p, n + MU_GRIP * t, ci))
-    A = np.zeros((6, len(cols)))
-    for k, (p, d, ci) in enumerate(cols):
-        A[:3, k] = d
-        A[3:, k] = np.cross(p / 1000, d)
-    worst = 0.0
+    com = np.array([0.0, 0.0, -Tp / 2]) / 1000
+    # joint torques of each gripping finger per newton at its contact (phone frame), at the solved grip pose:
+    # tau = J^T F with J = d(contact point)/d(mcp, pip), numerically through the pad-contact model
+    hk = sc.left()
+    pose = HandPose(wrist=sc.left_wrist, **{k: tuple(r.q) for k, r in grip.items()})
+    Js, lims = [], []
+    for c in act:
+        k = c["part"]
+        q0 = np.asarray(grip[k].q, float)
+        tow = Ph[:3, :3] @ c["n"]
+        def pt(q):
+            return apply(Pinv, hk.pad_world(pose, k, q, toward=tow)[0]) / 1000.0
+        p0 = pt(q0)
+        J = np.zeros((3, 2))
+        for col, ji in enumerate((1, 2)):
+            dq = q0.copy(); dq[ji] += 0.05
+            J[:, col] = (pt(dq) - p0) / math.radians(0.05)
+        Js.append(J)
+        lims.append(_tendon_torque_limits(P.FINGERS[k]))
+    sw, sh = P.PHONE.screen
+    ue, ve = sw / 2 - 3.0, sh / 2 - 3.0          # the reachable extremes of the tap grid (3 mm margin)
+    fz = np.array([0, 0, -GRIP_TAP_N])
     loads = [("static", np.zeros(3), np.zeros(3))]
-    # thumb tap on the screen at the four screen corners, 1.5 N into the glass
-    for u, v in ((-25, -60), (25, -60), (-25, 60), (25, 60)):
-        f = np.array([0, 0, -TAP_FORCE_N])
-        loads.append((f"tap({u},{v})", f, np.cross(np.array([u, v, 0.0]) / 1000, f)))
-    worst_name = ""
-    for name, fext, mext in loads:
-        com = np.array([0.0, 0.0, -Tp / 2]) / 1000
-        fg = m * G * GRIP_DYN * g
-        wrench = np.concatenate([fg + fext, np.cross(com, fg) + mext])
-        # minimise the largest fingertip normal force: variables x (cols) and s; fingers are contacts 0..nf-1
+    for u, v in ((-ue, -ve), (ue, -ve), (-ue, ve), (ue, ve)):
+        loads.append((f"tap({u:.1f},{v:.1f})", fz, np.cross(np.array([u, v, 0.0]) / 1000, fz)))
+    fh = np.array([0, 0.5, -GRIP_TAP_N])         # home swipe: press + 0.5 N drag up the glass
+    loads.append(("home_swipe", fh, np.cross(np.array([0, -ve, 0.0]) / 1000, fh)))
+    fu = np.array([0, -3.0, 0])                  # unplug: 3 N break-away pull out of the bottom port
+    loads.append(("unplug", fu, np.cross(np.array([0, -Hp / 2, -Tp / 2]) / 1000, fu)))
+
+    def solve(mu):
+        """Best grip force distribution for each load: minimise the largest joint-torque use (|tau| / limit) of
+        the gripping fingers.  Returns (worst use, its load, contact forces there)."""
+        cols = []
+        for ci, (p, n) in enumerate(contacts):
+            for t in _cone_tangents(n):
+                cols.append((p, n + mu * t, ci))
         nc = len(cols)
-        c = np.zeros(nc + 1); c[-1] = 1.0
-        A_eq = np.hstack([A, np.zeros((6, 1))])
-        b_eq = -wrench
-        A_ub, b_ub = [], []
+        A = np.zeros((6, nc))
+        for k, (p, d, ci) in enumerate(cols):
+            A[:3, k] = d
+            A[3:, k] = np.cross(p / 1000, d)
+        A_ub = []
         for fi in range(nf):
-            row = np.zeros(nc + 1)
-            for k, (_, _, ci) in enumerate(cols):
-                if ci == fi:
-                    row[k] = 1.0
-            row[-1] = -1.0
-            A_ub.append(row); b_ub.append(0.0)
-        r = linprog(c, A_ub=np.array(A_ub), b_ub=np.array(b_ub), A_eq=A_eq, b_eq=b_eq, bounds=[(0, None)] * (nc + 1))
-        if not r.success:
-            worst, worst_name = float("inf"), name
+            for jj in range(2):
+                row = np.zeros(nc + 1)
+                for k, (_, d, ci) in enumerate(cols):
+                    if ci == fi:
+                        row[k] = (Js[fi][:, jj] @ d) / lims[fi][jj]
+                for sg in (1.0, -1.0):
+                    r_ = row.copy(); r_[:nc] *= sg; r_[-1] = -1.0
+                    A_ub.append(r_)
+        worst = (0.0, "", None)
+        for name, fext, mext in loads:
+            fg = m * G * GRIP_DYN * g
+            wrench = np.concatenate([fg + fext, np.cross(com, fg) + mext])
+            cvec = np.zeros(nc + 1); cvec[-1] = 1.0
+            cvec[:nc] = 1e-4                       # tie-break: least total squeeze
+            r = linprog(cvec, A_ub=np.array(A_ub), b_ub=np.zeros(len(A_ub)),
+                        A_eq=np.hstack([A, np.zeros((6, 1))]), b_eq=-wrench, bounds=[(0, None)] * (nc + 1))
+            if not r.success:
+                return float("inf"), name, None
+            if r.x[-1] > worst[0]:
+                F = np.zeros((len(contacts), 3))
+                for k, (_, d, ci) in enumerate(cols):
+                    F[ci] += r.x[k] * d
+                worst = (float(r.x[-1]), name, F)
+        return worst
+
+    use, wname, F = solve(MU_GRIP)
+    res.append(item("grip/statics_joint_torque_use", use <= 1 / 1.5, round(use, 3),
+                    "<= 1/1.5 of the tendon torque limit at the solved grip pose (tau = J^T F)",
+                    f"worst load: {wname}; mu={MU_GRIP} (silicone pad on TPU, assumed), {GRIP_DYN}g phone weight, "
+                    f"taps {GRIP_TAP_N} N at the tap grid's extreme points, home swipe, 3 N unplug pull"))
+    if F is not None:
+        fn = {c["part"]: round(float(np.linalg.norm(F[i])), 2) for i, c in enumerate(act + pas)}
+        res.append(item("grip/contact_forces_worst_case", True, fn, "N per contact in that load case",
+                        "the passive supports (bumper rim on the palm, CMC yoke on the near bumper wall) carry the rest"))
+        if "thumb" in fn:
+            ti = [c["part"] for c in act + pas].index("thumb")
+            res.append(item("grip/cmc_yoke_thrust", fn["thumb"] <= 20.0, fn["thumb"],
+                            "<= 20 N: the thumb's CMC yoke (rigid PA12-CF) bears on the near bumper wall (nominal 0.09 mm "
+                            "gap: the TPU bumper settles onto it under the finger squeeze); a few MPa of bearing stress "
+                            "on the yoke face and pin even on 10 mm^2 (PA12-CF ~50 MPa)"))
+            res.append(_cmc_moment_item(sc, (act + pas)[ti], -(Ph[:3, :3] @ F[ti])))
+    mu_min = None
+    for mu in np.arange(0.25, 0.601, 0.05):
+        if solve(float(mu))[0] <= 1 / 1.5:
+            mu_min = round(float(mu), 2)
             break
-        if r.x[-1] > worst:
-            worst, worst_name = float(r.x[-1]), name
-    cap = finger_force_capacity(P.FINGERS["middle"], (0, 50, 70))
-    res.append(item("grip/statics_max_finger_force", worst <= cap / 1.5, round(worst, 2),
-                    f"<= capacity/1.5 = {cap/1.5:.2f} N", f"worst load case: {worst_name}; mu={MU_GRIP}, {GRIP_DYN}g dynamic"))
+    res.append(item("grip/min_friction_for_grip", mu_min is not None and mu_min <= 0.5, mu_min,
+                    "<= 0.5 (lowest pad-on-bumper friction coefficient at which the grip still meets the 1.5 torque "
+                    "margin; silicone on TPU is usually 0.6-1.0 - not measured here)"))
     return res
 
 

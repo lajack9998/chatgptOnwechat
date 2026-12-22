@@ -118,7 +118,21 @@ def charging_checks() -> List[dict]:
             if v > IF.VOL_TOL:
                 hits.append((n, round(v, 2)))
         ok = not hits and len(pads) == 2 and min(pads.values()) > IF.VOL_TOL
-        out.append(_item("charging/sleeve_vs_pinching_hand", ok, {"rigid_hits": len(hits), "pad_press_mm3": pads},
+        # smallest gap from the rigid distal shells to the sleeve (surface samples vs the sleeve mesh)
+        import trimesh
+        mm = Sp.to_mesh()
+        Sm = trimesh.Trimesh(np.asarray(mm.vert_properties)[:, :3], np.asarray(mm.tri_verts), process=False)
+        pq = trimesh.proximity.ProximityQuery(Sm)
+        gaps = {}
+        for d in ("thumb", "index"):
+            n = f"{d}_distal"
+            m = IF._mesh(n).copy()
+            m.apply_transform(IF.digit_parts(d, hk.digit_frames(d, pose.get(d), Pm))[n])
+            pts = np.vstack([trimesh.sample.sample_surface(m, 8000, seed=0)[0], m.vertices])
+            sd = np.concatenate([pq.signed_distance(pts[i:i + 1000]) for i in range(0, len(pts), 1000)])
+            gaps[n] = round(float(-sd.max()), 2)
+        out.append(_item("charging/sleeve_vs_pinching_hand", ok, {"rigid_hits": len(hits), "pad_press_mm3": pads,
+                         "rigid_gap_mm": gaps},
                          "no rigid part touches the sleeve; both pads press into its flats", json.dumps(hits)))
     except (OSError, ValueError) as e:
         out.append(_item("charging/sleeve_vs_pinching_hand", False, "not run", 0, f"needs the built STL: {e}"))

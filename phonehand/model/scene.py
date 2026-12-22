@@ -385,7 +385,7 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     for name in ("index", "middle", "ring", "little"):
         v = FINGERS[name].mcp_pos[1] - GRIP.cy               # canonical palm y = cy + v (mirror keeps v)
         v = float(np.clip(v, -Hp / 2 + 8, Hp / 2 - 8))
-        pt = sc.screen_point(+Wp / 2 + BUMPER_WALL, v, -Tp / 2 + GRIP_DEPTH.get(name, 0.0))   # far edge is +u
+        pt = sc.screen_point(+Wp / 2 + BUMPER_WALL, v, -Tp / 2)   # far edge is +u, mid-thickness
         n = sc.phone_world()[:3, 0]                          # edge outward normal (+u)
         out[name] = (pt, n)
     return out
@@ -399,8 +399,6 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
 # (default 0.5 of the 1.8 mm silicone pad): the index curls ~75 deg, where its distal shell is flush with the
 # pad, so it presses only 0.3 mm (the shell then rests on the TPU bumper, not on the phone)
 GRIP_PRECOMP: Dict[str, float] = {"index": 0.3}
-# contact height across the edge thickness (+ toward the glass), mm
-GRIP_DEPTH: Dict[str, float] = {}
 # largest angle between a pad's normal and the edge normal (the pad-contact model covers tilts up to ~105 deg)
 GRIP_MAX_NORMAL = {"index": 75.0, "middle": 100.0, "ring": 100.0}
 # mm the contact may move across the edge face from its target (staying 1.5 mm off both faces): the curled
@@ -446,7 +444,6 @@ def solve_grip(sc: Scene) -> Dict[str, np.ndarray]:
             p = p - float(np.clip((p - pt) @ vhat, dv_lo, dv_hi)) * vhat
             return p - float(np.clip((p - pt) @ what, dw_lo, dw_hi)) * what, nn
         target = pt - n * GRIP_PRECOMP.get(name, 0.5)     # pad pre-compression (mm)
-        # the short little finger meets the edge with the side of its pad (as a human's does)
         r = solve_pad_ik(f, np.array([0.0, 40.0, 80.0]), lo, hi, target, n,
                          max_normal_deg=GRIP_MAX_NORMAL.get(name, 50.0),
                          extra=lambda q, fk_=fk_: [fk_.abd_excess(q)], extra_tol=0.05,

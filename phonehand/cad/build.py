@@ -266,6 +266,7 @@ class Placed:
     color: Tuple[float, float, float]
     name: str
     group: str
+    side: str = ""            # "left" / "right" for hand parts (names are shared by both hands)
 
 
 def hand_items(side: str, hk: HandKin, pose: HandPose, palm_w: np.ndarray) -> List[Placed]:
@@ -306,6 +307,8 @@ def hand_items(side: str, hk: HandKin, pose: HandPose, palm_w: np.ndarray) -> Li
             m = load("thenar_cover", side).copy()
             m.apply_transform(F[1] if side == "right" else F[1] @ MIRROR)
             out.append(Placed(m, PALETTE["tpu"], "thenar_cover", "hand"))
+    for it in out:
+        it.side = side
     return out
 
 
@@ -469,7 +472,7 @@ def renders(items: List[Placed]):
     render(near, os.path.join(img, "hands_phone.png"), view=(90, 52), zoom=1.45, size=(1800, 1200),
            title="Hands on the phone (left: holding grip, right: index tapping)")
     render(near, os.path.join(img, "hands_phone_side.png"), view=(160, 20), zoom=1.45, size=(1800, 1200),
-           title="Side view: phone lying in the left palm, fingers wrapping the far edge")
+           title="Side view: hook grip - fingertips hook the far edge, near edge on the thumb CMC yoke")
     render(full, os.path.join(img, "workcell_back.png"), view=(-120, 35), zoom=1.2, size=(1800, 1200))
 
 
@@ -489,7 +492,7 @@ def finger_detail():
         m.apply_translation((f.segments[0].L + f.segments[1].L + 36, 0, 0))
         items.append((m, col))
     render(items, os.path.join(img, "index_exploded.png"), view=(-70, 35), zoom=1.2, size=(1800, 900),
-           title="Index finger exploded: yoke | proximal | middle | distal + magnetic-skin pad + fiducial nail")
+           title="Index finger exploded: yoke / proximal / middle / distal + magnetic-skin pad + fiducial nail")
     render(items, os.path.join(img, "index_exploded_palmar.png"), view=(-70, -40), zoom=1.2, size=(1800, 900),
            title="Palmar side: tendon grooves, crimp counterbores, skin-sensor board pocket")
 

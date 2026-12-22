@@ -93,3 +93,9 @@ def test_hand_parts_do_not_collide():
     from phonehand.desk import analysis as DA
     for pose in ("tap", "pinch", "open", "rest"):
         assert DA.hand_self_check(pose) == [], pose
+
+
+def test_spool_line_anchor_walls():
+    from phonehand.desk import analysis as A
+    w = A.spool_walls()
+    assert w["ok"] and min(w["to_skin_mm"], w["to_spline_bore_mm"], w["to_horn_screw_mm"]) >= 0.8

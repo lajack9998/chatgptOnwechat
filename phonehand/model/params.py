@@ -331,13 +331,14 @@ class GripSpec:
     """Holding-hand grip (canonical right hand; the left hand uses the mirror image).
 
     Screen point (u, v) maps to the palm frame as  x = cx - u,  y = cy + v,  z = z_screen.
-    The phone back sits `gap` mm below the palmar skin's reference plane: with gap 0.9 its back lies on
-    the (curved) palm skin, and cx puts its near edge (in the bumper) against the thumb's root; the index,
-    middle and ring fingertips press the far edge (model/scene.solve_grip, checked on the meshes in
-    analysis.checks grip_checks).  The thumb works over the screen.
+    A hook grip: the index, middle and ring fingertips pull the far edge toward the palm (model/scene.solve_grip),
+    and the near bumper wall bears on the thumb's rigid CMC yoke (cx).  The phone back sits `gap` mm below the
+    palm shell's reference plane: the bumper rim rests on the PETG palm and the glass back stays ~0.8-1 mm off
+    it.  Checked on the meshes in analysis.checks grip_checks.  The left thumb rests folded beside the phone;
+    the right index finger does the tapping.
     """
     cx: float = 78.0
-    cy: float = 22.0                   # index near the phone edge's mid-length (the little finger rests on the back)
+    cy: float = 22.0                   # index near the phone edge's mid-length (the little finger hangs behind the back)
     palm_half: float = 15.5
     skin: float = 1.5
     gap: float = 0.9

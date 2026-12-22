@@ -14,7 +14,7 @@ STL = os.path.join(os.path.dirname(os.path.dirname(__file__)), "out", "stl", "ri
 def test_contact_is_the_lowest_point_of_the_built_pad(digit):
     m = trimesh.load(os.path.join(STL, f"{digit}_pad.stl"))
     V = np.asarray(m.vertices, float)
-    for tilt in (0.0, 20.0, 45.0, 60.0, 80.0):
+    for tilt in (0.0, 20.0, 45.0, 60.0, 80.0, 95.0, 105.0):     # the grip presses the edge at up to ~100 deg
         for side in (-40.0, 0.0, 40.0):
             t, s = np.radians(tilt), np.radians(side)
             g = np.array([np.sin(t) * np.cos(s), np.sin(s), -np.cos(t) * np.cos(s)])

@@ -162,7 +162,7 @@ def shoulder() -> Dict[str, cq.Workplane]:
         a = math.radians(45 + 90 * k)
         x, y = D.HORN_PCD / 2 * math.cos(a), D.HORN_PCD / 2 * math.sin(a)
         # head seat 4.2 mm above the horn face (horn recessed 1 mm): an M2 x 8 then takes 3 mm of the horn and
-        # stops 0.8 mm short of the servo case, as on the wrist hub
+        # ends 0.8 mm past the back of the 3 mm horn, 1.2 mm short of the servo case, as on the wrist hub
         body = body.cut(cyl_z(M2_CLR / 2, z0 - 1, floor + 1, x=x, y=y)).cut(cyl_z(M2_HEAD / 2, z0 + 1.0 + 4.2, floor + 1, x=x, y=y))
     body = body.cut(cyl_z(3.2, z0 - 1, floor + 1))
     body = body.cut(cyl_z(D.HORN_D / 2 + 0.6, z0 - 1, z0 + 1.0))          # horn locating recess
