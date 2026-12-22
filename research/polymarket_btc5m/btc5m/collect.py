@@ -167,12 +167,62 @@ async def trades(a):
     print("done", stat)
 
 
+async def wallets(a):
+    """5m 市场的吃单+挂单双方成交，地址只存哈希编号。只抓 trades 已覆盖的区块，随机顺序、可中断。"""
+    import hashlib
+    out = f"{a.data}/wallets"; os.makedirs(out, exist_ok=True)
+    m = pd.read_parquet(f"{a.data}/meta.parquet")
+    m = m[(m.dur == 300) & m.up.notna()]
+    done = {int(b) for f in os.listdir(out) for b in pd.read_parquet(f"{out}/{f}", columns=["block"]).block.unique()}
+    blocks = {k: g[["t0", "cond", "up_index"]].values.tolist() for k, g in m.groupby(m.t0 // 900 * 900) if k not in done}
+    order = sorted(blocks); random.Random(11).shuffle(order)
+    lim, stop, buf, stat, ids = Limiter(a.rate), time.time() + a.minutes * 60, [], dict(blocks=0, fail=0), {}
+
+    def wid(x):
+        if x not in ids:
+            ids[x] = int.from_bytes(hashlib.sha256(x.encode()).digest()[:8], "big", signed=True)
+        return ids[x]
+
+    def flush():
+        if buf:
+            pd.concat(buf, ignore_index=True).to_parquet(f"{out}/{time.time_ns()}.parquet", index=False); buf.clear()
+
+    async with session() as s:
+        async def market(t0, cond, up_index):
+            cur, rows = None, []
+            while True:
+                q = dict(condition=cond, limit=1000, filter_amount=MIN_SHARES, taker_only="false")
+                if cur:
+                    q["cursor"] = cur
+                j = await get(s, lim, TRADES, q)
+                rows += [(t0, x["timestamp"], wid(x["proxy_wallet"]), x["outcome_index"] == up_index, x["side"] == "BUY", x["price"], x["size"])
+                         for x in j["data"] if t0 - 60 <= x["timestamp"] <= t0 + 310]
+                cur = j["pagination"]["next_cursor"]
+                if not cur or (j["data"] and j["data"][-1]["timestamp"] < t0 - 60):
+                    return rows
+
+        async def worker():
+            while order and time.time() < stop:
+                b = order.pop()
+                try:
+                    r = sum(await asyncio.gather(*[market(*x) for x in blocks[b]]), [])
+                except RuntimeError as e:
+                    stat["fail"] += 1; print("fail", b, e, flush=True); continue
+                d = pd.DataFrame(r, columns=["t0", "ts", "w", "is_up", "buy", "price", "size"]); d["block"] = b
+                buf.append(d.astype({"price": "float32", "size": "float32"})); stat["blocks"] += 1
+                if len(buf) >= 200:
+                    flush(); print(stat, flush=True)
+        await asyncio.gather(*[worker() for _ in range(8)])
+        flush()
+    print("done", stat)
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("cmd", choices=["meta", "binance", "trades"])
+    p.add_argument("cmd", choices=["meta", "binance", "trades", "wallets"])
     p.add_argument("--data", required=True)
     p.add_argument("--start", default="2026-08-14"); p.add_argument("--end", default="2026-12-21")
     p.add_argument("--minutes", type=float, default=60); p.add_argument("--rate", type=float, default=22)
     a = p.parse_args()
     os.makedirs(a.data, exist_ok=True)
-    asyncio.run({"meta": meta, "binance": binance, "trades": trades}[a.cmd](a))
+    asyncio.run({"meta": meta, "binance": binance, "trades": trades, "wallets": wallets}[a.cmd](a))
