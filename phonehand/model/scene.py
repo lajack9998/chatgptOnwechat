@@ -391,9 +391,10 @@ def grip_finger_targets(sc: Scene) -> Dict[str, Tuple[np.ndarray, np.ndarray]]:
     return out
 
 
-# The grip (GRIP in model/params.py places the phone in the hand): the phone's back lies on the palm skin,
-# its near long edge (-u, in its TPU bumper) against the thumb's root, and the index, middle and ring
-# fingertips curl round the far edge (+u) and press it back toward the thumb root - a real three-sided hold,
+# The grip (GRIP in model/params.py places the phone in the hand): a hook grip - the index, middle and ring
+# fingertips curl round the far edge (+u) and pull it back toward the palm, and the near long edge (-u, in its
+# TPU bumper) bears on the thumb's rigid CMC yoke; the bumper rim lies on the PETG palm shell, the glass back
+# ~0.8-1 mm off it (analysis.checks grip_checks: the palm carries ~0 N, the yoke the reaction),
 # checked on the assembled meshes (analysis.checks grip_contacts_from_meshes / grip_checks).
 # How far the pad's lowest point toward the edge (kinematics.pad_contact) presses into the edge surface, mm
 # (default 0.5 of the 1.8 mm silicone pad): the index curls ~75 deg, where its distal shell is flush with the
@@ -405,8 +406,8 @@ GRIP_MAX_NORMAL = {"index": 75.0, "middle": 100.0, "ring": 100.0}
 # fingers meet the edge at whatever height they reach
 GRIP_SLIDE_T: Dict[str, Tuple[float, float]] = {"index": (-3.0, 2.5), "middle": (-3.0, 2.5), "ring": (-3.0, 2.5)}
 # fingers that do not grip the edge, at a fixed pose: the little finger is too short to reach the far edge
-# with its pad (it stays >= 3.6 mm off it while its middle phalanx is already inside the phone), and with the
-# phone lying in the palm a scan of its flexion (10 deg steps) found no pose with the pad on the back and the
+# with its pad (it stays >= 3.6 mm off it while its middle phalanx is already inside the phone), and in this
+# grip a scan of its flexion (10 deg steps) found no pose with the pad on the back and the
 # rigid parts clear: it hangs just behind the phone (rigid parts 1.4 mm, pad 2.1 mm off) and holds nothing.
 GRIP_REST = {"little": (0.0, -10.0, 60.0)}
 

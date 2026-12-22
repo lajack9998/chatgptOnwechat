@@ -3,11 +3,11 @@ lights and soft shadows, FDM layer lines on the printed parts, rounded edges, a 
 depth of field.  These are still renders of the CAD model, not photographs of a built robot.
 
     pip install bpy                        # Blender as a Python module (about 400 MB)
-    python -m phonehand.desk.photo         # -> out/desk/photo/*.png  (CPU: a few minutes per picture)
+    python -m phonehand.desk.photo         # -> out/desk/photo/*.png  (CPU: 35-60 min per picture)
     python -m phonehand.desk.photo --quick # small, noisy test pictures
 
-Geometry comes from desk.build.desk_items (the same CAD meshes as the analysis), so a picture shows exactly
-the designed parts in the analysed poses.
+Geometry comes from desk.build.desk_items (the same CAD meshes as the analysis), so a picture shows the
+designed parts (as built when it was rendered) in the analysed poses.
 """
 from __future__ import annotations
 

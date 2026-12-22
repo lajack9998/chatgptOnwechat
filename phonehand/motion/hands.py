@@ -1493,7 +1493,7 @@ class Hands:
                 self._run(a + b)
                 return True
         # as a person does when the straight swing would brush the other hand: lift away from where the hand
-        # is, swing across lifted, and come down onto the goal (three legs; with the phone lying in the palm the
+        # is, swing across lifted, and come down onto the goal (three legs; with the phone held close to the palm the
         # port is close to the holding hand, and a cable carried from it to the dock needs this)
         q0 = np.asarray(self.q, float)
         q1 = np.asarray(q7, float)
@@ -1962,7 +1962,7 @@ class Hands:
         if leg is None:
             # the dock cup is a funnel (it captures a head released within 4 mm / 20 deg, sim/charger.py) and the
             # hand lets go only with the head felt within SEAT_TOL of the seat (below): a line whose points are
-            # met within 1.2 mm will do.  With the phone lying in the palm the holding hand is nearer the dock,
+            # met within 1.2 mm will do.  With the phone held close to the palm the holding hand is nearer the dock,
             # and some grasp angles from an unplug (-106 deg once) reach the seat only within ~0.6 mm.
             leg = self._head_line(self.q[:4], pre, seat, ax, self._grasp_phi, 0.5, axis_dead=self._line_dead,
                                   tol_mm=1.2)
