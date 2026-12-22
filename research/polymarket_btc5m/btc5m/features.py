@@ -53,7 +53,7 @@ def load_meta(data):
     return {d: m[m.dur == d].set_index("t0").sort_index() for d in (300, 900)}
 
 
-def dense(tr, t0s, start=0):
+def dense(tr, t0s, start=0, SECS=SECS):
     """逐笔成交 -> 每秒稠密表。返回以 Up 价格表示的卖一/买一观测和主动买卖流。
 
     主动买 Up@p 和主动卖 Down@1-p 吃的是同一个卖一；反之亦然。
@@ -90,14 +90,14 @@ def next_obs(a, cols, w=FILL_W):
     """a[:, col:col+w] 中第一个非空值。"""
     out = np.full((a.shape[0], len(cols)), np.nan, np.float32)
     for k in range(w):
-        out = np.where(np.isnan(out), a[:, np.minimum(cols + k, SECS - 1)], out)
+        out = np.where(np.isnan(out), a[:, np.minimum(cols + k, a.shape[1] - 1)], out)
     return out
 
 
 def ext_obs(a, cols, w, fn):
     out = np.full((a.shape[0], len(cols)), np.nan, np.float32)
     for k in range(w):
-        out = fn(out, a[:, np.minimum(cols + k, SECS - 1)])
+        out = fn(out, a[:, np.minimum(cols + k, a.shape[1] - 1)])
     return out
 
 
@@ -169,3 +169,60 @@ def build(data, latency=5, slip=0.0):
     F["z15"] = np.where(t0s[:, None] % 900 == 600, fair_z(spot, t, t0s[:, None] + 300, K15, B, var1), np.nan)
     df = pd.DataFrame({k: np.asarray(v).ravel().astype(np.int64 if k == "t0" else np.float32) for k, v in F.items()})
     return df
+
+
+GRID15 = np.arange(10, 891, 10)
+
+
+def load_trades(data, dur):
+    """只读入一种期限，省内存。"""
+    fs = sorted(glob.glob(f"{data}/trades/*.parquet"))
+    return pd.concat([pd.read_parquet(f, filters=[("dur", "==", dur)]) for f in fs], ignore_index=True)
+
+
+def build15(data, latency=5, slip=0.0):
+    """完整 15 分钟市场的特征表，防偷看规则与 build 相同。另附同时刻 5 分钟盘的报价。"""
+    spot, meta = Spot(data), load_meta(data)
+    m5, m15 = meta[300], meta[900]
+    ks = m5.strike.dropna()
+    basis = pd.Series(np.log(spot.twap(ks.index.values) / ks.values), index=ks.index).rolling(3).mean()
+    tr = load_trades(data, 900)
+    t0s = np.sort(tr.t0.unique())
+    ok = np.isin(t0s, m15.index[m15.up.notna() & m15.strike.notna()]) & np.isin(t0s, basis.dropna().index)
+    t0s = t0s[ok]
+    D = dense(tr, t0s, SECS=PRE + 910)
+    del tr
+    cols, lat = GRID15 + PRE, GRID15 + PRE + latency
+    t = t0s[:, None] + GRID15[None]
+    v5, v30 = spot.var1(t, 300), spot.var1(t, 1800)
+    var1 = .5 * (v5 + v30)
+    # 基差用决策时已知的最近一个 5 分钟起始价更新
+    B = basis.reindex(((t - 10) // 300 * 300).ravel()).values.reshape(t.shape)
+    B = np.where(np.isnan(B), basis.reindex(t0s).values[:, None], B)
+    F = dict(t0=np.broadcast_to(t0s[:, None], t.shape), s=np.broadcast_to(GRID15[None], t.shape),
+             up=np.broadcast_to(m15.up.reindex(t0s).values[:, None], t.shape), vr=np.sqrt(v5 / v30), sig=np.sqrt(var1),
+             z=fair_z(spot, t, t0s[:, None] + 900, m15.strike.reindex(t0s).values[:, None], B, var1))
+    for w in (5, 10, 20, 60):
+        F[f"mv{w}"] = spot.ret(t, w) / np.sqrt(var1 * w)
+    F["bimb30"] = spot.imb(t, 30)
+    F["ask"], F["bid"] = last_obs(D["ask_last"], cols), last_obs(D["bid_last"], cols)
+    F["fask"], F["fbid"] = next_obs(D["ask_med"], lat) + slip, next_obs(D["bid_med"], lat) - slip
+    for h in (15, 30):
+        F[f"minbid{h}"], F[f"maxask{h}"] = ext_obs(D["bid_ext"], lat, h, np.fmin), ext_obs(D["ask_ext"], lat, h, np.fmax)
+    cf, cv = (np.pad(np.cumsum(D[x], 1), ((0, 0), (1, 0))) for x in ("flow", "vol"))
+    for w in (30, 60):
+        vv = cv[:, cols + 1] - cv[:, cols + 1 - w]
+        F[f"pimb{w}"] = np.where(vv >= 100, (cf[:, cols + 1] - cf[:, cols + 1 - w]) / np.maximum(vv, 1), 0)
+    del D, cf, cv
+    # 同时刻 5 分钟盘报价：逐个三分之一段取
+    tr5 = load_trades(data, 300)
+    a5, b5, z5 = (np.full(t.shape, np.nan) for _ in range(3))
+    for third in range(3):
+        g = np.flatnonzero((GRID15 > third * 300) & (GRID15 < (third + 1) * 300))
+        q0 = t0s + third * 300
+        E = dense(tr5[tr5.t0 % 900 == third * 300], q0)
+        c5 = GRID15[g] - third * 300 + PRE
+        a5[:, g], b5[:, g] = last_obs(E["ask_last"], c5), last_obs(E["bid_last"], c5)
+        z5[:, g] = fair_z(spot, t[:, g], q0[:, None] + 300, m5.strike.reindex(q0).values[:, None], B[:, g], var1[:, g])
+    F.update(ask5=a5, bid5=b5, z5=z5)
+    return pd.DataFrame({k: np.asarray(v).ravel().astype(np.int64 if k == "t0" else np.float32) for k, v in F.items()})

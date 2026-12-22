@@ -4,3 +4,4 @@ scipy
 pyarrow
 aiohttp
 pytest
+scikit-learn

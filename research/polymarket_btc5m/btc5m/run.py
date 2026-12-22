@@ -91,6 +91,17 @@ def cached_build(a, lat, slip):
     return d[np.isfinite(d.z) & np.isfinite(d.up)]
 
 
+class Views:
+    """(时间段, 延迟, 滑点) -> 特征字典。模型只在训练段、基准延迟下拟合一次。"""
+
+    def __init__(self, a):
+        self.a = a
+        self.sc = fit_scale(cut(cached_build(a, a.latency, 0.0), "train"))
+
+    def __call__(self, split, lat, slip):
+        return to_dict(cut(cached_build(self.a, lat, slip), split), self.sc)
+
+
 def load_ledger(fn, rnd):
     """历轮账本。同一轮不许重跑：测试段只能看一次，旧记录不可覆盖。"""
     old = pd.read_csv(fn) if os.path.exists(fn) else pd.DataFrame(columns=["round", "name", "val_p", "test_p"])
@@ -116,15 +127,14 @@ def main(a):
     os.makedirs(a.out, exist_ok=True)
     lf = f"{a.out}/ledger.csv"
     old = load_ledger(lf, a.round)
-    H = importlib.import_module(f"btc5m.{a.module}").registry()
-    base = cached_build(a, a.latency, 0.0)
-    sc = fit_scale(cut(base, "train"))
+    mod = importlib.import_module(f"btc5m.{a.module}")
+    H = mod.registry()
+    view = getattr(mod, "Views", Views)(a)      # 模块可自带模型；默认只有概率校准
     res = pd.DataFrame([(a.round, f, n) for f, n, _ in H], columns=["round", "family", "name"])
     for k in ("train", "val"):
-        res = res.join(evaluate(to_dict(cut(base, k), sc), H)[1].add_prefix(k + "_"))
+        res = res.join(evaluate(view(k, a.latency, 0.0), H)[1].add_prefix(k + "_"))
     for lat, slip, nm in ((8, 0.0, "slow8"), (a.latency, .01, "slip1c")):
-        _, s = evaluate(to_dict(cut(cached_build(a, lat, slip), "val"), sc), H)
-        res[f"{nm}_mean"] = s["mean"]
+        res[f"{nm}_mean"] = evaluate(view("val", lat, slip), H)[1]["mean"]
     res["G1"] = res.train_mean > 0
     res["G2"] = gate_fdr(old.val_p, res.val_p) & (res.val_n >= MIN_VAL)
     res["G3"] = (res.slow8_mean > 0) & (res.slip1c_mean > 0)
@@ -133,20 +143,17 @@ def main(a):
     res["test_n"], res["test_mean"], res["test_lo"], res["test_p"], res["G4"] = 0, np.nan, np.nan, np.nan, False
     paths = {}
     if len(opened) and a.open_test:
-        D = to_dict(cut(base, "test"), sc)
+        D = view("test", a.latency, 0.0)
         for i in opened:
             t = simulate(D, H[i][2]); m = summary(t)
             res.loc[i, ["test_n", "test_mean", "test_lo", "test_p"]] = [m["n"], m["mean"], m["lo"], m["p"]]
             res.loc[i, "G4"] = m["p"] < .05 / n_open
             paths[H[i][1]] = kelly_path(t)
     pd.concat([old, res], ignore_index=True).to_csv(lf, index=False)
-    print("markets", {k: int(cut(base, k).t0.nunique()) for k in SPLIT}, "scales", np.round(sc, 3))
     print("total hypotheses", len(old) + len(res),
           "| G1", int(res.G1.sum()), "| G1+G2", int((res.G1 & res.G2).sum()),
           "| G1-3", len(opened), "| test opened", a.open_test, "| PASS", int(res.G4.sum()))
     # 验证段明细只写入账本，不打印：新假设只能从训练段得来
-    v = model_vs_market(cut(base, "train"), sc)
-    v.to_csv(f"{a.out}/model_vs_market_train_r{a.round}.csv", index=False); print(v.round(4).to_string())
     cols = ["family", "name", "train_n", "train_mean", "train_t", "G1", "G2", "G3", "test_n", "test_mean", "test_p", "G4"]
     print(res.sort_values("train_t", ascending=False)[cols].head(a.top).round(4).to_string())
     print(json.dumps(paths, ensure_ascii=False))

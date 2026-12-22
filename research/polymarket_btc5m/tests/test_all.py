@@ -115,3 +115,18 @@ def test_fdr_counts_all_rounds():
     assert gate_fdr([], [.004]).tolist() == [True]
     assert gate_fdr([.5] * 99, [.004]).tolist() == [False]      # 0.004 > 0.1/100
     assert gate_fdr([.5] * 99, [.0009]).tolist() == [True]
+
+
+def test_no_lookahead_15m(tmp_path):
+    t = T0 + 900 * 4 + 750
+    def future(b, tr):
+        b = b.copy(); b.loc[b.ts >= t, ["close", "vol", "buyvol"]] *= 1.05
+        tr = tr.copy(); tr.loc[tr.ts > t, "price"] = .5
+        return b, tr
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    A, B = F.build15(make(tmp_path / "a", 21)), F.build15(make(tmp_path / "b", 21, edit=future))
+    sig = [c for c in A if c not in ("fask", "fbid", "minbid15", "minbid30", "maxask15", "maxask30", "up")]
+    past = A.t0 + A.s <= t
+    assert A.loc[past, ["ask", "ask5", "z", "z5"]].notna().mean().min() > .9
+    pd.testing.assert_frame_equal(A.loc[past, sig], B.loc[past, sig])
+    assert not A.loc[~past, sig].equals(B.loc[~past, sig])

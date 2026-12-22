@@ -5,6 +5,7 @@ from .pricing import fee
 
 
 def simulate(D, f):
+    D = D[f.ds] if hasattr(f, "ds") else D      # 多数据集时由假设自己指明用哪张表
     side, kind, limit = f(D)
     side = np.asarray(side)
     if kind == "take":
