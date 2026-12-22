@@ -23,7 +23,7 @@ import numpy as np
 
 from .memory import Experience, library_path
 from .workflow import Workflow, check_expect
-from ..skills import Recorder, SkillBrain, SkillLibrary, successful_pairs
+from ..skills import Recorder, SkillBrain, SkillLibrary, StepRun, book_and_learn, successful_pairs
 
 
 def _thumb(img: Optional[np.ndarray], w: int = 170) -> str:
@@ -70,7 +70,7 @@ def run_station(job: dict) -> dict:
             if step.do:
                 from ..api import PhoneRobot
                 say(type="step", i=i, n=len(wf.steps), msg=step.text)
-                r = PhoneRobot(world.hands, world.see, world=world).command(step.do, step.minutes)
+                r = PhoneRobot(world.hands, world.see, world=world).command(step.do, step.minutes, step.charging)
                 result["steps"].append({"step": step.text, "ok": r.ok, "actions": [dict(action=step.do, target="", ok=r.ok,
                                         note="; ".join(r.notes)[:120], thought="")], "via": "command"})
                 say(type="action", msg=f"{'✓' if r.ok else '✗'} {step.do}" + (f" [{'; '.join(r.notes)}]" if r.notes else ""),
@@ -105,12 +105,13 @@ def run_station(job: dict) -> dict:
                     ok = a.action == "done"
                     break
             brain_down = brain_down or bool(getattr(agent, "gave_up_on_brain", False))
-            via = "llm" if sb is None else ("skill+llm" if sb.teacher_calls else "skill")
+            tname = "llm" if job.get("brain") is not None else "demo"     # the demo brain is no language model
+            via = tname if sb is None else (f"skill+{tname}" if sb.teacher_calls else "skill")
             result["steps"].append({"step": step.text, "ok": ok, "actions": acts, "via": via,
                                     "teacher_calls": len(rec.pairs) if sb is None else sb.teacher_calls})
             if lib is not None:
                 pairs, end = successful_pairs(rec, agent.log)
-                learned.append((key, pairs, end, sb, ok))
+                learned.append(StepRun(key, pairs, end, sb, ok))
             # brain outages are not the step's fault: they do not count in the shared experience
             pending.append((step.text, None if brain_down else ok, acts))
             if brain_down:
@@ -129,6 +130,8 @@ def run_station(job: dict) -> dict:
                 t_, _, acts_ = pending[-1]
                 pending[-1] = (t_, False, acts_)
                 result["steps"][-1]["ok"] = False
+                if learned:
+                    learned[-1].ok = False
             if v is False:
                 result["status"] = "failed"
                 say(type="end", ok=False, status="failed", msg=f"大脑说做完了，但核对结果不对（应为 {wf.expect}）")
@@ -140,13 +143,9 @@ def run_station(job: dict) -> dict:
         for t_, ok_, acts_ in pending:
             exp.record(wf.name, t_, ok_, acts_, station=sid)
         # skills: learned only from a workflow that ended well (verified, or reported when there is nothing to
-        # check); a replayed skill's success / failure is booked either way
-        good = result["status"] in ("verified", "reported")
-        for key, pairs, end, sb, ok_ in learned:
-            if sb is not None:
-                lib.result(key, bool(ok_) and good, sb.teacher_calls, sb.replayed)
-            if good and ok_ and (sb is None or sb.diverged):
-                lib.learn(key, pairs, end)
+        # check); a failure is booked only against the step that failed, an error books nothing
+        if lib is not None:
+            result["skills_learned"] = book_and_learn(lib, learned, result["status"])
     except Exception as e:                                # noqa: BLE001 - reported per station
         result["status"], result["error"] = "error", f"{e}"
         say(type="end", ok=False, status="error", msg=f"出错：{e}")

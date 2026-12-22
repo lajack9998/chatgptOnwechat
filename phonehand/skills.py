@@ -23,8 +23,11 @@ from __future__ import annotations
 import base64
 import io
 import json
+import math
 import os
+import sys
 import time
+import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Dict, List, Optional, Tuple
 
@@ -36,7 +39,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DIR = os.path.join(ROOT, "out", "skills")
 SIG = (24, 48)              # screen signature size (w, h), grey
 STATUS_FRAC = 0.06          # the status bar (clock, battery) is left out of every comparison
-PATCH_MM = 9.0              # side of the picture kept around a tap point (on the 8 px/mm rectified screen)
+PATCH_MM = (9.0, 14.0, 20.0, 28.0)   # side of the picture kept around a tap point: the smallest that is distinctive
 MATCH_MIN = 0.80            # normalised correlation needed to trust a found button
 SAME_SCREEN = 0.85          # signature correlation for "this is the screen the action was taught on"
 MAX_FAILS = 3
@@ -80,10 +83,64 @@ def _to_native(xi: float, yi: float, shape) -> Tuple[float, float]:
     return xi * NX / w, yi * NY / h
 
 
-def _patch_px(shape) -> int:
+def _patch_px(shape, mm: float) -> int:
     h, w = shape[:2]
     from .model import params as P
-    return max(16, int(round(PATCH_MM * w / P.PHONE.screen[0])))
+    return max(16, int(round(mm * w / P.PHONE.screen[0])))
+
+
+def distinctive_patch(img: np.ndarray, xi: float, yi: float) -> Optional[np.ndarray]:
+    """The smallest picture around (xi, yi) that has texture and is found only at its own place on the screen
+    (a flat-coloured icon needs its border and label; two look-alike buttons need more of their surroundings)."""
+    for mm in PATCH_MM:
+        p = cut_patch(img, xi, yi, _patch_px(img.shape, mm))
+        if p is None or float(p.std()) < 4.0:
+            continue
+        if _unique(img, p, (xi, yi)):
+            return p
+    return None
+
+
+def _unique(img: np.ndarray, patch: np.ndarray, at: Tuple[float, float], margin: float = 0.08) -> bool:
+    """No other place on the screen matches the patch nearly as well as its own place does."""
+    import cv2
+    g = _grey(img).astype(np.uint8)
+    res = cv2.matchTemplate(g, patch, cv2.TM_CCOEFF_NORMED)
+    s = patch.shape[0]
+    x0, y0 = int(round(at[0] - s / 2)), int(round(at[1] - s / 2))
+    r = max(4, s // 2)
+    res[max(0, y0 - r):y0 + r + 1, max(0, x0 - r):x0 + r + 1] = -1.0      # the patch's own place
+    return float(res.max()) < 1.0 - margin
+
+
+END_BLOCK = 8                # end-screen check: 8 x 8 blocks of the quarter-size screenshot
+END_DIFF = 28.0              # mean grey difference of a block that counts as "this part of the screen changed"
+
+
+def small(img: np.ndarray) -> np.ndarray:
+    """Quarter-size grey screenshot without the status bar (kept for the end-screen check)."""
+    from PIL import Image
+    g = _grey(img)
+    g = g[int(g.shape[0] * STATUS_FRAC):]
+    h, w = g.shape
+    return np.asarray(Image.fromarray(g.astype(np.uint8)).resize((max(1, w // 4), max(1, h // 4)), Image.BILINEAR), np.float32)
+
+
+def blocks_differ(a: np.ndarray, b: np.ndarray) -> bool:
+    """True when some 8 x 8 block of two quarter-size screenshots differs: catches a small change (a display
+    showing 9 instead of 19) that the whole-screen signature misses."""
+    if a.shape != b.shape:
+        from PIL import Image
+        b = np.asarray(Image.fromarray(b.astype(np.uint8)).resize((a.shape[1], a.shape[0]), Image.BILINEAR), np.float32)
+    d = np.abs(a - b)
+    h, w = (d.shape[0] // END_BLOCK) * END_BLOCK, (d.shape[1] // END_BLOCK) * END_BLOCK
+    m = d[:h, :w].reshape(h // END_BLOCK, END_BLOCK, w // END_BLOCK, END_BLOCK).mean(axis=(1, 3))
+    return bool(m.max() > END_DIFF)
+
+
+def changed(before: np.ndarray, after: np.ndarray) -> bool:
+    """Did an action change the screen (used to keep a press the phone took although the hand reported a miss)."""
+    return blocks_differ(small(before), small(after))
 
 
 def cut_patch(img: np.ndarray, xi: float, yi: float, size: int) -> Optional[np.ndarray]:
@@ -143,6 +200,7 @@ class Skill:
     key: str                            # "<workflow>\n<step text>" (or a task sentence)
     steps: List[SkillStep]
     end_sig: str = ""                   # the screen when the step was done
+    end_img: str = ""                   # quarter-size grey picture of that screen (block-by-block end check)
     learned: float = field(default_factory=time.time)
     runs: int = 0                       # replays
     ok_runs: int = 0
@@ -171,15 +229,24 @@ class Recorder:
 
 
 def successful_pairs(rec: Recorder, agent_log) -> Tuple[List[Tuple[np.ndarray, Action]], Optional[np.ndarray]]:
-    """The recorder's decisions that the hands carried out without a problem (from the agent's step log),
-    in order, and the screen the final 'done' was decided on."""
+    """The recorder's decisions that took effect, in order, and the screen the final 'done' was decided on.
+
+    An action counts when the hands reported it done, or - for a screen action the hands reported as missed -
+    when the next screen differs from the one it was decided on (the phone took the press although the fingertip
+    sensor said otherwise).  A miss that changed nothing is left out, so a replay does not press twice."""
     ok_of = {id(s.action): bool(s.ok) for s in agent_log}
     out, end = [], None
-    for scr, a in rec.pairs:
+    pairs = rec.pairs
+    for i, (scr, a) in enumerate(pairs):
         if a.action == "done":
             end = scr
             continue
-        if a.action in REPLAYABLE and a.action != "wait" and ok_of.get(id(a), False):
+        if a.action not in REPLAYABLE or a.action == "wait":
+            continue
+        took = ok_of.get(id(a), False)
+        if not took and a.action in ("tap", "long_press", "swipe") and i + 1 < len(pairs):
+            took = changed(scr, pairs[i + 1][0])
+        if took:
             out.append((scr, a))
     return out, end
 
@@ -209,7 +276,10 @@ class SkillBrain:
             return self._ask_teacher(task, screen, history, "already off the recording")
         sig = signature(screen)
         if self.i >= len(sk.steps):
-            if not sk.end_sig or same_screen(sig, _unpng(sk.end_sig)) >= SAME_SCREEN:
+            same = not sk.end_sig or same_screen(sig, _unpng(sk.end_sig)) >= SAME_SCREEN
+            if same and sk.end_img and blocks_differ(small(screen), _unpng(sk.end_img).astype(np.float32)):
+                same = False                  # e.g. the display shows 9 where the recording ended on 19
+            if same:
                 return Action("done", thought=f"skill finished ({self.replayed} actions replayed)")
             return self._ask_teacher(task, screen, history, "the end screen differs from the recording")
         st = sk.steps[self.i]
@@ -254,9 +324,19 @@ class SkillLibrary:
         try:
             with open(self.path, encoding="utf-8") as f:
                 d = json.load(f)
-            return d if isinstance(d, dict) else {}
-        except (OSError, ValueError):
+        except OSError:
             return {}
+        except ValueError:
+            d = None
+        if not isinstance(d, dict):                     # keep the damaged file, start a new library, say so
+            bad = f"{self.path}.corrupt-{int(time.time())}"
+            try:
+                os.replace(self.path, bad)
+                print(f"skills: {self.path} was not readable; kept as {bad}, starting an empty library", file=sys.stderr)
+            except OSError:
+                pass
+            return {}
+        return d
 
     def _save(self, d: Dict[str, dict]) -> None:
         os.makedirs(self.folder, exist_ok=True)
@@ -279,9 +359,25 @@ class SkillLibrary:
         if not isinstance(e, dict):
             return None
         try:
-            return Skill(key=key, steps=[SkillStep(**s) for s in e.get("steps", [])],
-                         **{k: e[k] for k in ("end_sig", "learned", "runs", "ok_runs", "fails_in_row", "teacher_calls_saved") if k in e})
-        except TypeError:
+            sk = Skill(key=key, steps=[SkillStep(**s) for s in e.get("steps", [])],
+                       **{k: e[k] for k in ("end_sig", "end_img", "learned", "runs", "ok_runs", "fails_in_row",
+                                            "teacher_calls_saved") if k in e})
+            if not sk.steps:
+                return None
+            for st in sk.steps:                         # a damaged or hand-edited entry is not replayed
+                if st.action not in REPLAYABLE or st.action == "wait":
+                    return None
+                for v in (st.x, st.y, st.x2, st.y2):
+                    if not isinstance(v, (int, float)) or not math.isfinite(v):
+                        return None
+                for p in (st.sig, st.patch):
+                    if p:
+                        _unpng(p)
+            for p in (sk.end_sig, sk.end_img):
+                if p:
+                    _unpng(p)
+            return sk
+        except Exception:                               # noqa: BLE001 - TypeError, bad base64 / PNG
             return None
 
     def names(self) -> List[str]:
@@ -296,14 +392,15 @@ class SkillLibrary:
             st = SkillStep(a.action, float(a.x), float(a.y), float(a.x2), float(a.y2), sig=_png(signature(scr)))
             if a.action in ("tap", "long_press"):
                 xi, yi = _to_img(a.x, a.y, scr.shape)
-                p = cut_patch(scr, xi, yi, _patch_px(scr.shape))
-                if p is None or float(p.std()) < 4.0:          # a featureless spot cannot be found again
+                p = distinctive_patch(scr, xi, yi)
+                if p is None:                                   # nothing there can be found again for sure
                     return None
                 st.patch = _png(p)
             steps.append(st)
         if not steps:
             return None
-        sk = Skill(key=key, steps=steps, end_sig=_png(signature(end_screen)) if end_screen is not None else "")
+        sk = Skill(key=key, steps=steps, end_sig=_png(signature(end_screen)) if end_screen is not None else "",
+                   end_img=_png(small(end_screen)) if end_screen is not None else "")
 
         def put(d):
             old = d.get(key) or {}
@@ -344,10 +441,41 @@ def export_dataset(pairs: List[Tuple[np.ndarray, Action]], key: str, folder: str
     n = 0
     with open(os.path.join(folder, "dataset.jsonl"), "a", encoding="utf-8") as f:
         for scr, a in pairs:
-            name = f"{time.strftime('%Y%m%d_%H%M%S')}_{os.getpid()}_{n:03d}.png"
+            name = f"{time.strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:12]}.png"      # unique across calls
             Image.fromarray(np.asarray(scr, np.uint8)).save(os.path.join(folder, "img", name))
             f.write(json.dumps({"image": f"img/{name}", "task": key, "screen_native_px": [NX, NY],
                                 "action": {k: v for k, v in asdict(a).items() if k in ("action", "x", "y", "x2", "y2")}},
                                ensure_ascii=False) + "\n")
             n += 1
     return n
+
+
+@dataclass
+class StepRun:
+    """What one step of a workflow left for the skill library, kept until the workflow's result is known."""
+    key: str
+    pairs: List[Tuple[np.ndarray, Action]]
+    end: Optional[np.ndarray]
+    replay: Optional[SkillBrain]          # the skill brain, when the step was replayed from a skill
+    ok: bool
+
+
+def book_and_learn(lib: SkillLibrary, runs: List[StepRun], status: str, learn: bool = True) -> List[str]:
+    """After a workflow: book the replayed skills and learn the new ways, by the workflow's result.
+
+    * verified / reported (nothing to check): every replayed skill counts a success; a step the teacher did (or
+      helped with) is learned.
+    * failed: only the step that failed is blamed (its skill counts a failure); nothing is learned.
+    * error (the model was unreachable, a program error): nothing is booked, nothing learned.
+    Returns the keys learned."""
+    good = status in ("verified", "reported")
+    learned = []
+    if status == "error":
+        return learned
+    for r in runs:
+        if r.replay is not None and (good or not r.ok):
+            lib.result(r.key, good, r.replay.teacher_calls, r.replay.replayed)
+        if learn and good and r.ok and (r.replay is None or r.replay.diverged):
+            if lib.learn(r.key, r.pairs, r.end) is not None:
+                learned.append(r.key)
+    return learned

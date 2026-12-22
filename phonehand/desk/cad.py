@@ -49,6 +49,9 @@ def servo_end(L: float, x_start: float) -> Tuple[cq.Workplane, cq.Workplane, cq.
     # horn opening (+y wall) and the idler insert (-y wall)
     pocket = pocket.union(cyl_y(D.HORN_D / 2 + 1.0, 0, hw + 1, x=L))
     pocket = pocket.union(cyl_y(M4_INSERT / 2, -hw - 1, 0, x=L))
+    # the output spline stands 2 mm proud of the case: a slot down from the horn opening lets it pass when the
+    # servo is pushed up into the pocket from the lid side
+    pocket = pocket.union(box(L - 4.0, L + 4.0, D.SH / 2 - 0.5, hw + 1, -D.SW / 2 - CLR - 0.5, 0))
     lid_cut = box(cx - D.SL / 2 - CLR, cx + D.SL / 2 + CLR + 8.0, -hw - 1, hw + 1, -hh - 5, -D.SW / 2 - CLR)
     return outer, lid_cut, pocket
 
@@ -194,7 +197,7 @@ def wrist() -> Dict[str, cq.Workplane]:
         for y in (-(hw - 2.6), hw - 2.6):
             body = body.cut(cyl_z(M2_TAP / 2, zt - 0.1, zt + 9, x=x, y=y))
             lid = lid.cut(cyl_z(M2_CLR / 2, z_lo - 6, zt + 0.1, x=x, y=y))
-            lid = lid.cut(cyl_z(M2_HEAD / 2, z_lo - 6, z_lo + 1.6, x=x, y=y))
+            lid = lid.cut(cyl_z(M2_HEAD / 2, z_lo - 6, z_lo + 1.0, x=x, y=y))   # 1.4 mm left under the head
     for y in (-D.SW / 2 + 4, D.SW / 2 - 4):                             # case screws through the front wall
         body = body.cut(cyl_x(M2_CLR / 2, face - 1, face + D.WALL + 1, y=y, z=zc - D.SL / 2 + 4))
     return {"desk_wrist": body, "desk_wrist_lid": lid}
@@ -280,18 +283,54 @@ def tool_body() -> cq.Workplane:
     # SCS0009 for the gripper: shaft along +x at the pinch line, case front face at x1 - 2
     gw, gl, gh = D.GRIP_SERVO.body[1], D.GRIP_SERVO.body[0], D.GRIP_SERVO.body[2]
     zc = T.pinch[2] + 5.9
-    body = body.cut(box(x1 - 2 - gh, x1 - 2, -gw / 2 - CLR, gw / 2 + CLR, zc - gl / 2 - CLR, zc + gl / 2 + CLR))
-    body = body.cut(cyl_x(4.0, x1 - 3, x1 + 1, z=T.pinch[2]))
-    body = body.cut(box(x1 - 2 - gh, x1 - 2, -gw / 2 - CLR, gw / 2 + CLR, T.body_z[0] - 1, zc))   # insert from below
+    xf = x1 - 2                                                          # case top (shaft) face
+    zb = T.body_z[0]
+    # pocket: 0.4 mm behind the case, open underneath (the servo goes in from below, the lid closes it)
+    body = body.cut(box(xf - gh - 0.4, xf, -gw / 2 - CLR, gw / 2 + CLR, zb - 1, zc + gl / 2 + CLR))
+    # ear slot: the ears are caught front and back, so the servo cannot move along its shaft
+    et = xf - D.GRIP_EAR_BELOW_TOP
+    body = body.cut(box(et - D.GRIP_EAR_T - 0.2, et + 0.2, -gw / 2 - CLR, gw / 2 + CLR, zb - 1, zc + D.GRIP_EAR_SPAN / 2 + 0.4))
+    # spline slot from the bottom up to the pinch line: the shaft and spline pass when the servo goes in
+    body = body.cut(box(xf - 0.5, x1 + 4.6, -4.2, 4.2, zb - 8, T.pinch[2]))
+    body = body.cut(cyl_x(4.2, xf - 0.5, x1 + 4.6, z=T.pinch[2]))
+    # 2 x M2 tap holes for the lid, beside the pocket
+    for y in (-(T.body_hw - 3.5), T.body_hw - 3.5):
+        body = body.cut(cyl_z(M2_TAP / 2, zb - 1, zb + 7, x=xf - gh / 2, y=y))
     # rack guide block in front: two slots along y (racks) around the pinion
     rp = T.pinion_m * T.pinion_z / 2
     gb = _rbox(x1 - 0.01, x1 + 7, -T.body_hw, T.body_hw, T.pinch[2] - rp - 6.5, T.pinch[2] + rp + 6.5, 2.0)
     for s in (1, -1):
-        zr = T.pinch[2] + s * (rp + 2.0)
+        zr = T.pinch[2] + s * rack_centre_off()
         gb = gb.cut(box(x1 + 1.0, x1 + 7.5, -T.body_hw - 1, T.body_hw + 1, zr - 2.1, zr + 2.1))
     gb = gb.cut(cyl_x(rp + T.pinion_m * 1.6, x1 + 0.6, x1 + 8, z=T.pinch[2]))
+    gb = gb.cut(box(xf - 0.5, x1 + 4.6, -4.2, 4.2, zb - 8, T.pinch[2]))
     body = body.union(gb)
     return _hub_holes(body, 2.0, x0 + 3)
+
+
+def rack_centre_off() -> float:
+    """Rack centre line from the pinion axis: the tooth tips (rack bottom face) reach 1 module inside the pitch
+    circle, the gaps 1.25 module beyond it (standard 0.8 module rack, 1.8 mm whole depth)."""
+    T = D.TOOL
+    return T.pinion_m * T.pinion_z / 2 - T.pinion_m + 1.9
+
+
+def tool_lid() -> cq.Workplane:
+    """Closes the gripper servo pocket from below and pushes the case up against the pocket top (2 x M2 x 8);
+    a slot lets the servo cable out.  Tool-body frame."""
+    T = D.TOOL
+    gw, gl, gh = D.GRIP_SERVO.body[1], D.GRIP_SERVO.body[0], D.GRIP_SERVO.body[2]
+    xf, zb = T.body_x[1] - 2, T.body_z[0]
+    zc = T.pinch[2] + 5.9
+    plate = _rbox(xf - gh - 3.0, xf + 1.0, -T.body_hw, T.body_hw, zb - 2.0, zb, 1.5)
+    boss = box(xf - gh + 1.0, xf - 1.0, -gw / 2 + 1.0, gw / 2 - 1.0, zb - 0.1, zc - gl / 2 - 0.1)
+    lid = plate.union(boss)
+    et = xf - D.GRIP_EAR_BELOW_TOP                                      # the ears hang down to the lid: relief
+    lid = lid.cut(box(et - D.GRIP_EAR_T - 0.4, et + 0.4, -gw / 2 - 0.5, gw / 2 + 0.5, zb - 1.0, zc))
+    for y in (-(T.body_hw - 3.5), T.body_hw - 3.5):
+        lid = lid.cut(cyl_z(M2_CLR / 2, zb - 3, zb + 1, x=xf - gh / 2, y=y)).cut(cyl_z(M2_HEAD / 2, zb - 3, zb - 1.2, x=xf - gh / 2, y=y))
+    lid = lid.cut(box(xf - gh - 2.0, xf - gh + 0.5, -3.0, 3.0, zb - 3, zb + 1))        # servo cable
+    return lid
 
 
 def finger() -> cq.Workplane:
@@ -309,20 +348,26 @@ def grip_jaw() -> cq.Workplane:
     T = D.TOOL
     rp = T.pinion_m * T.pinion_z / 2
     x1 = T.body_x[1]
-    zr = T.pinch[2] + rp + 2.0                           # rack centre (upper jaw)
+    zr = T.pinch[2] + rack_centre_off()                 # rack centre (upper jaw)
     # the rack ends 18 mm out: the bumper's ArUco ears start 21.8 mm off the phone's centre line, and the racks
     # pass beside them when the head is put on the port (desk.analysis checks the plug poses)
     rack = box(x1 + 1.3, x1 + 7.2, -T.body_hw + 2, T.rack_end, zr - 1.9, zr + 1.9)
     pitch = math.pi * T.pinion_m
     y = -T.body_hw + 3
-    while y < T.rack_end - 1:
-        rack = rack.cut(box(x1 + 1.0, x1 + 7.5, y, y + pitch / 2, zr - 2.0, zr - 1.9 + 1.2))
+    while y < T.rack_end - 1:                             # gaps 0.3 mm wider than half a pitch: backlash
+        rack = rack.cut(box(x1 + 1.0, x1 + 7.5, y - 0.15, y + pitch / 2 + 0.15, zr - 2.0, zr - 1.9 + 1.8))
         y += pitch
     gap = T.jaw_open / 2
     fy0 = gap
-    jawf = box(x1 + 7.2 - 0.01, T.pinch[0] + 8, fy0, fy0 + 4.0, T.pinch[2] - 1.0, zr + 1.9)
+    # the finger reaches GRIP_H below and above the pinch line, so the two jaws (one turned 180 deg about the
+    # pinch line) face each other over the same 2 x GRIP_H band
+    jawf = box(x1 + 7.2 - 0.01, T.pinch[0] + 8, fy0, fy0 + 4.0, T.pinch[2] - GRIP_H, zr + 1.9)
     jawf = jawf.union(box(x1 + 3, x1 + 7.3, fy0, T.rack_end, zr - 1.9, zr + 1.9))
-    return rack.union(jawf).cut(box(T.pinch[0] - 6, T.pinch[0] + 6, fy0 - 1, fy0 + 0.8, T.pinch[2] - 0.5, T.pinch[2] + 8))
+    # 0.8 mm pocket for a TPU pad on the inner face, symmetric about the pinch line
+    return rack.union(jawf).cut(box(T.pinch[0] - 6, T.pinch[0] + 6, fy0 - 1, fy0 + 0.8, T.pinch[2] - GRIP_H + 1.5, T.pinch[2] + GRIP_H - 1.5))
+
+
+GRIP_H = 8.0                                             # jaw finger half height about the pinch line
 
 
 def grip_pinion() -> cq.Workplane:
@@ -389,7 +434,7 @@ def riser() -> cq.Workplane:
     flange), the foot screws into 4 x M4 heat-set inserts at r 41.  Hollow for the bus cable."""
     h = D.DESK.operator_riser
     r = cyl_z(46.0, 0, h).edges(">Z").fillet(1.0).cut(cyl_z(22.0, -1, h + 1))
-    r = r.cut(box(-47, -20, -6, 6, -1, 8.0))                        # cable out at the back, along the plate
+    r = r.cut(box(20, 47, -6, 6, -1, 8.0))     # cable out at the back (+x: the operator faces -x) to the plate hole
     for k in range(4):
         a = math.radians(45 + 90 * k)
         r = r.cut(cyl_z(M4_INSERT / 2, h - 8, h + 1, x=41 * math.cos(a), y=41 * math.sin(a)))
@@ -447,6 +492,7 @@ def parts() -> Dict[str, cq.Workplane]:
     out["desk_grip_jaw"] = grip_jaw()
     out["desk_grip_pinion"] = grip_pinion()
     out["desk_riser"] = riser()
+    out["desk_tool_lid"] = tool_lid()
     out["desk_dock"] = dock()
     out["desk_sleeve"] = desk_sleeve()
     out["desk_mast_base"] = mast_base()

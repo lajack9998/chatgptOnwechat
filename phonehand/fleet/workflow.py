@@ -11,11 +11,13 @@
     {"do": "stop_charging"}          现在拔掉充电线，放回线座
     {"do": "wait", "minutes": 30}    等 30 分钟（仿真里手机的时间和电量直接往前走）
     {"do": "home"}                   回到桌面
+    {"do": "check_charging", "charging": true}   用眼睛看状态栏的充电闪电标志，和要求不符就算这一步失败
 
 `expect`（可选）：流程做完后要核对的结果，不信大脑的一面之词。仿真工位直接读手机的真实状态：
     {"calc_display": "19"}            计算器显示 19
     {"sent": ["Bob", "hi"]}           给 Bob 发出了 hi
     {"toggled": "dark_mode"}          深色模式和开始时相反
+    {"charging": false}               流程结束时手机没有在充电（读仿真手机的电池状态）
 真机工位没有办法读手机内部状态，报告里会如实写“大脑报告完成，未核对”。
 """
 from __future__ import annotations
@@ -28,8 +30,9 @@ from typing import Dict, List, Optional
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "workflows")
 
 
-COMMANDS = ("charge", "stop_charging", "wait", "home")
-_CN = {"charge": "插上充电线", "stop_charging": "拔掉充电线", "wait": "等待", "home": "回到桌面"}
+COMMANDS = ("charge", "stop_charging", "wait", "home", "check_charging")
+_CN = {"charge": "插上充电线", "stop_charging": "拔掉充电线", "wait": "等待", "home": "回到桌面",
+       "check_charging": "看状态栏的充电标志"}
 
 
 @dataclass
@@ -39,6 +42,7 @@ class Step:
     max_actions: int = 12
     do: str = ""                       # a command step (COMMANDS) instead of a sentence for the brain
     minutes: float = 0.0               # for "wait"
+    charging: Optional[bool] = None    # for "check_charging": the state the status bar must show
 
 
 @dataclass
@@ -64,7 +68,14 @@ class Workflow:
                 mins = float(s.get("minutes", 0) or 0)
                 if not (0 <= mins <= 24 * 60):
                     raise ValueError(f"流程「{d['name']}」里的等待时间要在 0 到 1440 分钟之间")
-                steps.append(Step(str(s.get("text") or (_CN[do] + (f" {mins:g} 分钟" if do == "wait" else ""))), do=do, minutes=mins))
+                chg = None
+                if do == "check_charging":
+                    if not isinstance(s.get("charging"), bool):
+                        raise ValueError(f"流程「{d['name']}」里的 check_charging 要写 \"charging\": true 或 false")
+                    chg = s["charging"]
+                text = s.get("text") or (_CN[do] + (f" {mins:g} 分钟" if do == "wait" else "")
+                                         + ("：应该在充电" if chg is True else "：应该没在充电" if chg is False else ""))
+                steps.append(Step(str(text), do=do, minutes=mins, charging=chg))
             elif isinstance(s, dict):
                 if not str(s.get("text") or "").strip():
                     raise ValueError(f"流程「{d['name']}」里有一步没有 text")
@@ -118,6 +129,10 @@ def check_expect(expect: Dict[str, object], phone, start: Dict[str, object]) -> 
                 return False
         elif k == "toggled":
             if getattr(phone, str(v), None) == start.get(str(v)):
+                return False
+        elif k == "charging":
+            bat = getattr(phone, "battery", None)
+            if bat is None or bool(getattr(bat, "charging", None)) != bool(v):
                 return False
         elif str(getattr(phone, k, None)) != str(v):
             return False

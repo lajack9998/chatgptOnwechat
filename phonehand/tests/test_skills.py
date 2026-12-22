@@ -187,3 +187,134 @@ def test_workflow_round_trip_keeps_sentences_and_commands():
     back = Workflow.from_dict(wf.to_dict())
     assert [(s.do, s.text, s.minutes) for s in back.steps] == [(s.do, s.text, s.minutes) for s in wf.steps]
     assert back.steps[0].do == "" and back.steps[1].do == "charge" and back.steps[2].minutes == 5
+
+
+# ----------------------------------------------------------------------------- acceptance review round 1
+class FlatPhone(FakePhone):
+    """Like FakePhone, but the buttons are flat-coloured squares (like the simulator's app icons) with a label
+    underneath: only the label and the square's border make a button recognisable."""
+
+    def screen(self):
+        img = np.full((H, W, 3), 235, np.uint8)
+        img[:40] = 90
+        for name, (cx, cy) in self.buttons().items():
+            img[cy - 31:cy + 32, cx - 31:cx + 32] = 150 if name == "A" else 110
+            r = np.random.default_rng({"A": 5, "B": 6}[name])
+            lab = (r.random((3, 12)) > 0.5).astype(np.uint8) * 180 + 40
+            img[cy + 40:cy + 49, cx - 36:cx + 36] = np.kron(lab, np.ones((3, 6), np.uint8))[..., None]
+        if self.state == 2:
+            img[500:600, 100:400] = 30
+        return img
+
+
+def test_flat_coloured_icons_with_a_label_are_learned_and_replayed(tmp_path):
+    p1 = FlatPhone()
+    r = _robot(p1, tmp_path)
+    r.use_brain(lambda: Teacher(p1))
+    res = r.do("open the app and press B")
+    assert res.ok and res.learned
+    p2 = FlatPhone(shift=(20, 15))
+    r2 = _robot(p2, tmp_path)
+    t2 = Teacher(p2)
+    r2.use_brain(lambda: t2)
+    res2 = r2.do("open the app and press B")
+    assert res2.ok and res2.via == "skill" and t2.calls == 0 and p2.state == 2
+
+
+def test_look_alike_buttons_get_a_bigger_picture():
+    from phonehand.skills import _patch_px, PATCH_MM, distinctive_patch
+    img = np.full((H, W, 3), 235, np.uint8)
+    _button(img, 130, 300, 7)
+    _button(img, 380, 300, 7)                                 # the same button twice ...
+    img[350:360, 100:160] = 40                                # ... told apart only by what is under them
+    p = distinctive_patch(img, 130, 300)
+    assert p is not None and p.shape[0] > _patch_px(img.shape, PATCH_MM[0])
+    assert distinctive_patch(np.full((H, W, 3), 235, np.uint8), 200, 500) is None   # a blank spot: nothing
+
+
+class _World:
+    def __init__(self, phone):
+        self.phone = phone
+
+
+def test_run_workflow_learns_only_when_the_expected_result_is_on_the_phone(tmp_path):
+    wf = Workflow.from_dict({"name": "w", "steps": ["open the app and press B"], "expect": {"state": "99"}})
+    p1 = FakePhone()
+    r = PhoneRobot(FakeHands(p1), p1.screen, world=_World(p1), skills=SkillLibrary(str(tmp_path)))
+    r.use_brain(lambda: Teacher(p1))
+    out = r.run_workflow(wf)
+    assert out.status == "failed" and out.verified is False and not out[-1].ok and not out[-1].learned
+    assert r.skills.names() == []
+    wf_ok = Workflow.from_dict({"name": "w", "steps": ["open the app and press B"], "expect": {"state": "2"}})
+    p2 = FakePhone()
+    r2 = PhoneRobot(FakeHands(p2), p2.screen, world=_World(p2), skills=SkillLibrary(str(tmp_path)))
+    r2.use_brain(lambda: Teacher(p2))
+    out2 = r2.run_workflow(wf_ok)
+    assert out2.status == "verified" and out2[-1].learned and len(r2.skills.names()) == 1
+
+
+class MissHands(FakeHands):
+    """The first press lands on the phone, but the fingertip reports a miss."""
+
+    def __init__(self, phone):
+        super().__init__(phone)
+        self.n = 0
+
+    def tap_native(self, x, y):
+        self.n += 1
+        self.phone.tap(x, y)
+        return TapReport((0.0, 0.0), ok=self.n != 1, note="" if self.n != 1 else "no contact felt")
+
+
+class TrueTeacher(Teacher):
+    """Decides from the phone's state (like the simulator's oracle): after a 'missed' press that the phone took,
+    it moves on to the next button."""
+
+
+def test_a_press_the_phone_took_is_kept_even_if_the_hand_reported_a_miss(tmp_path):
+    p1 = FakePhone()
+    r = PhoneRobot(MissHands(p1), p1.screen, skills=SkillLibrary(str(tmp_path)))
+    r.use_brain(lambda: TrueTeacher(p1))
+    res = r.do("open the app and press B")
+    assert res.ok and res.learned
+    assert len(r.skills.get("open the app and press B").steps) == 2      # both presses, not only the reported one
+    p2 = FakePhone()
+    r2 = _robot(p2, tmp_path)
+    r2.use_brain(lambda: Teacher(p2))
+    res2 = r2.do("open the app and press B")
+    assert res2.ok and res2.via == "skill" and p2.state == 2
+
+
+def test_the_end_check_sees_a_small_difference():
+    from phonehand.skills import blocks_differ, small
+    a = np.full((H, W, 3), 235, np.uint8)
+    b = a.copy()
+    b[200:240, 400:430] = 30                                   # one digit's worth of change
+    assert blocks_differ(small(a), small(b)) and not blocks_differ(small(a), small(a.copy()))
+
+
+def test_a_damaged_library_is_kept_aside_and_bad_entries_are_not_replayed(tmp_path):
+    import json, os
+    lib = SkillLibrary(str(tmp_path))
+    os.makedirs(str(tmp_path), exist_ok=True)
+    with open(lib.path, "w") as f:
+        f.write("{not json")
+    assert lib.names() == []
+    assert any(n.startswith("skills.json.corrupt-") for n in os.listdir(str(tmp_path)))
+    with open(lib.path, "w") as f:
+        json.dump({"k": {"steps": [{"action": "tap", "x": "abc", "y": 1}]},
+                   "k2": {"steps": [{"action": "tap", "x": 1, "y": 1, "patch": "!!notbase64"}]},
+                   "k3": {"steps": [{"action": "launch_rocket"}]}}, f)
+    assert lib.get("k") is None and lib.get("k2") is None and lib.get("k3") is None
+
+
+def test_check_charging_command_reads_the_status_bar(monkeypatch):
+    p = FakePhone()
+    r = PhoneRobot(FakeHands(p), p.screen)
+    monkeypatch.setattr(r, "battery", lambda: (0.5, True))
+    assert r.command("check_charging", charging=True).ok
+    assert not r.command("check_charging", charging=False).ok
+    wf = Workflow.from_dict({"name": "c", "steps": [{"do": "check_charging", "charging": False}]})
+    assert wf.steps[0].charging is False and wf.steps[0].do == "check_charging"
+    with pytest.raises(ValueError):
+        Workflow.from_dict({"name": "c", "steps": [{"do": "check_charging"}]})

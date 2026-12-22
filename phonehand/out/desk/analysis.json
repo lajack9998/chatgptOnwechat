@@ -77,7 +77,81 @@
   "tilt_max_deg": 6.1,
   "tilt_mean_deg": 3.2,
   "torque_max_Nm": 0.536,
-  "collisions_at_corners_and_centre": []
+  "collisions_at_corners_and_centre": [
+   {
+    "at_mm": [
+     -28.0,
+     -65.5
+    ],
+    "pairs": [
+     [
+      "cable",
+      "desk",
+      0.0
+     ]
+    ]
+   },
+   {
+    "at_mm": [
+     -28.0,
+     65.5
+    ],
+    "pairs": [
+     [
+      "cable",
+      "desk",
+      0.0
+     ]
+    ]
+   },
+   {
+    "at_mm": [
+     0.0,
+     0.0
+    ],
+    "pairs": [
+     [
+      "cable",
+      "desk",
+      0.0
+     ]
+    ]
+   },
+   {
+    "at_mm": [
+     28.0,
+     -65.5
+    ],
+    "pairs": [
+     [
+      "cable",
+      "desk",
+      0.0
+     ]
+    ]
+   },
+   {
+    "at_mm": [
+     28.0,
+     65.5
+    ],
+    "pairs": [
+     [
+      "cable",
+      "desk",
+      0.0
+     ]
+    ]
+   }
+  ]
+ },
+ "holder_envelope": {
+  "poses": 84,
+  "torque_max_Nm": 0.919,
+  "max_vs_rated": 0.94,
+  "poses_over_rated": 0,
+  "full_horizontal_reach_Nm": 1.508,
+  "full_reach_vs_rated": 1.54
  },
  "cable": {
   "plug_pre": {
@@ -86,9 +160,9 @@
    "tilt_deg": 0.0,
    "q_deg": [
     0.0,
-    65.1,
-    -145.3,
-    50.2,
+    64.3,
+    -145.4,
+    51.1,
     -180.0
    ]
   },
@@ -98,12 +172,18 @@
    "tilt_deg": 0.0,
    "q_deg": [
     0.0,
-    72.5,
-    -144.0,
-    41.5,
+    71.8,
+    -144.1,
+    42.4,
     -180.0
    ]
   },
+  "unplug_torque_Nm_J2_J4": [
+   0.963,
+   0.898,
+   0.481
+  ],
+  "unplug_vs_rated": 0.98,
   "dock_pick": {
    "ok": true,
    "why": "",
@@ -118,7 +198,43 @@
   },
   "collisions_head_12mm_out": [],
   "collisions_head_seated": [],
-  "collisions_dock_pick": []
+  "collisions_dock_pick": [],
+  "grip_on_flag_at_port": {
+   "+x": {
+    "area_mm2": 71.5,
+    "centre_yz_mm": [
+     -17.1,
+     -14.8
+    ]
+   },
+   "-x": {
+    "area_mm2": 71.2,
+    "centre_yz_mm": [
+     -17.2,
+     -13.2
+    ]
+   },
+   "centre_offset_mm": 1.7,
+   "ok": true
+  },
+  "grip_on_flag_at_dock": {
+   "+x": {
+    "area_mm2": 71.2,
+    "centre_yz_mm": [
+     -17.2,
+     -14.8
+    ]
+   },
+   "-x": {
+    "area_mm2": 71.2,
+    "centre_yz_mm": [
+     -17.2,
+     -13.2
+    ]
+   },
+   "centre_offset_mm": 1.7,
+   "ok": true
+  }
  },
  "eyes": {
   "rays": 90,

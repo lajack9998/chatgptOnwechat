@@ -75,7 +75,7 @@ class ClampSpec:
     jaw_pad_t: float = 1.5               # TPU pad on each jaw's inner face
     lip_over: float = 2.5                # jaw lip over the bumper front rim (screen glass stays free)
     open_max: float = 92.0               # largest bumper width the jaws open to (6.7in phone + bumper = 80)
-    spring: str = "extension spring 0.5 x 5 x 25 mm, ~0.35 N/mm (2 pcs, one per rod side)"
+    spring: str = "extension spring 0.5 x 5 x 25 mm, ~0.35 N/mm (4 pcs: each jaw, each rod)"
     foot_y: Tuple[float, float] = (11.0, 19.0)  # two bottom feet at phone-width +-11..19: port window is +-6.5
     foot_bar_z: float = -60.0            # central foot bar ends here, the feet go on to the bumper bottom
 
@@ -103,7 +103,7 @@ class ToolSpec:
     pinch: Tuple[float, float, float] = (64.0, 0.0, -34.0)
     jaw_open: float = 20.0               # gap fully open
     jaw_closed: float = 7.0              # gap at full close (flag is 9 mm: TPU pads squeeze)
-    pinion_m: float = 0.8
+    pinion_m: float = 0.8                # rack pitch line on the pinion's pitch circle (full 1.8 mm tooth depth)
     pinion_z: int = 16
     rack_end: float = 18.0               # jaw racks end this far out (clear of the bumper's ArUco ears)
 
@@ -117,7 +117,8 @@ class DeskSleeveSpec:
     on the face).  A flat flag in the head's own y-z plane: the jaws close along the head's x axis."""
     pinch: Tuple[float, float, float] = (0.0, -18.0, -14.0)   # pinch point on the flag (head frame)
     flag_y: Tuple[float, float] = (-26.0, -5.0)               # flag extent sideways from the head axis
-    flag_z: Tuple[float, float] = (-23.0, -5.0)               # flag extent behind the face
+    flag_z: Tuple[float, float] = (-22.0, -5.0)               # flag extent behind the face (flush with the tube end:
+                                                              # the part prints standing on that end)
     t: float = 9.0                                            # flag thickness (the jaws squeeze it)
 
 
@@ -159,3 +160,9 @@ TPU = (0.20, 0.21, 0.24)
 
 def nm(q) -> str:
     return " ".join(f"{math.degrees(x):6.1f}" for x in q)
+
+
+# SCS0009 mounting ears (SG90-class case: measure your servo before printing the tool body)
+GRIP_EAR_SPAN = 32.5                      # ear tip to ear tip, along the case length
+GRIP_EAR_T = 2.5                          # ear thickness, along the shaft axis
+GRIP_EAR_BELOW_TOP = 4.2                  # ear top face below the case top (shaft side) face

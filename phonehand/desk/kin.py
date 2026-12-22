@@ -158,7 +158,7 @@ def _solve_plane(q1, dd, q5, w, d, arm, elbow_up) -> IKResult:
     q2 = math.atan2(h, r) - math.atan2(arm.L3 * math.sin(q3), arm.L2 + arm.L3 * math.cos(q3))
     phi = math.atan2(float(dd[2]), float(dd @ u))
     q4 = _wrap(phi - q2 - q3)
-    qq = np.array([_wrap(q1), _wrap(q2), q3, q4, _wrap(q5)])
+    qq = np.array([_wrap(q1), (q2 + math.pi / 2) % (2 * math.pi) - math.pi / 2, q3, q4, _wrap(q5)])   # J2 runs past 180
     lim = within_limits(qq, arm)
     return IKResult(qq, lim is None, tilt, "" if lim is None else f"J{lim + 1} limit ({math.degrees(qq[lim]):.0f} deg)", lim)
 

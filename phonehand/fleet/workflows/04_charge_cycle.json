@@ -3,8 +3,9 @@
   {"do": "home"},
   {"do": "charge", "text": "插上充电线（手去线座捏起磁吸线头，吸到手机充电口上）"},
   {"do": "wait", "minutes": 20},
-  {"text": "看状态栏右上角的电池图标：确认有充电闪电标志，然后回复 done", "sim_plan": []},
+  {"do": "check_charging", "charging": true, "text": "眼睛看状态栏：要有充电闪电标志"},
   {"do": "stop_charging", "text": "拔掉充电线，放回线座"},
   {"do": "wait", "minutes": 10},
-  {"text": "看状态栏右上角的电池图标：确认充电闪电标志已经消失，然后回复 done", "sim_plan": []}
- ]}
+  {"do": "check_charging", "charging": false, "text": "眼睛看状态栏：充电闪电标志要消失"}
+ ],
+ "expect": {"charging": false}}

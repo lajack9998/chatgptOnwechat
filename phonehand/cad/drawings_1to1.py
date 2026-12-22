@@ -65,7 +65,7 @@ _TOK = [("forearm_cover_front", "前臂外壳（前）"), ("forearm_cover_rear",
         ("desk_forearm", "小臂（J4 舵机座）"), ("desk_wrist_lid", "手腕底盖"), ("desk_wrist", "手腕（J5 舵机座）"),
         ("desk_joint_cap", "关节圆盖（深色）"), ("desk_clamp_rail", "手机夹主体"), ("desk_clamp_jaw", "手机夹爪"),
         ("desk_clamp_pad", "手机夹软垫"), ("desk_tool_body", "工具座（手指 + 小夹爪）"), ("desk_finger", "触屏手指"),
-        ("desk_grip_jaw", "小夹爪指"), ("desk_grip_pinion", "小夹爪齿轮"), ("desk_dock", "充电线座（竖直）"), ("desk_riser", "操作臂垫高座"), ("desk_sleeve", "磁吸线头夹片（桌面版）"),
+        ("desk_grip_jaw", "小夹爪指"), ("desk_grip_pinion", "小夹爪齿轮"), ("desk_dock", "充电线座（竖直）"), ("desk_riser", "操作臂垫高座"), ("desk_sleeve", "磁吸线头夹片（桌面版）"), ("desk_tool_lid", "夹爪舵机底盖"),
         ("desk_mast_base", "眼睛立杆底座"), ("desk_mast_head", "眼睛立杆顶座")]
 _FINGER = {"index": "食指", "middle": "中指", "ring": "无名指", "little": "小指", "thumb": "拇指"}
 _SEG = {"proximal": "近节", "middle": "中节", "distal": "远节", "nail": "指甲", "pad": "指腹软垫", "yoke": "掌指关节叉座"}

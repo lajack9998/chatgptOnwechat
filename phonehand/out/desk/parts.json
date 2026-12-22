@@ -29,7 +29,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 55719.2,
+  "volume_mm3": 55692.5,
   "bbox_mm": [
    64.0,
    64.0,
@@ -51,7 +51,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 12937.7,
+  "volume_mm3": 12917.7,
   "bbox_mm": [
    6.9,
    44.0,
@@ -73,7 +73,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 72931.2,
+  "volume_mm3": 72904.5,
   "bbox_mm": [
    159.5,
    53.0,
@@ -95,13 +95,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 12842.6,
+  "volume_mm3": 12822.6,
   "bbox_mm": [
    48.2,
    44.0,
    6.9
   ],
-  "mass_g_est": 8.2,
+  "mass_g_est": 8.1,
   "settings": "0.2 mm, 3 walls, 30%",
   "orient": "outer face down",
   "files": {
@@ -117,7 +117,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 77073.5,
+  "volume_mm3": 77046.8,
   "bbox_mm": [
    178.5,
    53.0,
@@ -139,7 +139,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 12611.0,
+  "volume_mm3": 12591.0,
   "bbox_mm": [
    48.2,
    44.0,
@@ -293,13 +293,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 52228.6,
+  "volume_mm3": 51683.7,
   "bbox_mm": [
    47.0,
    32.0,
    62.9
   ],
-  "mass_g_est": 33.2,
+  "mass_g_est": 32.8,
   "settings": "0.16 mm, 4 walls, 30% gyroid",
   "orient": "hub down",
   "files": {
@@ -337,13 +337,13 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 1627.8,
+  "volume_mm3": 2116.9,
   "bbox_mm": [
    30.7,
    30.0,
-   11.3
+   17.4
   ],
-  "mass_g_est": 1.9,
+  "mass_g_est": 2.4,
   "settings": "0.12 mm, 4 walls, 100%",
   "orient": "rack teeth up",
   "files": {
@@ -394,6 +394,28 @@
    "common": "stl/desk_riser.stl"
   },
   "build_s": 0.1
+ },
+ "desk_tool_lid": {
+  "material": "PETG",
+  "qty": 1,
+  "group": "operator",
+  "chiral": false,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "volume_mm3": 2378.9,
+  "bbox_mm": [
+   29.2,
+   28.0,
+   6.2
+  ],
+  "mass_g_est": 1.5,
+  "settings": "0.2 mm, 4 walls, 40%",
+  "orient": "plate down",
+  "files": {
+   "common": "stl/desk_tool_lid.stl"
+  },
+  "build_s": 0.0
  },
  "desk_dock": {
   "material": "PETG",
@@ -481,6 +503,6 @@
   "files": {
    "common": "stl/desk_mast_head.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  }
 }

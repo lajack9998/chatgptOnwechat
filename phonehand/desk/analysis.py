@@ -90,19 +90,24 @@ def _cap_joint(cap, items) -> int:
 
 
 def desk_collisions(items: Sequence["Bd.Item"], skip_pairs=()) -> List[Tuple[str, str, float]]:
-    """Closest approach between the operator arm and everything else (holder arm, phone, desk) and between the
-    holder arm and the desk. Returns pairs closer than CLEAR."""
+    """Closest approach between the operator arm and everything else (holder arm, phone, desk), between the
+    holder arm and the desk, and between the cable head + its sleeve and everything but the gripper's jaws
+    (which squeeze the sleeve's flag on purpose: see grip_contact).  The drawn cable itself is schematic and
+    left out.  Returns pairs closer than CLEAR."""
     groups: Dict[str, List[trimesh.Trimesh]] = {}
     for it in items:
-        if it.name in ("base_foot", "servo_J1"):            # bolted to the plate
+        if it.name in ("base_foot", "servo_J1", "cable"):    # bolted to the plate / schematic drape
             continue
         m = it.mesh.copy()
         m.apply_transform(it.T)
         key = it.group if it.group in ("operator", "phone", "cable") else ("holder" if it.group == "holder" else "desk")
         groups.setdefault(key, []).append(m)
+        if key == "operator" and it.name != "grip_jaw":
+            groups.setdefault("operator_body", []).append(m)
     cm = {k: trimesh.util.concatenate(v) for k, v in groups.items()}
     bad = []
-    for a, b in (("operator", "holder"), ("operator", "phone"), ("operator", "desk"), ("holder", "desk")):
+    for a, b in (("operator", "holder"), ("operator", "phone"), ("operator", "desk"), ("holder", "desk"),
+                 ("cable", "holder"), ("cable", "phone"), ("cable", "desk"), ("cable", "operator_body")):
         if (a, b) in skip_pairs or a not in cm or b not in cm:
             continue
         m = trimesh.collision.CollisionManager()
@@ -111,6 +116,73 @@ def desk_collisions(items: Sequence["Bd.Item"], skip_pairs=()) -> List[Tuple[str
         if d < CLEAR:
             bad.append((a, b, round(float(d), 2)))
     return bad
+
+
+def grip_contact(items: Sequence["Bd.Item"], H: np.ndarray, step: float = 0.5) -> dict:
+    """Where each jaw presses on the sleeve's flag: points on both flag faces, 0.25 mm inside the flag, that lie
+    inside a jaw.  Returns per side the contact area (mm2) and its centre (head frame), and the offset between
+    the two centres (a large offset twists the flag instead of pinching it)."""
+    S = D.SLEEVE
+    ys = np.arange(S.flag_y[0] + 1.0, S.flag_y[1] - 1.0 + 1e-6, step)
+    zs = np.arange(S.flag_z[0] + 1.0, S.flag_z[1] - 1.0 + 1e-6, step)
+    Y, Z = np.meshgrid(ys, zs)
+    jaws = []
+    for it in items:
+        if it.name == "grip_jaw":
+            m = it.mesh.copy()
+            m.apply_transform(it.T)
+            jaws.append(m)
+    out = {}
+    cents = []
+    for side, x in (("+x", S.t / 2 - 0.25), ("-x", -S.t / 2 + 0.25)):
+        P_ = np.column_stack([np.full(Y.size, x), Y.ravel(), Z.ravel(), np.ones(Y.size)])
+        W = (H @ P_.T).T[:, :3]
+        inside = np.zeros(len(W), bool)
+        for m in jaws:
+            inside |= m.contains(W)
+        a = float(inside.sum() * step * step)
+        c = P_[inside, 1:3].mean(axis=0) if inside.any() else np.array([np.nan, np.nan])
+        cents.append(c)
+        out[side] = {"area_mm2": round(a, 1), "centre_yz_mm": [round(float(v), 1) for v in c]}
+    out["centre_offset_mm"] = round(float(np.linalg.norm(cents[0] - cents[1])), 1)
+    out["ok"] = bool(min(out["+x"]["area_mm2"], out["-x"]["area_mm2"]) >= 60.0 and out["centre_offset_mm"] <= 2.0)
+    return out
+
+
+def force_torques(q, F_N: np.ndarray, p_flange: Sequence[float], which: str) -> np.ndarray:
+    """Torque (N.m) about J2..J4 from a force F_N (arm frame, N) applied at p_flange (flange frame, mm)."""
+    Fk = K.fk(q)
+    p = (Fk[4] @ np.r_[p_flange, 1.0])[:3]
+    return np.array([float(np.cross((p - Fk[j][:3, 3]) / 1000.0, F_N) @ Fk[j][:3, 1]) for j in (1, 2, 3)])
+
+
+def holder_envelope(n: int = 400, seed: int = 0) -> dict:
+    """Gravity torque of the holder over the poses its hand-like motion uses: the screen centre within +-60 mm
+    of the hold point and the screen tilted 30 +- 20 deg, turned +-20 deg; and, for comparison, the phone held
+    straight out at the arm's full horizontal reach (the controller keeps the phone inside the envelope)."""
+    rng = np.random.default_rng(seed)
+    B = K.base_T("holder")
+    Bi = np.linalg.inv(B)
+    pay = D.MASS["clamp"] + D.MASS["phone"]
+    tmax, over, nok = 0.0, 0, 0
+    for _ in range(n):
+        c = np.array(D.DESK.hold_screen) + rng.uniform(-60, 60, 3)
+        t = math.radians(D.DESK.hold_tilt + rng.uniform(-20, 20))
+        y = math.radians(rng.uniform(-20, 20))
+        nrm = np.array([math.cos(t) * math.cos(y), math.cos(t) * math.sin(y), math.sin(t)])
+        yp = np.array([-math.sin(t) * math.cos(y), -math.sin(t) * math.sin(y), math.cos(t)])
+        r = K.ik((Bi @ np.r_[c, 1])[:3], Bi[:3, :3] @ nrm, [D.SCREEN_X, 0, 0], up_hint=Bi[:3, :3] @ yp)
+        if not r.ok or r.tilt_err > 8.0:
+            continue
+        nok += 1
+        tq = float(np.abs(K.gravity_torques(r.q, pay, [D.SCREEN_X - 6, 0, 0], "holder")).max())
+        tmax = max(tmax, tq)
+        over += tq > RATED_NM
+    reach = np.radians([0, 0, 0, 0, 0])
+    t_reach = float(np.abs(K.gravity_torques(reach, pay, [D.SCREEN_X - 6, 0, 0], "holder")).max())
+    return {"poses": nok, "torque_max_Nm": round(tmax, 3), "max_vs_rated": round(tmax / RATED_NM, 2),
+            "poses_over_rated": over, "full_horizontal_reach_Nm": round(t_reach, 3),
+            "full_reach_vs_rated": round(t_reach / RATED_NM, 2)}
 
 
 def main() -> dict:
@@ -155,19 +227,33 @@ def main() -> dict:
                        "tilt_mean_deg": round(float(np.mean(tilts)), 1),
                        "torque_max_Nm": round(float(max(torques)), 3) if torques else None,
                        "collisions_at_corners_and_centre": coll}
+    res["holder_envelope"] = holder_envelope()
     # plug and dock
-    Hh = Bd.port_frame(Tp) @ K.tr(0, 0, -6.0)
     out = {}
+    pull = 3.0 + D.MASS["cable_pull"] * 9.81e-3            # magnet breakaway ~3 N + the cable's weight, along the head axis
     for nm, ho in (("plug_pre", 12.0), ("plug_seated", 0.0)):
-        r = Bd.grip_head_q(Bd.port_frame(Tp) @ K.tr(0, 0, -ho))
+        Hh = Bd.port_frame(Tp) @ K.tr(0, 0, -ho)
+        r = Bd.grip_head_q(Hh)
         out[nm] = {"ok": r.ok, "why": r.why, "tilt_deg": round(r.tilt_err, 1), "q_deg": [round(math.degrees(x), 1) for x in r.q]}
+        if nm == "plug_seated" and r.ok:                    # pulling the head off the port: force on the jaws
+            Bi = np.linalg.inv(K.base_T("operator"))
+            F = Bi[:3, :3] @ (-Hh[:3, 2] * pull)
+            tg = K.gravity_torques(r.q, D.MASS["tool"] + D.MASS["grip_servo"], [40, 0, -12], "operator")
+            tf = force_torques(r.q, F, D.TOOL.pinch, "operator")
+            out["unplug_torque_Nm_J2_J4"] = [round(float(x), 3) for x in tg + tf]
+            out["unplug_vs_rated"] = round(float(np.abs(tg + tf).max() / RATED_NM), 2)
     r = Bd.grip_head_q(Bd.dock_frame())
     out["dock_pick"] = {"ok": r.ok, "why": r.why, "tilt_deg": round(r.tilt_err, 1), "q_deg": [round(math.degrees(x), 1) for x in r.q]}
-    # the gripper at the port and at the dock: nothing of the operator may touch the holder, the phone or the desk
-    for nm, scene, ho in (("collisions_head_12mm_out", "plug", 12.0), ("collisions_head_seated", "plug", 0.0),
-                          ("collisions_dock_pick", "dock", 0.0)):
+    # the gripper at the port and at the dock: nothing of the operator may touch the holder, the phone or the
+    # desk; the head + sleeve touch nothing but the jaws (seated / docked: checked 0.5 mm before the magnet face
+    # lands, where it only touches the port / the steel disc)
+    for nm, scene, ho in (("collisions_head_12mm_out", "plug", 12.0), ("collisions_head_seated", "plug", 0.5),
+                          ("collisions_dock_pick", "dock", 0.5)):
         items = Bd.desk_items(scene, head_out=ho)
-        out[nm] = desk_collisions([x for x in items if x.group != "cable"])
+        out[nm] = desk_collisions(items)
+    for nm, scene in (("grip_on_flag_at_port", "plug"), ("grip_on_flag_at_dock", "dock")):
+        H = Bd.port_frame(Tp) if scene == "plug" else Bd.dock_frame()
+        out[nm] = grip_contact(Bd.desk_items(scene, head_out=0.0), H)
     res["cable"] = out
     # eyes: rays to the screen grid, blocked by anything but the phone screen itself
     items = Bd.desk_items("rest")

@@ -38,9 +38,9 @@ PRINT = {
     "desk_base_foot": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "flange down"),
     "desk_shoulder": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "turntable down; tree supports in the horn recess"),
     "desk_shoulder_lid": ("PETG", 2, "both arms", "0.2 mm, 3 walls, 30%", "outer face down"),
-    "desk_upper_arm": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "on its side (horn cheek down), supports under the far cheek"),
+    "desk_upper_arm": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "on its side (horn cheek down); the link body stands 4.5 mm off the bed: tree supports under it"),
     "desk_upper_arm_lid": ("PETG", 2, "both arms", "0.2 mm, 3 walls, 30%", "outer face down"),
-    "desk_forearm": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "on its side (horn cheek down), supports under the far cheek"),
+    "desk_forearm": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "on its side (horn cheek down); the link body stands 4.5 mm off the bed: tree supports under it"),
     "desk_forearm_lid": ("PETG", 2, "both arms", "0.2 mm, 3 walls, 30%", "outer face down"),
     "desk_wrist": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "on its side, supports under the far cheek"),
     "desk_wrist_lid": ("PETG", 2, "both arms", "0.2 mm, 3 walls, 30%", "flat"),
@@ -53,8 +53,9 @@ PRINT = {
     "desk_grip_jaw": ("PA12-CF", 2, "operator arm", "0.12 mm, 4 walls, 100%", "rack teeth up"),
     "desk_grip_pinion": ("PA12-CF", 1, "operator arm", "0.12 mm, 100%", "flat"),
     "desk_riser": ("PETG", 1, "operator arm", "0.2 mm, 4 walls, 30% gyroid", "flat"),
+    "desk_tool_lid": ("PETG", 1, "operator arm", "0.2 mm, 4 walls, 40%", "plate down"),
     "desk_dock": ("PETG", 1, "desk", "0.2 mm, 3 walls, 25%", "base down"),
-    "desk_sleeve": ("TPU-95A", 1, "cable head", "0.12 mm, 100%", "flag face down"),
+    "desk_sleeve": ("TPU-95A", 1, "cable head", "0.12 mm, 100%", "standing on the tube end (flag upright), no supports"),
     "desk_mast_base": ("PETG", 1, "desk", "0.2 mm, 4 walls, 30%", "base down"),
     "desk_mast_head": ("PETG", 1, "desk", "0.2 mm, 4 walls, 30%", "sleeve up, supports under the arm"),
 }
@@ -70,12 +71,16 @@ PURCHASED = [
     ("Bearing", "F684ZZ flanged, 4 x 9 x 4 mm", 6, "", "idler side of J2..J4, per arm 3"),
     ("Shoulder screw", "M4 x 6 shoulder (or M4 x 12 socket head as axle)", 6, "", ""),
     ("Heat-set insert", "M4 x 4 short (CAD hole 5.6 mm)", 6, "", "idler in each link wall"),
-    ("Screw", "M2 x 8 pan (horn, lids, servo cases)", 90, "", ""),
-    ("Screw", "M2 x 12 pan (horn through cheek)", 30, "", ""),
-    ("Screw", "M4 x 12 socket head (feet, riser, dock, mast base)", 24, "", ""),
+    ("Screw", "M2 x 8 pan (lids, servo cases, gripper lid)", 84, "", ""),
+    ("Screw", "M2 x 6 pan (horn through the fork cheek: 7.6 mm from seat to case; J5 hub)", 32, "", ""),
+    ("Screw", "M4 x 16 socket head (holder foot, dock, mast base through the plate)", 12, "", "with nut"),
+    ("Screw", "M4 x 45 socket head (riser through the plate)", 4, "", "with nut"),
+    ("Screw", "M4 x 10 socket head (operator foot into the riser inserts)", 4, "", ""),
+    ("Screw", "M4 x 20 socket head (mast tube clamps, eye tilt axis)", 4, "", ""),
+    ("Nut", "M4 nylon-insert lock nut (under the plate, eye tilt axis)", 18, "", ""),
     ("Heat-set insert", "M4 x 8 (riser top, CAD hole 5.6 mm)", 4, "", ""),
     ("Steel rod", "4 mm x 112 mm, ground (clamp guide rods)", 2, "", "cut from 4 mm drill rod"),
-    ("Spring", D.CLAMP.spring, 2, "", ""),
+    ("Spring", D.CLAMP.spring, 4, "", ""),
     ("Stylus nib", "conductive rubber stylus tip 8 mm (replaceable)", 2, "", "spare included"),
     ("Force sensor", P.FSR_MODEL, 1, "", "behind the nib carrier"),
     ("Base plate", "laser-cut 6 mm acrylic or aluminium, base_plate.dxf", 1, "", ""),
@@ -225,6 +230,7 @@ def arm_items(which: str, q: Sequence[float], B: np.ndarray, with_payload: bool 
     else:
         T_ = D.TOOL
         it.append(Item(part_mesh("desk_tool_body"), Ff, W, "tool_body", which))
+        it.append(Item(part_mesh("desk_tool_lid"), Ff, W, "tool_lid", which))
         it.append(Item(part_mesh("desk_finger"), Ff @ K.tr(T_.body_x[1] - 4), W, "finger", which))
         nib = trimesh.util.concatenate([_cyl((T_.finger_x[1], 0, 0), (T_.tip_x - T_.nib_d / 2, 0, 0), T_.nib_d / 2),
                                         trimesh.creation.icosphere(subdivisions=3, radius=T_.nib_d / 2)
@@ -251,7 +257,7 @@ def port_frame(Tp: np.ndarray) -> np.ndarray:
     """Magnetic head frame seated in the port: z = into the phone (+y of the phone), origin on the port face."""
     Wp, Hp, Tt = P.PHONE.body
     R = np.array([[1, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1.0]])     # head z -> phone +y
-    return Tp @ K.tr(0, -Hp / 2, -Tt / 2) @ R
+    return Tp @ K.tr(*CH.PORT) @ R                    # magnet face on the bumper's outer face (charger.PORT)
 
 
 def cable_items(H: np.ndarray, end: Sequence[float]) -> List[Item]:
@@ -347,10 +353,10 @@ def desk_items(scene: str = "tap", head_out: float = 6.0) -> List[Item]:
             p = c + xp * 12.0 + yp * 30.0
             r = operator_q(p, -n, [T_.tip_x, 0, 0], yp)
         elif scene == "dock":
-            r = grip_head_q(dock_frame())
+            r = grip_head_q(dock_frame() @ K.tr(0, 0, -head_out))
         else:
             r = K.IKResult(np.radians([0, 100, -125, -40, 0]), True, 0.0)
-        it += cable_items(dock_frame(), cable_end)
+        it += cable_items(dock_frame() @ K.tr(0, 0, -(head_out if scene == "dock" else 0.0)), cable_end)
     it += arm_items("operator", r.q, K.base_T("operator"), grip_gap=8.0 if scene in ("plug", "dock") else None)
     # mast + eyes
     mx, my = D.DESK.mast

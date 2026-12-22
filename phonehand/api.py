@@ -9,13 +9,14 @@
     r.charging_habit(False)                           # no automatic plugging; only your commands
     print(r.battery())                                # what the eyes read on the status bar
     r.tap(590, 1700); r.swipe(590, 2000, 590, 900); r.home()   # native screen pixels
-    r.run_workflow("fleet/workflows/01_calculator.json")
+    out = r.run_workflow("fleet/workflows/01_calculator.json")   # out.status: verified / reported / failed / error
 
 A real robot: build its `hands` (motion.hands.Hands on the servo bus) and `see` (the calibrated eyes) and
 pass them to `PhoneRobot(hands, see)`; everything else is the same code.
 
 Workflow steps can also be commands instead of sentences (fleet/workflow.py): {"do": "charge"},
-{"do": "stop_charging"}, {"do": "wait", "minutes": 30}, {"do": "home"}.
+{"do": "stop_charging"}, {"do": "wait", "minutes": 30}, {"do": "home"},
+{"do": "check_charging", "charging": true} (the eyes read the status bar's bolt).
 """
 from __future__ import annotations
 
@@ -26,7 +27,8 @@ from typing import Callable, List, Optional, Union
 import numpy as np
 
 from .brain.agent import Action, Agent, AnthropicMessages, LLMBrain, LLMConfig, OpenAICompatible
-from .skills import Recorder, SkillBrain, SkillLibrary, export_dataset, successful_pairs
+from .skills import (Recorder, SkillBrain, SkillLibrary, StepRun, book_and_learn, export_dataset,
+                     successful_pairs)
 
 
 @dataclass
@@ -38,6 +40,21 @@ class Result:
     replayed: int = 0
     notes: List[str] = field(default_factory=list)
     log: List[dict] = field(default_factory=list)
+    learned: bool = False                 # this run was stored as the skill for next time
+    verified: Optional[bool] = None       # result check: True / False / None (nothing checked)
+
+
+class WorkflowResult(list):
+    """Step results of a workflow run, plus the overall status: verified / reported / failed / error."""
+    status: str = ""
+    verified: Optional[bool] = None
+
+
+@dataclass
+class _Run:
+    result: "Result"
+    step: StepRun
+    status: str
 
 
 class PhoneRobot:
@@ -133,51 +150,106 @@ class PhoneRobot:
             time.sleep(minutes * 60.0)
 
     # ------------------------------------------------------------------ tasks
-    def do(self, task: str, key: Optional[str] = None, max_steps: int = 30, use_skill: bool = True) -> Result:
+    def do(self, task: str, key: Optional[str] = None, max_steps: int = 30, use_skill: bool = True,
+           check: Optional[Callable[[], Optional[bool]]] = None) -> Result:
         """Do a task.  With a learned skill for it, replay the skill (the LLM is asked only where the screen is not
-        what the skill expects); otherwise the LLM does it.  A success is learned as the skill for next time."""
-        key = key or task.strip()
+        what the skill expects); otherwise the LLM does it.  A success is learned as the skill for next time.
+
+        check: optional test of the result (True / False / None = cannot tell), run after the brain says done; a
+        False makes the task failed and nothing is learned.  `Result.learned` says whether a skill was stored."""
+        o = self._run(task, key or task.strip(), max_steps, use_skill)
+        status = o.status
+        if status == "reported" and check is not None:
+            v = check()
+            o.result.verified = v
+            if v is False:
+                o.result.ok, o.step.ok, status = False, False, "failed"
+                o.result.notes.append("the brain said done, but the check failed")
+            elif v:
+                status = "verified"
+        self._book([o], status)
+        return o.result
+
+    def _run(self, task: str, key: str, max_steps: int, use_skill: bool) -> "_Run":
         sk = self.skills.get(key) if use_skill else None
         teacher = self.brain_factory() if self.brain_factory is not None else None
         if sk is None and teacher is None:
             raise RuntimeError("no brain: connect_llm() or use_brain() first (or learn a skill)")
-        brain = SkillBrain(sk, teacher) if sk is not None else teacher
-        rec = Recorder(brain)
+        sb = SkillBrain(sk, teacher) if sk is not None else None
+        rec = Recorder(sb if sb is not None else teacher)
         ag = self._agent(rec)
         ok = ag.run(task, max_steps=max_steps)
-        res = Result(ok, len(ag.log), "llm" if sk is None else ("skill+llm" if brain.teacher_calls else "skill"),
-                     teacher_calls=getattr(brain, "teacher_calls", len(rec.pairs)), replayed=getattr(brain, "replayed", 0),
+        res = Result(ok, len(ag.log), "llm" if sb is None else ("skill+llm" if sb.teacher_calls else "skill"),
+                     teacher_calls=len(rec.pairs) if sb is None else sb.teacher_calls,
+                     replayed=0 if sb is None else sb.replayed,
                      notes=[s.note for s in ag.log if s.note], log=ag.report())
-        if sk is not None:
-            self.skills.result(key, ok, brain.teacher_calls, brain.replayed)
-        if ok and self.learn and (sk is None or brain.diverged):
-            pairs, end = successful_pairs(rec, ag.log)
-            self.skills.learn(key, pairs, end)
-            if self.dataset:
-                export_dataset(pairs, key)
-        return res
+        pairs, end = successful_pairs(rec, ag.log)
+        status = "error" if getattr(ag, "gave_up_on_brain", False) else ("reported" if ok else "failed")
+        return _Run(res, StepRun(key, pairs, end, sb, ok), status)
 
-    def run_workflow(self, wf: Union[str, "object"]) -> List[Result]:
-        """Run a workflow (path or fleet.workflow.Workflow) step by step; stops at the first failed step."""
-        from .fleet.workflow import Workflow
+    def _book(self, runs: List["_Run"], status: str) -> None:
+        """Book replayed skills and learn new ones by the overall result (skills.book_and_learn)."""
+        keys = set(book_and_learn(self.skills, [r.step for r in runs], status, learn=self.learn))
+        for r in runs:
+            r.result.learned = r.step.key in keys
+            if r.result.learned and self.dataset:
+                export_dataset(r.step.pairs, r.step.key)
+
+    def run_workflow(self, wf: Union[str, "object"]) -> "WorkflowResult":
+        """Run a workflow (path or fleet.workflow.Workflow) step by step; stops at the first failed step.
+
+        Like a fleet station: at the end the workflow's `expect` is checked against the phone (the simulated
+        phone; a real phone cannot be read, then the result is "reported").  Skills are learned only from a
+        workflow that ended verified or reported.  Returns the step results (a list) with .status and .verified."""
+        from .fleet.workflow import Workflow, check_expect
         if isinstance(wf, str):
             wf = Workflow.load(wf)
-        out = []
+        phone = getattr(self.world, "phone", None)
+        start = {str(v): getattr(phone, str(v), None) for k, v in wf.expect.items() if k == "toggled"}
+        out = WorkflowResult()
+        runs: List[_Run] = []
+        status = ""
         for i, st in enumerate(wf.steps):
             if st.do:
-                out.append(self.command(st.do, st.minutes))
+                out.append(self.command(st.do, st.minutes, st.charging))
             else:
                 task = f"岗位目标：{wf.goal}\n当前步骤（第 {i + 1}/{len(wf.steps)} 步）：{st.text}\n只完成当前这一步，完成后回复 done。"
-                out.append(self.do(task, key=SkillLibrary.key(wf.name, st.text), max_steps=st.max_actions))
+                o = self._run(task, SkillLibrary.key(wf.name, st.text), st.max_actions, True)
+                runs.append(o)
+                out.append(o.result)
+                if o.status == "error":
+                    status = "error"
             if not out[-1].ok:
                 break
+        if not status:
+            if not out[-1].ok:
+                status = "failed"
+            else:
+                v = check_expect(wf.expect, phone, start)
+                out.verified = v
+                if v is False:                       # the brain said done, the phone disagrees: the last step failed
+                    status = "failed"
+                    out[-1].ok = False
+                    out[-1].notes.append(f"the brain said done, but the phone does not show {wf.expect}")
+                    if runs and runs[-1].result is out[-1]:
+                        runs[-1].step.ok = False
+                else:
+                    status = "verified" if v else "reported"
+        out.status = status
+        self._book(runs, status)
         return out
 
-    def command(self, what: str, minutes: float = 0.0) -> Result:
+    def command(self, what: str, minutes: float = 0.0, charging: Optional[bool] = None) -> Result:
         fn = {"charge": self.charge, "stop_charging": self.stop_charging, "home": self.home}.get(what)
         if what == "wait":
             self.wait(minutes)
             return Result(True, 0, "command", notes=[f"waited {minutes:g} min"])
+        if what == "check_charging":                     # what the eyes see on the status bar, not the phone's word
+            rd = self.battery()
+            if rd is None:
+                return Result(False, 0, "command", notes=["status bar battery icon not readable"])
+            ok = charging is None or bool(rd[1]) == bool(charging)
+            return Result(ok, 0, "command", notes=[f"status bar: {rd[0] * 100:.0f}%, {'charging' if rd[1] else 'not charging'}"])
         if fn is None:
             return Result(False, 0, "command", notes=[f"unknown command {what!r}"])
         ok, note = fn()
