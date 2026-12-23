@@ -221,8 +221,19 @@ def run(seed: int = 0, phone_err=None, calib: int = 5, llm: bool = False, tasks:
                "fist_glass_min_mm": round(float(world.arm.fist_glass_min_mm), 2),
                "fist_glass_at": getattr(world.arm, "fist_glass_at", None),
                "hands_overlap_max_mm": round(float(world.arm.hands_overlap_max_mm), 2),
-               "hands_overlap_at": getattr(world.arm, "hands_overlap_at", None), "results": results}
+               "hands_overlap_at": getattr(world.arm, "hands_overlap_at", None),
+               "grip": _grip_stats(world), "results": results}
     return summary
+
+
+def _grip_stats(world) -> Optional[Dict]:
+    """The holding hand's squeeze for each touch (motion/hold.LiveHold.brace -> motion/grip)."""
+    hold = getattr(world.arm, "hold", None)
+    log = getattr(hold, "squeeze_log", None)
+    if not log:
+        return None
+    return {"squeezes": len(log), "max_use": max(e["use"] for e in log), "all_held": all(e["ok"] for e in log),
+            "worst": max(log, key=lambda e: e["use"])["load"]}
 
 
 def run_charging(seed: int = 0, start_level: float = 0.45, time_scale: float = 150.0, days: int = 2,
@@ -400,6 +411,9 @@ def run_seeds(seeds: List[int], workers: int = 0, **kw) -> Dict:
            "peak_force_n": _force_stats([t for r in runs for t in r["results"]]),
            "fist_glass_min_mm": min(r["fist_glass_min_mm"] for r in runs),
            "hands_overlap_max_mm": max(r["hands_overlap_max_mm"] for r in runs),
+           "grip": {"squeezes": sum((r.get("grip") or {}).get("squeezes", 0) for r in runs),
+                    "max_use": max(((r.get("grip") or {}).get("max_use", 0.0) for r in runs), default=0.0),
+                    "all_held": all((r.get("grip") or {}).get("all_held", False) for r in runs)},
            "per_seed": [{k: r[k] for k in ("seed", "phone_err", "tasks_ok", "tasks", "stray_touches", "tap_err_mean_mm",
                                            "tap_err_max_mm", "fist_glass_min_mm", "fist_glass_at", "hands_overlap_max_mm")} | {"failed": [t["task"] for t in r["results"] if not t["success"]],
                                                                   "why": [_why(t) for t in r["results"] if not t["success"]],

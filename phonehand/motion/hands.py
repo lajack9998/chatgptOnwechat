@@ -1033,7 +1033,12 @@ class Hands:
             # the touch is expected a lead time from now (the press takes that long at least): the holding hand
             # stiffens from now, i.e. ahead of the touch, as people do
             lead = float(getattr(getattr(getattr(self.robot, "hold", None), "p", None), "brace_lead_s", 0.35))
-            f(t + lead, t + max(dur, lead))
+            # and grips harder for this touch: where it lands and which way it drags (motion/grip)
+            load = getattr(self, "_touch_load", None)
+            try:
+                f(t + lead, t + max(dur, lead), load)
+            except TypeError:                         # a robot without grip control
+                f(t + lead, t + max(dur, lead))
 
     def _presentation_delta(self, off) -> np.ndarray:
         """Phone motion (phone frame) produced by a holding-arm offset, from the workcell model."""
@@ -1171,6 +1176,7 @@ class Hands:
     def tap(self, u: float, v: float, hold: float = 0.05) -> TapReport:
         rep = TapReport((u, v))
         self._dn = 0.0
+        self._touch_load = ("tap", float(u), float(v))     # what the holding hand braces its grip for
         try:
             with _ContactWatch(self.robot) as cw:
                 self._tap(u, v, hold, rep)
@@ -1270,6 +1276,7 @@ class Hands:
     @_engaged
     def swipe(self, u0: float, v0: float, u1: float, v1: float, T: float = 0.35) -> TapReport:
         self._dn = 0.0
+        self._touch_load = ("swipe", float(u0), float(v0), float(u1), float(v1))
         try:
             with _ContactWatch(self.robot) as cw:
                 rep = self._swipe(u0, v0, u1, v1, T)

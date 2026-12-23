@@ -44,13 +44,16 @@ U_LEN = 88.0                             # forearm: its cheeks run out this far 
 BRG = (4.0, 9.0, 4.0, 10.5, 0.6)         # F684ZZ flanged bearing: bore, OD, width, flange OD, flange t
 
 
+J1_HORN_IN = 1.0                         # the J1 horn stands this far into the turntable's locating recess
+
+
 @dataclass
 class ArmSpec:
     H2: float = 92.0                     # J2 axis height above the plate
     L2: float = 116.0                    # J2 -> J3 (upper arm)
     L3: float = 135.0                    # J3 -> J4 (forearm)
     L4: float = 62.0                     # J4 -> J5 flange face (wrist)
-    foot_top: float = 46.0               # J1 horn top / turntable underside
+    foot_top: float = 46.0               # turntable underside (the J1 horn stands 1 mm into its recess: HORN_TOP)
     turntable_t: float = 6.0
     turntable_r: float = 32.0
     # joint limits (deg) - the CAD collision sweep in desk.analysis confirms them

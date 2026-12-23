@@ -16,7 +16,7 @@
    "FAIL": 0
   },
   "force": {
-   "PASS": 27,
+   "PASS": 26,
    "WARN": 0,
    "FAIL": 0
   },
@@ -26,8 +26,8 @@
    "FAIL": 0
   },
   "grip": {
-   "PASS": 10,
-   "WARN": 0,
+   "PASS": 17,
+   "WARN": 1,
    "FAIL": 0
   },
   "workcell": {
@@ -1696,13 +1696,6 @@
     "detail": ""
    },
    {
-    "name": "force/middle_grip_squeeze",
-    "status": "PASS",
-    "value": 5.94,
-    "limit": ">= 3 N per finger",
-    "detail": ""
-   },
-   {
     "name": "torque/wrist_flex_right",
     "status": "PASS",
     "value": 3.75,
@@ -1997,56 +1990,229 @@
     "detail": "within 0.15 mm; force direction = into the phone (phone frame)"
    },
    {
-    "name": "grip/statics_joint_torque_use",
-    "status": "PASS",
-    "value": 0.547,
-    "limit": "<= 1/1.5 of the tendon torque limit at the solved grip pose (tau = J^T F)",
-    "detail": "worst load: tap(29.0,66.5); mu=0.6 (silicone pad on TPU, assumed), 2.0g phone weight, taps 1.6 N at the tap grid's extreme points, home swipe, 3 N unplug pull"
-   },
-   {
-    "name": "grip/contact_forces_worst_case",
+    "name": "grip/squeeze_hold",
     "status": "PASS",
     "value": {
-     "index": 5.08,
-     "middle": 5.57,
-     "ring": 2.09,
-     "palm": 0.0,
-     "thumb": 11.45
+     "use": 0.242,
+     "tau_Nm": {
+      "index": [
+       0.091,
+       0.057
+      ],
+      "middle": [
+       0.04,
+       0.059
+      ],
+      "ring": [
+       0.027,
+       0.055
+      ]
+     }
     },
-    "limit": "N per contact in that load case",
-    "detail": "the passive supports (bumper rim on the palm, CMC yoke on the near bumper wall) carry the rest"
+    "limit": "commanded joint torques hold the phone's weight alone (continuous); use <= 0.667 of the tendon torque limit",
+    "detail": "mu=0.6 (assumed); phone + bumper weight x2.0, gravity tilted up to +-20 deg; the other hand's loads x1.4; a stop at full flexion takes surplus flexion torque"
+   },
+   {
+    "name": "grip/hold_index_abduction",
+    "status": "PASS",
+    "value": 0.091,
+    "limit": "<= 0.118 N.m at the index abduction joint",
+    "detail": "SCS0009 holding position through the 8 -> 12 mm lever: continuous rating"
+   },
+   {
+    "name": "grip/hold_contact_forces",
+    "status": "PASS",
+    "value": {
+     "index": 2.99,
+     "middle": 2.01,
+     "ring": 1.38,
+     "palm": 1.55,
+     "thumb": 6.63
+    },
+    "limit": "largest force per contact over the load cases, N (least-force distribution)",
+    "detail": ""
+   },
+   {
+    "name": "grip/squeeze_engaged",
+    "status": "PASS",
+    "value": {
+     "use": 0.398,
+     "tau_Nm": {
+      "index": [
+       0.125,
+       0.094
+      ],
+      "middle": [
+       0.059,
+       0.098
+      ],
+      "ring": [
+       0.044,
+       0.09
+      ]
+     }
+    },
+    "limit": "commanded joint torques hold plus a 4 N unplug pull / 2 N plug push at the port; use <= 1.000 of the tendon torque limit",
+    "detail": "mu=0.6 (assumed); phone + bumper weight x2.0, gravity tilted up to +-20 deg; the other hand's loads x1.4; a stop at full flexion takes surplus flexion torque"
+   },
+   {
+    "name": "grip/engaged_index_abduction",
+    "status": "PASS",
+    "value": 0.169,
+    "limit": "<= 0.226 N.m at the index abduction joint",
+    "detail": "SCS0009 holding position through the 8 -> 12 mm lever: stall / 1.5"
+   },
+   {
+    "name": "grip/engaged_contact_forces",
+    "status": "PASS",
+    "value": {
+     "index": 4.83,
+     "middle": 3.1,
+     "ring": 2.26,
+     "palm": 2.15,
+     "thumb": 10.3
+    },
+    "limit": "largest force per contact over the load cases, N (least-force distribution)",
+    "detail": ""
+   },
+   {
+    "name": "grip/squeeze_brace_every_touch",
+    "status": "PASS",
+    "value": {
+     "touches": 378,
+     "worst": {
+      "use": 0.932,
+      "touch": [
+       "swipe",
+       29.0,
+       66.5,
+       29.0,
+       46.5
+      ],
+      "tau_Nm": {
+       "index": [
+        0.328,
+        0.172
+       ],
+       "middle": [
+        0.027,
+        0.229
+       ],
+       "ring": [
+        0.004,
+        0.164
+       ]
+      }
+     },
+     "failed": []
+    },
+    "limit": "for every tap / swipe the brace torques solved before the touch hold it (and the phone's weight) with the press 1.6 N and drag 0.5 N x1.4 anywhere within 5 mm of the aim point; use <= 1.0 of the tendon torque limit",
+    "detail": "mu=0.6 (assumed); phone + bumper weight x2.0, gravity tilted up to +-20 deg; the other hand's loads x1.4; a stop at full flexion takes surplus flexion torque"
+   },
+   {
+    "name": "grip/brace_index_abduction",
+    "status": "PASS",
+    "value": 0.226,
+    "limit": "<= 0.226 N.m (SCS0009 stall / 1.5 at the index abduction joint)",
+    "detail": "a constraint of the brace solution: at the limit only for touches in the top-right corner"
+   },
+   {
+    "name": "grip/brace_contact_forces",
+    "status": "PASS",
+    "value": {
+     "index": 9.39,
+     "middle": 5.41,
+     "ring": 3.93,
+     "palm": 10.76,
+     "thumb": 17.58
+    },
+    "limit": "largest force per contact over all touches, N",
+    "detail": ""
    },
    {
     "name": "grip/cmc_yoke_thrust",
     "status": "PASS",
-    "value": 11.45,
-    "limit": "<= 20 N: the thumb's CMC yoke (rigid PA12-CF) bears on the near bumper wall (nominal 0.09 mm gap: the TPU bumper settles onto it under the finger squeeze); a few MPa of bearing stress on the yoke face and pin even on 10 mm^2 (PA12-CF ~50 MPa)",
-    "detail": ""
+    "value": 17.58,
+    "limit": "<= 20 N: the thumb's CMC yoke (rigid PA12-CF) bears on the near bumper wall (nominal 0.09 mm gap: the TPU bumper settles onto it under the squeeze); a few MPa of bearing stress on the yoke face and pin even on 10 mm^2 (PA12-CF ~50 MPa)",
+    "detail": "the yoke sits proximal of the CMC flexion axis, so its load turns only the CMC abduction axis: bounded in every load case by the thumb's abduction loop / the end stop it rests on"
    },
    {
-    "name": "grip/cmc_yoke_load_path",
+    "name": "grip/pad_compression_at_brace",
     "status": "PASS",
     "value": {
-     "cmc_abd": {
-      "moment_Nm": -0.004,
-      "taken_by": "end stop",
-      "tendon_cap_Nm": 0.581
+     "index": 5.87,
+     "middle": 3.38,
+     "ring": 2.46
+    },
+    "limit": "mm at the largest brace force (force / 1.6 N/mm); beyond the 1.8 mm pad the distal shell bears on the TPU bumper",
+    "detail": "the index and ring distal shells already rest on the bumper in the grip pose; the middle finger's 0.13 mm gap closes under the squeeze"
+   },
+   {
+    "name": "grip/squeeze_servo_settings",
+    "status": "PASS",
+    "value": {
+     "tension_N": {
+      "hold": {
+       "index_mcp": 9.2,
+       "index_pip": 23.1,
+       "middle_mcp": -3.4,
+       "middle_pip": 23.1,
+       "ring_mcp": -7.1,
+       "ring_pip": 23.1
+      },
+      "engaged": {
+       "index_mcp": 9.1,
+       "index_pip": 38.0,
+       "middle_mcp": -7.3,
+       "middle_pip": 38.0,
+       "ring_mcp": -11.7,
+       "ring_pip": 38.0
+      },
+      "brace_worst": {
+       "index_mcp": 41.7,
+       "index_pip": 69.7,
+       "middle_mcp": -44.0,
+       "middle_pip": 89.3,
+       "ring_mcp": -40.8,
+       "ring_pip": 69.3
+      }
      },
-     "cmc_flex": {
-      "moment_Nm": 0.109,
-      "taken_by": "tendon",
-      "tendon_cap_Nm": 0.53
+     "torque_limit_frac_of_stall": {
+      "hold": {
+       "index_mcp": 0.048,
+       "index_pip": 0.121,
+       "middle_mcp": 0.018,
+       "middle_pip": 0.121,
+       "ring_mcp": 0.037,
+       "ring_pip": 0.121
+      },
+      "engaged": {
+       "index_mcp": 0.048,
+       "index_pip": 0.199,
+       "middle_mcp": 0.038,
+       "middle_pip": 0.199,
+       "ring_mcp": 0.061,
+       "ring_pip": 0.199
+      },
+      "brace_worst": {
+       "index_mcp": 0.218,
+       "index_pip": 0.364,
+       "middle_mcp": 0.23,
+       "middle_pip": 0.467,
+       "ring_mcp": 0.213,
+       "ring_pip": 0.362
+      }
      }
     },
-    "limit": "each CMC moment from the yoke load is taken by the end stop the thumb rests on, or is <= 1/1.5 of the CMC loop's torque limit",
-    "detail": "thumb at rest (-10, -20, -5, 80): both CMC joints on their lower stops"
+    "limit": "running torque limit <= the EEPROM cap 0.5 of stall",
+    "detail": "each loop servo is driven 20 deg of capstan past the contact with this running torque limit (motion/grip.servo_commands): it sits in the limit and presses with it"
    },
    {
     "name": "grip/min_friction_for_grip",
-    "status": "PASS",
-    "value": 0.45,
-    "limit": "<= 0.5 (lowest pad-on-bumper friction coefficient at which the grip still meets the 1.5 torque margin; silicone on TPU is usually 0.6-1.0 - not measured here)",
-    "detail": ""
+    "status": "WARN",
+    "value": 0.55,
+    "limit": "<= 0.5 (lowest friction coefficient at which the worst touch can still be held within the torque limit; silicone or PA12 on the TPU bumper, usually 0.5-1.0 - not measured here)",
+    "detail": "worst touch: ['swipe', 29.0, 66.5, 29.0, 46.5]; with the loads x1.4 - measure the pad / shell friction on the real bumper before relying on the top-right corner"
    }
   ],
   "workcell": [

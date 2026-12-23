@@ -297,6 +297,9 @@ class LiveHold:
         self._pres = (np.zeros(4), np.zeros(4), 0.0, 1.0)     # presentation move: from, to, t0, T
         self.braces: List[Tuple[float, float]] = []
         self.engaged = False                          # the other hand is working on the phone
+        # grip squeeze (motion/grip): HOLD, ENGAGED while the other hand works, a BRACE solved for each touch
+        self.grip_ctl = None
+        self.squeeze_log: List[dict] = []
         self.x, self.v = 0.0, 0.0                     # tap dip along -normal (mm) and its rate
         self.xy, self.vxy = np.zeros(2), np.zeros(2)  # in-plane displacement (u, v) under a pull (mm)
         self.q4 = np.zeros(4)
@@ -355,11 +358,28 @@ class LiveHold:
         return sway, reo, trem
 
     # ---------------------------------------------------------------- online interface
-    def brace(self, t0: float, t1: float) -> None:
+    def brace(self, t0: float, t1: float, load: Optional[tuple] = None) -> None:
         """The other hand is about to touch the phone between t0 and t1: stiffen (sway down) from
-        brace_lead_s before until 0.15 s after, as people do."""
+        brace_lead_s before until 0.15 s after, as people do - and grip harder for this touch (load: where it
+        lands and which way it drags), from the same moment (motion/grip.GripController.for_touch: the squeeze
+        torques that hold the phone against this touch; written to the finger servos as torque limits)."""
         self.braces.append((t0 - self.p.brace_lead_s, t1 + 0.15))
         self.braces = [b for b in self.braces if b[1] > self.t - 1.0]
+        if load is not None:
+            ctl = self._grip()
+            if ctl is not None:
+                sq = ctl.for_touch(load)
+                self.squeeze_log.append({"t0": round(t0 - self.p.brace_lead_s, 3), "t1": round(t1 + 0.15, 3),
+                                         "load": list(load), "use": round(sq.use, 3), "ok": sq.ok})
+
+    def _grip(self):
+        if self.grip_ctl is None:
+            from . import grip as GR
+            try:
+                self.grip_ctl = GR.GripController()
+            except (OSError, ValueError):             # no contact model yet (analysis.checks writes it)
+                self.grip_ctl = False
+        return self.grip_ctl or None
 
     def engage(self, on: bool) -> None:
         """The other hand starts / stops working on the screen (a tap, a swipe, the cable).  While it does, a

@@ -30,12 +30,18 @@ SPOOL = dict(r=HD.SPOOL_R, flange_r=6.5, hub_r=5.5, bottom=0.5, groove_w=1.3, fl
 # line anchors: each loop end runs through a Ø1.0 chord hole across the hub (axis along z, x = +-SPOOL_ANCHOR_X,
 # at height SPOOL_ANCHOR_Y above the spline bore) and is stopped by a knot on the hole's +z (dorsal) end.  Both
 # ends of each hole open on a flat spot face (|z| >= SPOOL_SPOT_Z: no knife edge where a hole breaks out of the
-# round hub; the knot seats on it).  Walls: >= 0.97 mm to the hub skin (at the spot face), 1.08 mm to the spline
-# bore's rim, 1.55 mm to the horn-screw hole (desk.analysis spool_walls)
+# round hub; the knot seats on it) at the bottom of a pocket SPOOL_POCKET tall under the lower flange.  The line
+# reaches the hole's -z end down a notch in the lower flange that stays on the pocket's side of the face
+# (z <= -SPOOL_SPOT_Z), so the hole's upper edge, where the line turns 90 deg into it, is backed by the hub and
+# the whole flange (>= 1.26 mm measured on the mesh, at the 0.3 mm 45 deg break on that edge).  Walls: >= 0.97 mm to the hub skin (at the spot
+# face), 1.08 mm to the spline bore's rim, 1.55 mm to the horn-screw hole, the bend edge's backing
+# (desk.analysis spool_walls)
 SPOOL_ANCHOR_X = 3.2
 SPOOL_SPOT_Z = 2.9             # wall from hole to skin at the spot face: sqrt(5.5^2 - 2.9^2) - (3.2 + 0.5) = 0.97 mm
 SPOOL_ANCHOR_Y = 5.3
 SPOOL_ANCHOR_R = 0.5
+SPOOL_POCKET = (3.8, 1.9)      # knot pocket: floor height (y) and inner wall (|x|); roof = the lower flange (y 6.3)
+SPOOL_EDGE_BREAK = 0.3         # 45 deg break on the hole's upper edge at its -z (line) end
 
 
 # ----------------------------------------------------------------------------- shapes in the palm frame
@@ -106,7 +112,8 @@ def yoke_seat() -> cq.Workplane:
     a = s.abd_offset
     wy = s.yoke_w + 1.0
     # +-(wy/2 + 4.3): past the flex-sweep cut's +-11.5 mm (with only +-3.5 the shells kept 0.75 mm knuckle fins
-    # between the two)
+    # between the two).  The sweep cut itself is a union of boxes at 12 deg steps (cad/palm.flex_sweep): its
+    # teeth still leave a few thin bits in the PETG shells (0.44-0.69 mm, docs/DESK.md) - none carries load
     return place(box(-(a + 7.0) - 3.0, jm.R + 1.0, -(wy / 2 + 4.3), wy / 2 + 4.3, -BIG, BIG), HD.finger_frame())
 
 
@@ -193,14 +200,19 @@ def index_yoke() -> cq.Workplane:
 def spool() -> cq.Workplane:
     """Tendon spool on the SCS0009 output spline (servo frame: y up from the case top).  One groove of radius
     SPOOL_R at y = SPOOL_STACK; the loop wraps 1.5 turns.  Each of its two ends leaves the groove down through
-    a radial notch in the lower flange on the -z side, enters a Ø1.0 chord hole through the hub there (axis along
+    a notch in the lower flange on the -z side, enters a Ø1.0 chord hole through the hub there (axis along
     z, x = +-SPOOL_ANCHOR_X, above the spline bore) and comes out on the +z (dorsal) side, where a stopper knot
-    (double overhand, ~2.5 mm: it cannot pull through the 1 mm hole) holds it.  Pre-tension: set the joint and
-    the servo to their calibration angles (the palm splits through the spool, so with the dorsal cover off both
-    knot ends face up), knot one end, pull the other taut with pliers and knot it against the hub; leave 30 mm
-    tails.  Re-tension (UHMWPE creeps over its first ~10 h): untie the second knot, pull, knot again.  No screws
-    or crimps in the spool: the hub (Ø11) has 2.3 mm between the bore and the flange, too little for a screw
-    clamp with sound walls.  The bore (4.6 mm, under the spline) is pressed onto the servo's spline with the
+    (two overhands stacked, set with a drop of thin CA, 1.6-1.9 mm: it cannot pull through the 1 mm hole) holds
+    it in a pocket 2.55 mm tall (floor 1.5 mm, roof 1.05 mm from the hole axis) and open to the outside; the knot
+    stays inside the flange radius.  Rigging (desk/DESK.md): both ends are threaded on the bench, before the
+    servo goes into the palm (the -z ends are not reachable once it is in); then, with the joint and the servo at
+    their calibration angles and the dorsal cover off (the palm splits through the spool, both knot ends face
+    up), the first end is knotted and the second pulled taut with pliers and knotted against the spot face with
+    an awl in the knot (the bead-stringer's way: the knot lands where the awl holds it); tails cut to 1 mm.  The
+    line is pre-stretched before it is cut (2 kg for 24 h) to take out most of its creep; a loop that later goes
+    slack is re-rigged with new line (both ends sit on one spool, so no servo angle can take up its slack).  No
+    screws or crimps in the spool: the hub (Ø11) has 2.3 mm between the bore and the flange, too little for a
+    screw clamp with sound walls.  The bore (4.6 mm, under the spline) is pressed onto the servo's spline with the
     spool warmed to 130-140 C in an oven (below PA12's ~178 C melting point; the steel spline forms its own
     teeth), and an M2 x 8 pan screw into the servo shaft holds it on axially (head pocket Ø4.4)."""
     s = SPOOL
@@ -214,15 +226,30 @@ def spool() -> cq.Workplane:
     sp = sp.cut(cyl_y(2.3, y0 - 1, y0 + 3.5))                         # spline bore, pressed on hot (forms the teeth)
     sp = sp.cut(cyl_y(1.15, y0 - 1, yf1 + 1))                         # M2 horn screw
     sp = sp.cut(cyl_y(2.2, yf1 - 1.6, yf1 + 1))                       # screw head (M2 pan, Ø3.8-4.0, + clearance)
+    py, px = SPOOL_POCKET
     for sx in (SPOOL_ANCHOR_X, -SPOOL_ANCHOR_X):
+        sg = 1.0 if sx > 0 else -1.0
         sp = sp.cut(cyl_z(SPOOL_ANCHOR_R, -10, 10, x=sx, y=SPOOL_ANCHOR_Y))   # chord hole for the line end
-        for z0, z1 in ((SPOOL_SPOT_Z, 10.0), (-10.0, -SPOOL_SPOT_Z)):         # spot faces at both ends, up to
-            sp = sp.cut(box(sx - 1.0 if sx > 0 else sx - 1.4, sx + 1.4 if sx > 0 else sx + 1.0, SPOOL_ANCHOR_Y - 1.0, yf0, z0, z1))   # the flange (no sliver)
-        # radial notch through the lower flange right above the hole's -z end on its spot face (radial sides: no
-        # thin slivers); the line drops from the groove (r 4.5) through it into the hole (entry at r 4.32)
-        ang = math.degrees(math.atan2(-SPOOL_SPOT_Z, sx))
-        notch = box(3.9, s["flange_r"] + 1.0, yf0 - 0.05, yf0 + s["flange_t"] + 0.01, -0.55, 0.55)
-        sp = sp.cut(notch.rotate((0, 0, 0), (0, 1, 0), -ang))
+        for z0, z1 in ((SPOOL_SPOT_Z, 10.0), (-10.0, -SPOOL_SPOT_Z)):         # spot faces / knot pockets at both
+            xa, xb = sorted((sg * px, sg * (s["hub_r"] + 0.5)))               # ends, out through the skin (no
+            sp = sp.cut(box(xa, xb, py, yf0, z0, z1))                         # rib) and up to the flange
+        # notch through the lower flange over the -z pocket, on the pocket's side of the face only: the line drops
+        # from the groove through it and turns into the hole under the flange's full thickness.  Radial sides
+        # (they meet the flange rim square: no feathered strip), aimed 0.6 mm past the face, clipped at the face
+        ang = math.degrees(math.atan2(-(SPOOL_SPOT_Z + 0.6), sx))
+        notch = box(3.9, s["flange_r"] + 1.0, yf0 - 0.05, yf0 + s["flange_t"] + 0.01, -0.6, 0.6)
+        notch = notch.rotate((0, 0, 0), (0, 1, 0), -ang).intersect(
+            box(-10, 10, yf0 - 0.1, yf0 + s["flange_t"] + 0.1, -10, -SPOOL_SPOT_Z))
+        sp = sp.cut(notch)
+        # 45 deg break on the hole's upper edge at the -z face, where the line bends into the hole: everything on
+        # the face side of a 45 deg plane through the edge, above the hole axis, across the hole's width (down to
+        # the axis, so no sliver is left between the round hole and the flat break)
+        e, R, Y, zf = SPOOL_EDGE_BREAK, SPOOL_ANCHOR_R, SPOOL_ANCHOR_Y, -SPOOL_SPOT_Z
+        yt = Y + R
+        tri = (cq.Workplane("YZ", origin=(sx - R, 0, 0))
+               .polyline([(Y, zf + e + R), (yt + e + 0.1, zf - 0.1), (Y, zf - 0.1)]).close()
+               .extrude(2 * R))
+        sp = sp.cut(tri)
     return sp
 
 

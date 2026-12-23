@@ -7,19 +7,19 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 118186.8,
+  "volume_mm3": 116253.8,
   "bbox_mm": [
    91.7,
    92.0,
    44.0
   ],
-  "mass_g_est": 75.0,
+  "mass_g_est": 73.8,
   "settings": "0.2 mm, 4 walls, 30% gyroid",
   "orient": "flange down",
   "files": {
    "common": "stl/desk_base_foot.stl"
   },
-  "build_s": 0.3
+  "build_s": 0.5
  },
  "desk_shoulder": {
   "material": "PETG",
@@ -41,7 +41,7 @@
   "files": {
    "common": "stl/desk_shoulder.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.3
  },
  "desk_shoulder_lid": {
   "material": "PETG",
@@ -85,7 +85,7 @@
   "files": {
    "common": "stl/desk_upper_arm.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.3
  },
  "desk_upper_arm_lid": {
   "material": "PETG",
@@ -107,7 +107,7 @@
   "files": {
    "common": "stl/desk_upper_arm_lid.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_forearm": {
   "material": "PETG",
@@ -129,7 +129,7 @@
   "files": {
    "common": "stl/desk_forearm.stl"
   },
-  "build_s": 0.2
+  "build_s": 0.3
  },
  "desk_forearm_lid": {
   "material": "PETG",
@@ -173,7 +173,7 @@
   "files": {
    "common": "stl/desk_wrist.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_wrist_lid": {
   "material": "PETG",
@@ -239,7 +239,7 @@
   "files": {
    "common": "stl/desk_clamp_rail.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_clamp_jaw": {
   "material": "PETG",
@@ -305,7 +305,7 @@
   "files": {
    "common": "stl/desk_palm_dorsal.stl"
   },
-  "build_s": 0.6
+  "build_s": 0.8
  },
  "desk_palm_palmar": {
   "material": "PETG",
@@ -327,7 +327,7 @@
   "files": {
    "common": "stl/desk_palm_palmar.stl"
   },
-  "build_s": 0.9
+  "build_s": 1.2
  },
  "desk_index_yoke": {
   "material": "PA12-CF",
@@ -349,7 +349,7 @@
   "files": {
    "common": "stl/desk_index_yoke.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_index_proximal": {
   "material": "PETG",
@@ -371,7 +371,7 @@
   "files": {
    "common": "stl/desk_index_proximal.stl"
   },
-  "build_s": 0.4
+  "build_s": 0.5
  },
  "desk_index_middle": {
   "material": "PETG",
@@ -415,7 +415,7 @@
   "files": {
    "common": "stl/desk_index_distal.stl"
   },
-  "build_s": 0.3
+  "build_s": 0.4
  },
  "desk_index_pad": {
   "material": "SILICONE-MAG",
@@ -459,7 +459,7 @@
   "files": {
    "common": "stl/desk_index_nail.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_index_pad_mold": {
   "material": "PLA",
@@ -481,7 +481,7 @@
   "files": {
    "common": "stl/desk_index_pad_mold.stl"
   },
-  "build_s": 0.8
+  "build_s": 0.9
  },
  "desk_thumb": {
   "material": "PETG",
@@ -503,7 +503,7 @@
   "files": {
    "common": "stl/desk_thumb.stl"
   },
-  "build_s": 0.4
+  "build_s": 0.7
  },
  "desk_thumb_distal": {
   "material": "PETG",
@@ -547,7 +547,7 @@
   "files": {
    "common": "stl/desk_thumb_pad.stl"
   },
-  "build_s": 0.6
+  "build_s": 0.7
  },
  "desk_thumb_nail": {
   "material": "PLA",
@@ -569,7 +569,7 @@
   "files": {
    "common": "stl/desk_thumb_nail.stl"
   },
-  "build_s": 0.0
+  "build_s": 0.1
  },
  "desk_thumb_pad_mold": {
   "material": "PLA",
@@ -591,7 +591,7 @@
   "files": {
    "common": "stl/desk_thumb_pad_mold.stl"
   },
-  "build_s": 0.7
+  "build_s": 0.8
  },
  "desk_spool": {
   "material": "PA12-CF",
@@ -601,7 +601,7 @@
   "solids": 1,
   "valid": true,
   "watertight": true,
-  "volume_mm3": 754.8,
+  "volume_mm3": 741.4,
   "bbox_mm": [
    13.0,
    9.1,
@@ -609,7 +609,7 @@
   ],
   "mass_g_est": 0.9,
   "settings": "0.08 mm, 100%",
-  "orient": "flange down (support under the upper flange, which overhangs the groove core by 2.25 mm); warm to 130-140 C in an oven (PA12 melts at ~178 C) and press onto the servo spline (forms the teeth)",
+  "orient": "SLS/MJF PA12 if you can (no support). FDM: hub down, with support under both flanges (the lower overhangs the hub by 1.0 mm, the upper the groove core by 2.25 mm), which sits in the 1.3 mm groove the line runs in - sand the groove floor smooth; warm to 130-140 C in an oven (PA12 melts at ~178 C) and press onto the servo spline (forms the teeth)",
   "files": {
    "common": "stl/desk_spool.stl"
   },
@@ -657,7 +657,7 @@
   "files": {
    "common": "stl/desk_riser.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_dock": {
   "material": "PETG",
@@ -723,7 +723,7 @@
   "files": {
    "common": "stl/desk_mast_base.stl"
   },
-  "build_s": 0.1
+  "build_s": 0.2
  },
  "desk_mast_head": {
   "material": "PETG",

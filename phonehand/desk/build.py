@@ -65,7 +65,7 @@ PRINT = {
     "desk_thumb_nail": ("PLA", 1, "operator hand", "0.08 mm, 100%", "flat face down"),
     "desk_thumb_pad_mold": ("PLA", 1, "tooling", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
     "desk_wrist_hub": ("PA12-CF", 1, "operator hand", "0.12 mm, 4 walls, 100%", "flat, counterbores up"),
-    "desk_spool": ("PA12-CF", 2, "operator hand", "0.08 mm, 100%", "flange down (support under the upper flange, which overhangs the groove core by 2.25 mm); warm to 130-140 C in an oven (PA12 melts at ~178 C) and press onto the servo spline (forms the teeth)"),
+    "desk_spool": ("PA12-CF", 2, "operator hand", "0.08 mm, 100%", "SLS/MJF PA12 if you can (no support). FDM: hub down, with support under both flanges (the lower overhangs the hub by 1.0 mm, the upper the groove core by 2.25 mm), which sits in the 1.3 mm groove the line runs in - sand the groove floor smooth; warm to 130-140 C in an oven (PA12 melts at ~178 C) and press onto the servo spline (forms the teeth)"),
     "desk_riser": ("PETG", 1, "operator arm", "0.2 mm, 4 walls, 30% gyroid", "flat"),
     "desk_dock": ("PETG", 1, "desk", "0.2 mm, 3 walls, 25%", "base down"),
     "desk_sleeve": ("TPU-95A", 1, "cable head", "0.12 mm, 100%", "standing on the tube end (flag upright), no supports"),
@@ -77,9 +77,9 @@ FILL = 0.5
 # purchased parts: (item, spec, qty, unit mass / note, supplier hint)
 PURCHASED = [
     ("Bus servo", "Feetech STS3215 12 V (30 kg.cm), with 25T horn and screws", 10, "55 g", "Feetech / LeRobot SO-101 kits"),
-    ("Mini servo", "Feetech SCS0009 (index finger: MCP loop, PIP loop), 6 V; the spool is held on its spline by an M2 x 8 pan screw (check the shaft's tapped depth; M2 x 7 if it is under 4 mm)", 2, "13 g", "Feetech"),
+    ("Mini servo", "Feetech SCS0009 (index finger: MCP loop, PIP loop), 6 V; the spool is held on its spline by an M2 x 8 pan screw (check the shaft's tapped depth; M2 x 6 if it is under 4 mm)", 2, "13 g", "Feetech"),
     ("Buck converter", "6.0 V 2 A (SCS0009 from the 12 V supply), with a bus power-injection splice", 1, "", "docs/WIRING.md"),
-    ("Tendon", "UHMWPE braided line 0.50 mm (PE #4)", 1, "1 m", "two closed loops, ~0.2 m each"),
+    ("Tendon", "UHMWPE braided line 0.50 mm (PE #4)", 1, "1 m", "two loops, ~0.2 m each, plus spare for re-rigging; pre-stretch it (2 kg, 24 h) before cutting"),
     ("Crimp sleeve", "copper crimp stop for 0.5 mm line, OD <= 2.0 x 2.5 mm", 8, "", "loop anchors in the phalanges 2, DIP coupling cables 4, spares 2 (the loop ends are knotted through the spools' chord holes)"),
     ("Dowel pin", "ISO 2338 3m6, cut to length: MCP x 1, PIP x 1, DIP x 1, yoke hinge x 2, thumb CMC x 1, thumb IP x 1", 7, "", ""),
     ("Lock dowel", "1.5 mm x 6 steel (thumb CMC x 2, thumb IP x 2)", 4, "", ""),
@@ -224,7 +224,7 @@ def arm_items(which: str, q: Sequence[float], B: np.ndarray, with_payload: bool 
     W, G, DK = D.WHITE, D.GREY, D.DARK
     sv = (0.10, 0.10, 0.12)
     it = [Item(part_mesh("desk_base_foot"), B, W, "base_foot", which),
-          Item(servo_mesh(), B @ K.tr(0, 0, A.foot_top - D.HORN_FACE - D.SH / 2) @ K.rotx(math.pi / 2), sv, "servo_J1", which),
+          Item(servo_mesh(), B @ K.tr(0, 0, A.foot_top + D.J1_HORN_IN - D.HORN_FACE - D.SH / 2) @ K.rotx(math.pi / 2), sv, "servo_J1", which),
           Item(part_mesh("desk_shoulder"), F[0], W, "shoulder", which),
           Item(part_mesh("desk_shoulder_lid"), F[0], W, "shoulder_lid", which)]
     zt = A.foot_top + A.turntable_t

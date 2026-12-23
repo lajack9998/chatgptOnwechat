@@ -189,10 +189,11 @@ class SimRightArm:
         if self.hold is not None:
             self.hold.engage(on)
 
-    def brace(self, t0: float, t1: float) -> None:
-        """Tell the holding hand that this hand will touch the screen between t0 and t1 (absolute time)."""
+    def brace(self, t0: float, t1: float, load: Optional[tuple] = None) -> None:
+        """Tell the holding hand that this hand will touch the screen between t0 and t1 (absolute time), and
+        where / which way (load: ("tap", u, v) or ("swipe", u0, v0, u1, v1)) so it can grip for it."""
         if self.hold is not None:
-            self.hold.brace(t0, t1)
+            self.hold.brace(t0, t1, load)
 
     def true_phone_world(self) -> np.ndarray:
         T = self.true_scene.phone_world()

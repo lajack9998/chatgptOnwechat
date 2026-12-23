@@ -278,8 +278,11 @@ def screw_sites_palm() -> List[Tuple[str, np.ndarray, np.ndarray]]:
 def spool_walls() -> dict:
     """Walls round the spool's line-anchor chord holes (desk/hand_cad.spool), from the design dimensions: hole to
     hub skin at the spot face (the thinnest place: the skin curves away from the hole there), hole to the rim of
-    the spline bore, hole to the horn-screw hole.  Each must be >= 0.8 mm (FDM PA12-CF at 0.08 mm layers)."""
+    the spline bore, hole to the horn-screw hole.  Each must be >= 0.8 mm (FDM PA12-CF at 0.08 mm layers).  On the
+    spool's mesh: the material over each hole's -z end, where the line turns into it (rays up from inside the
+    hole, across its width, over the first 1.2 mm), and the knot pocket's room round the hole axis."""
     import math as _m
+    import trimesh as _tm
     from . import hand_cad as HC
     s = HC.SPOOL
     x, y, r = HC.SPOOL_ANCHOR_X, HC.SPOOL_ANCHOR_Y, HC.SPOOL_ANCHOR_R
@@ -288,7 +291,23 @@ def spool_walls() -> dict:
     bore = _m.hypot(x - 2.3, y - bore_top) - r
     horn = x - r - 1.15
     w = {"to_skin_mm": round(skin, 2), "to_spline_bore_mm": round(bore, 2), "to_horn_screw_mm": round(horn, 2)}
-    w["ok"] = bool(min(skin, bore, horn) >= 0.8)
+    m = Bd.part_mesh("desk_spool")
+    back = []
+    ts = np.arange(0.0, 3.0, 0.01)
+    for sx in (x, -x):
+        for dx in (-0.3, 0.0, 0.3):
+            for z in np.arange(-HC.SPOOL_SPOT_Z + 0.02, -HC.SPOOL_SPOT_Z + 1.2, 0.1):
+                pts = np.column_stack([np.full_like(ts, sx + dx), y + ts, np.full_like(ts, z)])
+                inside = m.contains(pts)
+                if inside.any():                              # first solid run straight above the hole
+                    i0 = int(np.argmax(inside))
+                    run = np.argmin(inside[i0:]) if not inside[i0:].all() else len(ts) - i0
+                    back.append(float(run * 0.01))
+    w["bend_backing_mm"] = round(min(back), 2) if back else None
+    yf0 = HC.HD.SPOOL_STACK - s["groove_w"] / 2 - s["flange_t"]
+    w["knot_room_mm"] = {"down": round(y - HC.SPOOL_POCKET[0], 2), "up": round(yf0 - y, 2),
+                         "inward": round(x - HC.SPOOL_POCKET[1], 2)}
+    w["ok"] = bool(min(skin, bore, horn) >= 0.8 and back and min(back) >= 0.8)
     return w
 
 

@@ -76,7 +76,7 @@
   "com_flange_mm": [
    53.7,
    12.2,
-   -12.7
+   -12.8
   ],
   "tap_point_flange_mm": [
    174.0,
@@ -129,6 +129,12 @@
    "to_skin_mm": 0.97,
    "to_spline_bore_mm": 1.08,
    "to_horn_screw_mm": 1.55,
+   "bend_backing_mm": 1.26,
+   "knot_room_mm": {
+    "down": 1.5,
+    "up": 1.05,
+    "inward": 1.3
+   },
    "ok": true
   }
  },
@@ -137,7 +143,7 @@
   "unreachable": [],
   "tilt_max_deg": 0.0,
   "tilt_mean_deg": 0.0,
-  "torque_max_Nm": 0.611,
+  "torque_max_Nm": 0.61,
   "collisions": []
  },
  "holder_envelope": {

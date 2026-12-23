@@ -125,7 +125,7 @@ def base_foot() -> cq.Workplane:
     ped = cyl_z(38.0, 0, top).edges(">Z").fillet(6.0)
     flange = cyl_z(46.0, 0, 5.0).edges(">Z").fillet(2.0)
     f = ped.union(flange)
-    z_case_top = A.foot_top - D.HORN_FACE
+    z_case_top = A.foot_top + D.J1_HORN_IN - D.HORN_FACE      # horn face 1 mm into the turntable recess
     cx = -D.SHAFT_OFF
     f = f.cut(box(cx - D.SL / 2 - CLR, cx + D.SL / 2 + CLR, -D.SW / 2 - CLR, D.SW / 2 + CLR, -1, z_case_top))
     f = f.cut(cyl_z(D.HORN_D / 2 + 1.5, z_case_top - 1, top + 1))
@@ -163,9 +163,9 @@ def shoulder() -> Dict[str, cq.Workplane]:
         x, y = D.HORN_PCD / 2 * math.cos(a), D.HORN_PCD / 2 * math.sin(a)
         # head seat 4.2 mm above the horn face (horn recessed 1 mm): an M2 x 8 then takes 3 mm of the horn and
         # ends 0.8 mm past the back of the 3 mm horn, 1.2 mm short of the servo case, as on the wrist hub
-        body = body.cut(cyl_z(M2_CLR / 2, z0 - 1, floor + 1, x=x, y=y)).cut(cyl_z(M2_HEAD / 2, z0 + 1.0 + 4.2, floor + 1, x=x, y=y))
+        body = body.cut(cyl_z(M2_CLR / 2, z0 - 1, floor + 1, x=x, y=y)).cut(cyl_z(M2_HEAD / 2, z0 + D.J1_HORN_IN + 4.2, floor + 1, x=x, y=y))
     body = body.cut(cyl_z(3.2, z0 - 1, floor + 1))
-    body = body.cut(cyl_z(D.HORN_D / 2 + 0.6, z0 - 1, z0 + 1.0))          # horn locating recess
+    body = body.cut(cyl_z(D.HORN_D / 2 + 0.6, z0 - 1, z0 + D.J1_HORN_IN))  # horn locating recess (the horn fills it)
     # lid screws (lid at the back of the tower)
     for zz in (floor + 5, zt + L + 3):
         for y in (-(D.LINK_HW - 2.5), D.LINK_HW - 2.5):
