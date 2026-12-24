@@ -86,15 +86,22 @@ static bool relax() {                              // torque off; true once both
 }
 static bool arm_() {                               // torque on, holding exactly where the arm is now
   // every time: a servo that lost power for a moment has forgotten the limit
-  if (!busRead(1) || !busRead(2)) { fault = "no answer from the arm servos"; return false; }
+  if (!busRead(1) || !busRead(2)) return false;
   for (uint8_t id : {1, 2}) busWrite(id, {48, TORQUE_LIMIT & 255, TORQUE_LIMIT >> 8});
   busSend(sync_goal(pos1, pos2));
   delay(2);
   for (uint8_t id : {1, 2}) busWrite(id, {40, 1});
   return armed = true;
 }
+static void keep() { rtcKey = permit.key; rtcCheck = ~permit.key; }
 // let go because of a problem; the reason to report: a servo that keeps its torque is the worse news
-static const char *letGo(const char *why) { return relax() ? why : "servos did not let go"; }
+// Then no program goes on either: nothing may switch the torque on again while somebody cuts the power.
+static const char *letGo(const char *why) {
+  if (relax()) return why;
+  permit.stop();
+  keep();
+  return "servos did not let go";
+}
 static void chargeTick() {
   charging = guard_.update(tempC, millis());
   digitalWrite(PIN_CHARGE, charging);
@@ -175,7 +182,7 @@ template <class F> static void start(const JsonDocument &ask, F make) {     // p
   }
   if (busy) return fail(409, "busy");
   fault = "";
-  if (!arm_()) return fail(503, fault);
+  if (!arm_()) { fault = letGo("no answer from the arm servos"); return fail(503, fault); }
   if (!busRead(1) || !busRead(2)) { fault = letGo("servo bus lost"); return fail(503, fault); }
   if (!posture_ok(from_steps(pos1, pos2, cal), cal)) {
     return fail(409, letGo("arm folded or bent the wrong way"));
@@ -266,7 +273,6 @@ static void hPark() {
   if (!auth() || !body(d)) return;
   start(d, [&](Pt c, std::vector<Step> &o) { return plan_move(c, {PARK_X, PARK_Y}, cal, o); });
 }
-static void keep() { rtcKey = permit.key; rtcCheck = ~permit.key; }
 static void hStop() {                              // pen up first, then let the arm go limp; the coil goes off too
   if (!auth()) return;
   Lock l;

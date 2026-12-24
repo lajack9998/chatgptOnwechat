@@ -418,6 +418,28 @@ def test_stop_that_did_not_reach_the_servos_is_not_reported_as_done(robot):
         h.tap_native(500, 900)
 
 
+def test_program_ends_when_a_servo_keeps_its_torque(robot):
+    dev, s, _ = robot
+    h = LiteHands(dev, s)
+    h.park()
+    n, tick, pose = len(dev.touches), dev._tick, (dev.motor.copy(), dev.out.copy())
+
+    def blocked(goal, down):
+        tick(goal, down)
+        dev.motor, dev.out = pose[0].copy(), pose[1].copy()
+    dev._tick, dev.stuck = blocked, True
+    try:
+        with pytest.raises(Stopped, match="直接断电"):
+            h.tap_native(500, 900)
+    finally:
+        dev._tick, dev.stuck = tick, False
+    for _ in range(2):
+        with pytest.raises(Stopped):                                   # answering again does not start the arm
+            h.tap_native(500, 900)
+    assert len(dev.touches) == n
+    LiteHands(dev, s).park()
+
+
 def test_replaced_setup_cannot_overwrite_the_calibration(robot):
     dev, s, _ = robot
     a, b = LiteHands(dev, s), LiteHands(dev, s)

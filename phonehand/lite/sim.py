@@ -211,6 +211,9 @@ class VirtualDevice:
             lag = lag + 1 if np.abs(goal - self.motor).max() > 15 else 0
             if lag > 15:
                 self.fault = "arm blocked, released"
+                if self.stuck:
+                    self.permit.stop()
+                    self.fault = "servos did not let go"
                 break
         for _ in range(8):
             self._tick(None if self.fault else goal, False)

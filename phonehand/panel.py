@@ -53,10 +53,10 @@ class Robot:
     def ensure_world(self):
         with self.world_lock:                    # the start-up thread and a first task must not build two
             if self.world is None and self.make_world is not None:
+                n = self.stops                   # read first: a stop from here on is seen below
                 if self.stop:                    # stopped while this task waited for the start-up thread
                     raise RuntimeError("连接前按了停止，手臂没有动")
                 self.say("正在连接低成本版机器人……")
-                n = self.stops
                 w = self.make_world()
                 if self.stops != n:
                     raise RuntimeError("连接时按了停止，手臂没有动")

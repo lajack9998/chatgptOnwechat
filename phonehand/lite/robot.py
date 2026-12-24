@@ -27,6 +27,9 @@ STATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NX, NY = P.PHONE.px
 
 
+HOLDS = "servos did not let go"
+
+
 class DeviceError(RuntimeError):
     why = ""                            # the board's own words, if it answered
 
@@ -183,6 +186,8 @@ class LiteHands:
         d = dict(d or {}, id=self._id, boot=boot, key=self._key)
         r = self._patient(path, d)
         if "error" in r:
+            if r["why"] == HOLDS:                           # somebody is told to cut the power: no further movement
+                raise Stopped(r["error"])
             return r["error"]
         self.dev.sleep(r.get("ms", 0) / 1000.0 + 0.05)
         t0 = self.dev.now()
@@ -191,7 +196,7 @@ class LiteHands:
             if "error" in st:
                 raise ContactLost(self._lost(path, st["error"]))
             if st["key"] != self._key:
-                raise Stopped(self._lost(path, WHY["stopped"]))
+                raise Stopped(self._lost(path, WHY[HOLDS if st.get("fault") == HOLDS else "stopped"]))
             if st["boot"] != boot:
                 raise ContactLost(self._lost(path, WHY["board restarted"]))
             if not st["busy"]:
@@ -226,7 +231,7 @@ class LiteHands:
                 if e.why in ("board restarted", "stopped"):
                     # refused at the first try: certainly not done.  Later: an earlier try may have been
                     raise (Stopped if e.why == "stopped" else ContactLost)(self._lost(path, WHY[e.why]) if n else WHY[e.why]) from None
-                return {"error": str(e)}
+                return {"error": str(e), "why": e.why}
 
     def _mm(self, u: float, v: float) -> np.ndarray:
         w, h = P.PHONE.screen
