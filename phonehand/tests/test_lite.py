@@ -32,13 +32,13 @@ def test_firmware_constants_match_params():
     assert (num("PARK_X"), num("PARK_Y")) == L.PARK
     assert (num("SPEED_DPS"), num("SWIPE_DPS")) == (L.SPEED_DPS, L.SWIPE_DPS)
     assert (num("T_OFF_C"), num("T_ON_C")) == (L.T_OFF_C, L.T_ON_C)
-    assert num("HOST_LOST_MS") == L.HOST_LOST_S * 1000
+    assert (num("LEASE_MIN"), num("CHARGE_MAX_MIN"), num("TORQUE_LIMIT")) == (L.LEASE_MIN, L.CHARGE_MAX_MIN, L.TORQUE_LIMIT)
     assert (num("Q1_MID"), num("Q2_MID")) == (K.Q1_MID, K.Q2_MID)
     assert (num("sx"), num("sy")) == (L.SX, L.SY)
 
 
 def test_kinematics_cover_every_supported_screen():
-    c = K.Cal(1, -1, 2100, 1990, 106.4, 89.7)
+    c = K.Cal(-1, 1, 2100, 1990, 106.4, 89.7)
     w, h = L.PHONE_W[1] / 2, L.PHONE_L[1]
     for x in np.arange(-w, w + 1, 5):
         for y in np.arange(1, h, 6):
@@ -83,15 +83,29 @@ def test_servo_packets_match_the_reference_implementation():
 
 
 def test_charger_guard():
+    m = 60000
     g = FW.Guard()
     assert g.step(None, 25)[0] is False                                # off after power-up
     assert g.step(True, 25)[0]
-    assert not g.step(None, float("nan"))[0]                           # sensor broken or unplugged
-    assert not g.step(None, 42.5)[0] and not g.step(None, 39)[0]       # hot, and it stays off until cooled
-    assert g.step(None, 36.5)[0]
-    assert not g.step(None, 30, 600001)[0] and not g.step(None, 30, 0)[0]     # computer gone: not on again by itself
+    assert not g.step(None, 42.5, 1 * m)[0] and not g.step(None, 39, 2 * m)[0]     # hot: off until cooled
+    assert g.step(None, 36.5, 3 * m)[0]
+    assert g.step(None, float("nan"), 4 * m) == (False, "temperature sensor fault")
+    assert not g.step(None, 25, 5 * m)[0]                              # sensor back: not on again by itself
+    assert not g.step(True, 45, 6 * m)[0] and not g.step(None, 30, 7 * m)[0]       # a refused request is forgotten
+    assert g.step(True, 25, 10 * m)[0] and g.step(None, 25, 39 * m)[0]
+    assert g.step(None, 25, 41 * m) == (False, "time is up")           # nobody renewed it
+    g = FW.Guard()
+    on = [t for t in range(0, 500, 10) if g.step(True if t <= 350 else None, 25, t * m, 360)[0]]
+    assert on[-1] == L.CHARGE_MAX_MIN                                  # renewed all the time, still ends
     assert abs(FW.ntc_c(0.5) - 25) < 0.01 and abs(FW.ntc_c(5.33 / 15.33) - 40) < 0.5
     assert math.isnan(FW.ntc_c(0.0)) and math.isnan(FW.ntc_c(1.0))
+
+
+def test_arm_bent_the_wrong_way_is_refused():
+    c = K.Cal()
+    assert FW.posture_ok(230, -100, c) and FW.posture_ok(*K.ik(*L.PARK), c) and FW.posture_ok(*K.ik(-44, 178), c)
+    for q in ((230, 40), (230, -5), (230, -170), (230, 0), (230, 178)):
+        assert not FW.posture_ok(*q, c), q
 
 
 def test_press_force_is_a_fingers():
@@ -106,7 +120,18 @@ def test_parts_and_collision_report():
     assert len(parts) == 12 and all(p["valid"] and p["watertight"] and p["solids"] == 1 for p in parts.values())
     assert all(max(p["bbox_mm"]) <= 220 for p in parts.values())       # fits common printers
     c = json.load(open(out + "collisions.json"))
-    assert c["poses"] >= 61 and c["unexpected"] == []
+    assert c["poses"] >= 138 and c["unexpected"] == []
+    assert max(c["mated_mm3"].values()) < 20                           # parts that touch by design do not run into each other
+
+
+def test_screws_and_lift_fit_the_real_servo():
+    from phonehand.lite import cad as C
+    assert L.BOSS_R + 1.0 < 11.0 and L.HORN_PCD == 14.0
+    into = 8.0 - C.SEAT                                                # M3 x 8 into the 2.5 mm horn, not into the case
+    assert L.HORN_T <= into < L.SV_LO
+    assert C.Z_SPLATE + 1.0 < L.Z_LINK1[0] and L.Z_LINK2[1] + 1.0 < C.Z_ECASE - 2.4     # discs clear the retainers
+    assert L.PEN_LOW_Z - 2 + L.PEN_L >= C.Z_GUIDE + 4                  # pen stays in its upper guide
+    assert L.SPRING_UP > 12 * 0.4 + 1                                  # spring not coil-bound with the pen lifted
 
 
 # ------------------------------------------------------------------ set-up on a virtual robot
@@ -116,6 +141,9 @@ def robot():
     dev = VirtualDevice(3, PHONES[1], 0.6)
     dev.tr.cal.z1 += 110                                               # servo horns set about 10 deg off
     dev.tr.cal.z2 -= 110
+    dev.tr.cal.s1 = 1                                                  # and one servo turning the other way
+    dev.motor = np.array([K.Q1_MID + 3.0, K.Q2_MID - 4.0]) + np.array([-9.7, -9.7])
+    dev.out = dev.motor.copy()
     s = calibrate_arm(dev, lambda m: None)
     r = add_phone(dev, s, "test", dev.body.t, say=lambda m: None)
     return dev, s, r
@@ -123,6 +151,7 @@ def robot():
 
 def test_setup_finds_arm_camera_and_screen(robot):
     dev, s, r = robot
+    assert (s.cal.s1, s.cal.s2) == (1, 1)
     assert abs(s.cal.z1 - dev.tr.cal.z1) < 8 and abs(s.cal.z2 - dev.tr.cal.z2) < 8
     assert np.abs(np.array(s.phone.screen) - dev.screen_corners()).max() < 0.6
     assert r["missed"] == 0 and max(r["check_mm"]) < 0.8
@@ -136,7 +165,7 @@ def test_blocked_arm_is_reported_and_no_tap_happens(robot):
     dev.block_at = dev.t
     try:
         rep = h.tap_native(300, 600)
-        assert not rep.ok and "blocked" in rep.note and len(dev.touches) == n
+        assert not rep.ok and "挡住" in rep.note and len(dev.touches) == n
     finally:
         dev.block_at = None
     h.parked = False
@@ -190,9 +219,107 @@ def test_habit_switches_the_coil_from_what_the_llm_read(robot):
     assert "不动" in w.charge_by_habit(_Says(80, False), t=1.0) and not dev.charging
     assert "开始充电" in w.charge_by_habit(_Says(30, False), t=2.0) and dev.charging
     assert "失败" in w.charge_by_habit(_Says(30, False), t=3.0)          # the phone still shows no bolt
-    assert "不动" in w.charge_by_habit(_Says(30, False), t=4.0)          # and it is not asked at every look
+    assert "1 小时后再试" in w.charge_by_habit(_Says(30, False), t=4.0) and not dev.charging    # still none: coil off
+    assert "没有反应" in w.charge_by_habit(_Says(30, False), t=3000.0) and not dev.charging
+    assert "开始充电" in w.charge_by_habit(_Says(30, False), t=5000.0) and dev.charging
     hb.unplug_at = 0.8
-    assert "停止充电" in w.charge_by_habit(_Says(90, True), t=5000.0) and not dev.charging
+    assert "停止充电" in w.charge_by_habit(_Says(90, True), t=9000.0) and not dev.charging
+
+
+def test_night_charging_comes_back_and_low_battery_is_not_ignored():
+    for seed in range(40):
+        hb = ChargingHabit(seed=seed)
+        first = hb.decide(0.0, 0.6, False, bedtime=True)
+        if first == "plug":
+            assert hb.decide(600.0, 0.65, False, bedtime=True) == "plug"       # the board stopped the charge
+        assert hb.decide(1200.0, 0.18, False, bedtime=True) == "plug"
+
+
+def test_dark_screen_with_a_lamp_reflection_is_not_awake():
+    from phonehand.lite.robot import awake
+    from phonehand.sim.phone_ui import Phone
+    img = np.full((1560, 720, 3), 8, np.uint8)
+    cv2.circle(img, (400, 500), 130, (255, 255, 255), -1)
+    assert not awake(img)
+    assert awake(Phone().render(0.5))
+    app = np.full((1560, 720, 3), 8, np.uint8)                          # dark theme: lines of text
+    for i in range(6):
+        cv2.putText(app, "settings and more", (40, 120 + 230 * i), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (220, 220, 220), 3)
+    assert awake(app)
+
+
+def test_pen_seen_far_off_after_the_corrections_does_not_touch(robot):
+    dev, s, _ = robot
+    h = LiteHands(dev, s)
+
+    class Off:                                                         # corrections do not help
+        def head(self, img):
+            return np.array([0.0, 0.0])
+    s2 = Setup(s.cal, Off(), s.phone, s.touch, s.head)
+    h.s, n = s2, len(dev.touches)
+    x, y = s.phone.at(.5, .1)
+    s2.eye.head = lambda img: s.command((x, y)) + np.array(s.head) + [3.0, 0.0]
+    rep = h._touch((x, y), 60)
+    assert not rep.ok and "重新标定" in rep.note and len(dev.touches) == n
+
+
+def test_home_with_three_buttons_taps_the_middle_one(robot):
+    dev, s, _ = robot
+    from phonehand.sim.phone_ui import NX, NY
+    n = len(dev.touches)
+    s.phone.nav = "buttons"
+    try:
+        assert LiteHands(dev, s).swipe(0, -70, 0, 0, T=0.25).ok
+    finally:
+        s.phone.nav = "gesture"
+    k, x, y, _ = dev.touches[n]
+    assert k == "down" and abs(x - NX / 2) < 20 and .96 < y / NY < .99
+
+
+def test_waiting_keeps_the_charge_going(monkeypatch):
+    from phonehand import api
+    n, now = [], [0.0]
+    monkeypatch.setattr(api.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(api.time, "sleep", lambda s: now.__setitem__(0, now[0] + s))
+    r = api.PhoneRobot.__new__(api.PhoneRobot)
+    r.world, r.hands = object(), type("H", (), {"keep_charging": lambda self: n.append(now[0])})()
+    r.wait(75)
+    assert now[0] == 75 * 60 and len(n) >= 8
+
+
+@pytest.mark.parametrize("notch,bars", [(0.56, (.07, .18)), (0.41, (.13, .07))])
+def test_notch_and_browser_bars(robot, notch, bars):
+    from phonehand.lite.sim import PhoneBody, VirtualDevice
+    dev0, s0, _ = robot
+    dev = VirtualDevice(3, PhoneBody("n", 75, 160, 9.5, notch=notch, bars=bars), 0.6)
+    dev.tr, dev.motor, dev.out, dev.cal = dev0.tr, dev0.motor.copy(), dev0.out.copy(), dev0.cal
+    dev._maps()
+    s = Setup(s0.cal, s0.eye)
+    r = add_phone(dev, s, "n", 9.5, say=lambda m: None)
+    assert dev.bar_hits == 0 and r["missed"] == 0 and max(r["check_mm"]) < 0.8
+    assert np.abs(np.array(s.phone.screen) - dev.screen_corners()).max() < 0.7
+
+
+def test_white_phone_on_dark_paper_is_not_taken_for_its_screen(robot):
+    from phonehand.lite.sim import PhoneBody, VirtualDevice
+    dev0, s0, _ = robot
+    dev = VirtualDevice(3, PhoneBody("w", 67, 138, 9, (4.5, 17, 17), frame=235), 0.6)
+    dev.tr, dev.motor, dev.out = dev0.tr, dev0.motor.copy(), dev0.out.copy()
+    dev._maps()
+    bg = dev._background()
+    T, b = dev._phone_T(), dev.body
+    q = (np.array([[-b.w / 2, 0, 1], [b.w / 2, 0, 1], [b.w / 2, b.ln, 1], [-b.w / 2, b.ln, 1]]) @ T.T)[:, :2]
+    m = np.zeros(bg.shape[:2], np.uint8)
+    cv2.fillPoly(m, [s0.eye.to_px(q, L.DECK_Z + b.t).astype(np.int32)], 1)
+    dev._static["bg"] = np.where(m[..., None] > 0, bg, (bg * 0.45).astype(np.uint8))
+    dev.cal = dev0.cal
+    dev.post("/park")
+    img = dev.frame()
+    prof = V.PhoneProfile("w", b.t)
+    prof.screen = V.find_screen(img, s0.eye, prof.z)
+    assert prof.size[0] > 64                                           # the outline
+    with pytest.raises(RuntimeError, match="浅色边框"):
+        V.check_screen(img, s0.eye, prof)
 
 
 def test_agent_without_icon_reader_ignores_the_reference_phones_icon(robot):
@@ -245,7 +372,13 @@ def test_device_client():
                 return self._out(401, b"wrong token")
             if self.path == "/frame.jpg":
                 n["frame"] += 1
-                return self._out(200, b"broken" if n["frame"] == 1 else jpg.tobytes())
+                if n["frame"] == 1:                                    # Wi-Fi cut the picture short
+                    self.send_response(200)
+                    self.send_header("Content-Length", "99999")
+                    self.end_headers()
+                    self.wfile.write(jpg.tobytes()[:100])
+                    return self.wfile.flush()
+                return self._out(200, b"broken" if n["frame"] == 2 else jpg.tobytes())
             self._out(200, b'{"ok": true, "busy": false}')
 
         def do_POST(self):
@@ -256,11 +389,11 @@ def test_device_client():
     try:
         host = f"127.0.0.1:{srv.server_address[1]}"
         d = Device(host, "secret-token-123456")
-        assert d.frame().shape == (48, 64, 3) and n["frame"] == 2
+        assert d.frame().shape == (48, 64, 3) and n["frame"] == 3
         assert d.post("/move", {"x": 1, "y": 2})["ms"] == 5
-        with pytest.raises(DeviceError, match="out of reach"):
+        with pytest.raises(DeviceError, match="超出手臂范围"):
             d.post("/move", {"x": 500, "y": 2})
-        with pytest.raises(DeviceError, match="wrong token"):
+        with pytest.raises(DeviceError, match="口令不对"):
             Device(host, "no").get("/status")
     finally:
         srv.shutdown()

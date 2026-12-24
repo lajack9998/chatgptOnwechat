@@ -122,7 +122,8 @@ def parse_action(text: str, sx: float = 1.0, sy: float = 1.0) -> Action:
         return Action("invalid", thought=f"{a} without numeric coordinates", raw=text)
     bat = d.get("battery")
     try:
-        bat = None if bat is None else int(float(str(bat).strip().rstrip("%")))
+        bat = None if bat is None else float(str(bat).strip().rstrip("%"))
+        bat = int(bat) if bat is not None and 1 <= bat <= 100 else None      # 0, -1 or 0.85 are not readings
     except ValueError:
         bat = None
     chg = d.get("charging")

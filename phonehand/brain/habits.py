@@ -49,6 +49,7 @@ class ChargingHabit:
         self._dialog_seen: Optional[str] = None      # the alert currently on screen (decided once per alert)
         self._night_charge = False                   # plugged in for the night
         self._night_decided: Optional[int] = None    # which night the bedtime decision was drawn for
+        self._night_yes = False                      # and what it was
         self._retry_after = -1e18                    # after a fumbled plug / unplug, wait before trying again
         self._last_night_plug = False                # the last 'plug' was the bedtime one
         self._night_plug_due = False                 # the bedtime plug failed: plug at the next glance
@@ -87,10 +88,17 @@ class ChargingHabit:
             if bedtime:
                 if self._night_decided != day:
                     self._night_decided = day
-                    if r.random() < self.overnight_p:
+                    self._night_yes = r.random() < self.overnight_p
+                    if self._night_yes:
                         self._night_charge = True
                         return self._go("plug", f"bedtime, charging overnight from {level:.0%}", level,
                                         night=True)
+                elif self._night_yes and level < 0.95:
+                    self._night_charge = True
+                    return self._go("plug", f"charging stopped in the night at {level:.0%}, back on", level, night=True)
+                if level <= 0.20:                            # never let it run down until the morning
+                    self._night_charge = True
+                    return self._go("plug", f"low at night ({level:.0%})", level, night=True)
                 return None
             if dialog and "low" in dialog.lower():
                 if dialog != self._dialog_seen:              # a person reacts to the alert once

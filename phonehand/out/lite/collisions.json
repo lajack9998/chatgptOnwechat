@@ -1,7 +1,8 @@
 {
- "poses": 61,
+ "poses": 138,
  "unexpected": [],
  "mated_mm3": {
+  "shoulder_pad+shoulder_servo": 17.3,
   "lift_servo+lever": 9.3,
   "lever+pen_collar": 4.3
  }

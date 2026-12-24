@@ -12,6 +12,7 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
+from . import params as L
 from .kin import Cal
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "firmware")
@@ -35,7 +36,7 @@ def lib():
         _lib.c_ntc.argtypes = [C.c_float]
         _lib.c_guard.restype = C.c_void_p
         _lib.c_guard_free.argtypes = [C.c_void_p]
-        _lib.c_guard_step.argtypes = [C.c_void_p, C.c_int, C.c_float, C.c_uint]
+        _lib.c_guard_step.argtypes = [C.c_void_p, C.c_int, C.c_float, C.c_uint, C.c_int]
         _lib.c_guard_why.argtypes = [C.c_void_p]
         _lib.c_guard_why.restype = C.c_char_p
     return _lib
@@ -75,6 +76,10 @@ def plan(kind: str, cur, a, b=(0, 0), ms: int = 60, c: Optional[Cal] = None) -> 
     return None if n < 0 else np.ctypeslib.as_array(out)[:3 * n].reshape(-1, 3).copy()
 
 
+def posture_ok(q1: float, q2: float, c: Cal) -> bool:
+    return bool(lib().c_posture(C.c_float(q1), C.c_float(q2), cal_arr(c)))
+
+
 def sync_goal(p1: int, p2: int) -> bytes:
     b = (C.c_uint8 * 64)()
     return bytes(b[:lib().c_sync(p1, p2, b)])
@@ -96,8 +101,9 @@ class Guard:
     def __init__(self):
         self._g = lib().c_guard()
 
-    def step(self, want: Optional[bool], temp_c: float, ms_since_host: int = 0) -> Tuple[bool, str]:
-        on = lib().c_guard_step(self._g, -1 if want is None else int(want), temp_c, ms_since_host)
+    def step(self, want: Optional[bool], temp_c: float, now_ms: int = 0, minutes: int = L.LEASE_MIN) -> Tuple[bool, str]:
+        """want: a new request (True / False), or None = time passes."""
+        on = lib().c_guard_step(self._g, -1 if want is None else int(want), temp_c, int(now_ms), int(minutes))
         return bool(on), lib().c_guard_why(self._g).decode()
 
     def __del__(self):

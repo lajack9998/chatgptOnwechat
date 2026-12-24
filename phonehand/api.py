@@ -162,7 +162,15 @@ class PhoneRobot:
         if hasattr(self.world, "phone"):
             self.world.phone.idle(minutes * 60.0)
         else:
-            time.sleep(minutes * 60.0)
+            # the low-cost board ends a charge that nobody renews: do so while waiting (its 6 h limit still applies)
+            renew = getattr(self.hands, "keep_charging", lambda: None)
+            end = time.monotonic() + minutes * 60.0
+            while (left := end - time.monotonic()) > 0:
+                try:
+                    renew()
+                except RuntimeError:                         # Wi-Fi lost for a moment: next time
+                    pass
+                time.sleep(min(left, 600.0))
 
     # ------------------------------------------------------------------ tasks
     def do(self, task: str, key: Optional[str] = None, max_steps: int = 30, use_skill: bool = True,

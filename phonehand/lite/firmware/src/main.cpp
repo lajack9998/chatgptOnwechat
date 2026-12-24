@@ -8,6 +8,7 @@
 #include <WiFi.h>
 #include "core.h"
 #include "esp_camera.h"
+#include "esp_task_wdt.h"
 #include "pins.h"
 #include "secrets.h"
 #include "touch_page.h"
@@ -20,7 +21,6 @@ static Preferences prefs;
 static Cal cal;
 static int penUpUs = 1900, penDownUs = 1100;      // lift servo pulses, set once at assembly (/config)
 static ChargeGuard guard_;
-static uint32_t lastHost = 0;
 static float tempC = NAN;
 static bool charging = false, camOk = false;
 
@@ -72,11 +72,15 @@ static void relax() {
 static bool arm_() {                               // torque on, holding exactly where the arm is now
   if (armed) return true;
   if (!busRead(1) || !busRead(2)) { fault = "no answer from the arm servos"; return false; }
-  for (uint8_t id : {1, 2}) busWrite(id, {48, 0x5E, 0x01});          // torque limit 35 %: a hand can stop it
+  for (uint8_t id : {1, 2}) busWrite(id, {48, TORQUE_LIMIT & 255, TORQUE_LIMIT >> 8});
   busSend(sync_goal(pos1, pos2));
   delay(2);
   for (uint8_t id : {1, 2}) busWrite(id, {40, 1});
   return armed = true;
+}
+static void chargeTick() {
+  charging = guard_.update(tempC, millis());
+  digitalWrite(PIN_CHARGE, charging);
 }
 static Pt here() { return fk(from_steps(pos1, pos2, cal), cal); }
 
@@ -127,7 +131,6 @@ static bool auth() {
   uint8_t diff = t.length() != n;
   for (size_t i = 0; i < n; i++) diff |= (i < t.length() ? t[i] : 0) ^ want[i];
   if (diff) { delay(300); srv.send(401, "text/plain", "wrong token"); return false; }
-  lastHost = millis();
   return true;
 }
 static bool body(JsonDocument &d) {
@@ -144,6 +147,10 @@ template <class F> static void start(F make) {     // plan from the arm's real p
   fault = "";
   if (!arm_()) return fail(503, fault);
   if (!busRead(1) || !busRead(2)) { fault = "servo bus lost"; return fail(503, fault); }
+  if (!posture_ok(from_steps(pos1, pos2, cal), cal)) {
+    relax();
+    return fail(409, "arm folded or bent the wrong way");
+  }
   std::vector<Step> p;
   if (!make(here(), p)) return fail(422, "target out of reach");
   plan.swap(p);
@@ -178,13 +185,24 @@ static void hFrame() {
   if (!camOk) return fail(503, "camera not found");
   for (int i = 0; i < 2; i++) {                    // the first buffer was filled earlier: drop it
     camera_fb_t *old = esp_camera_fb_get();
-    if (old) esp_camera_fb_return(old);
+    if (!old) return fail(503, "no picture");
+    esp_camera_fb_return(old);
+    feedLoopWDT();
   }
   camera_fb_t *fb = esp_camera_fb_get();
   if (!fb) return fail(503, "no picture");
   srv.setContentLength(fb->len);
   srv.send(200, "image/jpeg", "");
-  srv.client().write(fb->buf, fb->len);
+  WiFiClient c = srv.client();
+  uint32_t t0 = millis();
+  for (size_t at = 0; at < fb->len && millis() - t0 < 15000;) {       // in pieces: the charger guard keeps running
+    size_t n = c.write(fb->buf + at, min<size_t>(8192, fb->len - at));
+    if (!n) break;
+    at += n;
+    feedLoopWDT();
+    chargeTick();
+  }
+  if (millis() - t0 >= 15000) c.stop();
   esp_camera_fb_return(fb);
 }
 static void hTap() {
@@ -226,11 +244,11 @@ static void hCharge() {
   JsonDocument d;
   if (!auth() || !body(d)) return;
   if (!d["on"].is<bool>()) return fail(400, "missing: on");
-  guard_.want = d["on"];
-  charging = guard_.update(tempC, 0);
+  bool on = d["on"];
+  charging = guard_.request(on, tempC, millis(), d["minutes"] | LEASE_MIN);
   digitalWrite(PIN_CHARGE, charging);
   JsonDocument r;
-  r["ok"] = charging == guard_.want;
+  r["ok"] = charging == on;
   r["charging"] = charging;
   r["charge_state"] = guard_.why;
   reply(200, r);
@@ -256,6 +274,8 @@ static void hConfig() {
     relax();
     for (uint8_t id : {1, 2}) { busWrite(id, {40, 128}); delay(20); }
     relax();
+    if (!busRead(1) || !busRead(2) || abs(pos1 - 2048) > 30 || abs(pos2 - 2048) > 30)
+      return fail(503, "servos did not take the middle position");
   }
   JsonDocument r;
   r["ok"] = true;
@@ -329,6 +349,7 @@ void setup() {
   srv.on("/servo_id", HTTP_POST, hServoId);
   srv.on("/touch", HTTP_GET, [] { srv.send_P(200, "text/html; charset=utf-8", TOUCH_PAGE); });   // opened on the phone
   srv.begin();
+  esp_task_wdt_init(15, true);                     // longer than the slowest single wait (camera 4 s, network 10 s)
   enableLoopWDT();                                 // a hung web server reboots the board: charger off
   xTaskCreatePinnedToCore(motionTask, "motion", 6144, nullptr, 5, nullptr, 1);
 }
@@ -347,6 +368,5 @@ void loop() {
   up = now;
   float t = ntc_c(analogReadMilliVolts(PIN_NTC) / 3300.0f);
   tempC = isfinite(t) && isfinite(tempC) ? 0.7f * tempC + 0.3f * t : t;
-  charging = guard_.update(tempC, millis() - lastHost);
-  digitalWrite(PIN_CHARGE, charging);
+  chargeTick();
 }

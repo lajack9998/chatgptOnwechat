@@ -8,26 +8,26 @@
   ],
   "setup": {
    "screen_mm": [
-    60.1,
-    127.2
+    60.0,
+    127.1
    ],
-   "first_error_mm": 0.39,
+   "first_error_mm": 0.3,
    "check_mm": [
     0.11,
-    0.15,
-    0.1,
-    0.12
+    0.01,
+    0.0,
+    0.11
    ],
    "missed": 0,
    "problems": []
   },
-  "screen_corner_error_mm": 0.24,
+  "screen_corner_error_mm": 0.22,
   "tasks_ok": 3,
   "tasks": 3,
   "taps": 14,
   "stray": 0,
-  "tap_err_mean_mm": 0.13,
-  "tap_err_p95_mm": 0.25,
+  "tap_err_mean_mm": 0.14,
+  "tap_err_p95_mm": 0.27,
   "tap_err_max_mm": 0.28,
   "charging_ok": true
  },
@@ -40,27 +40,27 @@
   ],
   "setup": {
    "screen_mm": [
-    69.1,
-    153.2
+    69.0,
+    153.1
    ],
-   "first_error_mm": 0.37,
+   "first_error_mm": 0.28,
    "check_mm": [
-    0.04,
-    0.03,
-    0.06,
-    0.07
+    0.09,
+    0.11,
+    0.12,
+    0.12
    ],
    "missed": 0,
    "problems": []
   },
-  "screen_corner_error_mm": 0.27,
+  "screen_corner_error_mm": 0.23,
   "tasks_ok": 3,
   "tasks": 3,
   "taps": 14,
   "stray": 0,
-  "tap_err_mean_mm": 0.11,
-  "tap_err_p95_mm": 0.25,
-  "tap_err_max_mm": 0.27,
+  "tap_err_mean_mm": 0.15,
+  "tap_err_p95_mm": 0.27,
+  "tap_err_max_mm": 0.29,
   "charging_ok": true
  },
  {
@@ -72,27 +72,27 @@
   ],
   "setup": {
    "screen_mm": [
-    82.1,
+    82.0,
     170.3
    ],
-   "first_error_mm": 0.31,
+   "first_error_mm": 0.25,
    "check_mm": [
-    0.08,
-    0.09,
-    0.06,
-    0.19
+    0.05,
+    0.07,
+    0.16,
+    0.05
    ],
    "missed": 0,
    "problems": []
   },
-  "screen_corner_error_mm": 0.3,
+  "screen_corner_error_mm": 0.28,
   "tasks_ok": 3,
   "tasks": 3,
   "taps": 14,
   "stray": 0,
-  "tap_err_mean_mm": 0.11,
-  "tap_err_p95_mm": 0.18,
-  "tap_err_max_mm": 0.25,
+  "tap_err_mean_mm": 0.14,
+  "tap_err_p95_mm": 0.29,
+  "tap_err_max_mm": 0.32,
   "charging_ok": true
  }
 ]

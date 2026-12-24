@@ -31,19 +31,19 @@ PETG_G_CM3 = 1.27
 SO = "SO-ARM100 官方清单的淘宝价"
 EST = "估计，下单前比价"
 BOM = [
-    ("ESP32-S3 摄像头开发板", "ESP32-S3-WROOM-1 N16R8（16 MB 闪存 + 8 MB PSRAM），配 OV5640 500 万像素镜头", 1, 90, EST),
+    ("ESP32-S3 摄像头开发板", "ESP32-S3-WROOM-1 N16R8（16 MB 闪存 + 8 MB PSRAM），配 OV5640 500 万像素镜头（手动调焦，不要自动对焦款）", 1, 90, EST),
     ("总线舵机", "飞特 STS3215，7.4 V 版，减速比 1:345（C001），带舵盘和螺丝", 2, 98, SO),
     ("总线舵机驱动板", "微雪 Bus Servo Adapter (A) 或同类（TTL 半双工，带串口针脚）", 1, 27, SO),
     ("抬笔小舵机", "MG90S 或 SG90（9 g）", 1, 10, EST),
-    ("无线充电发射模块", "Qi 5 W/10 W 裸板，5 V 输入，线圈直径 ≤ 50 mm，带异物检测", 1, 25, EST),
-    ("MOS 管开关模块", "3.3 V 能触发、5 V 3 A 以上", 1, 4, EST),
+    ("无线充电发射模块", "Qi 5 W 裸板，5 V 输入，线圈直径 ≤ 50 mm，带异物检测", 1, 25, EST),
+    ("MOS 管开关模块", "3.3 V 能触发、5 V 3 A 以上，输出端是独立的 OUT+ / OUT−", 1, 4, EST),
     ("热敏电阻", "10 kΩ B3950 珠状，另配 10 kΩ 电阻 ×2、1000 µF 电容 ×1", 1, 2, EST),
-    ("5 V 电源", "5 V 5 A 以上，正规品牌", 1, 22, SO),
+    ("5 V 电源", "5 V 8 A，三脚插头带接地，正规品牌", 1, 40, EST),
     ("导电触控笔", "整支金属、软导电笔头，笔杆 Ø8 mm，截成 68 mm", 1, 8, EST),
-    ("弹簧", "线径 0.4，外径 9，自由长 40 mm，12 圈", 1, 1, EST),
+    ("弹簧", "线径 0.4，外径 9，自由长 35 mm，12 圈", 1, 1, EST),
     ("2020 铝型材", "350 mm，配 4 个 M3 T 形螺母", 1, 10, EST),
     ("底板", "A4 或更大的木板，厚 ≥ 15 mm", 1, 10, EST),
-    ("螺丝、扎带、杜邦线、防滑硅胶条、泡棉胶带", "M2×8 ×8，M3×8 ×16，M3×20 ×4，M4×16 木螺丝 ×12", 1, 15, EST),
+    ("螺丝、扎带、杜邦线、防滑硅胶条、泡棉胶带", "M3×8 ×24，M3×20 ×4，M4×16 木螺丝 ×12", 1, 15, EST),
     ("PETG 耗材", "约 400 g（含支撑）", 1, 25, EST),
 ]
 
@@ -85,11 +85,14 @@ def tr(x=0.0, y=0.0, z=0.0) -> np.ndarray:
 
 
 def sts(up: bool) -> cq.Workplane:
-    """STS3215 on its shaft axis: case from z 0 down (shaft up) or up (shaft down), long side toward -x."""
+    """STS3215 on its shaft axis, z = 0 at the horn's outer face, case long side toward -x (params.SV_*)."""
     s = 1 if up else -1
-    z = lambda a, b: tuple(sorted((s * a, s * b)))                              # noqa: E731
-    w = box(-L.SHAFT_OFF - C.SL / 2, -L.SHAFT_OFF + C.SL / 2, -C.SW / 2, C.SW / 2, *z(-C.SH, 0))
-    return w.union(cyl_z(11.0, *z(2, 5))).union(cyl_z(3.0, *z(0, 2)))
+    z = lambda a, b: tuple(sorted((-s * a, -s * b)))                            # noqa: E731  depth below the horn
+    x0, x1, hw = -L.SHAFT_OFF - C.SL / 2, -L.SHAFT_OFF + C.SL / 2, C.SW / 2
+    w = box(x0, x1, -hw, hw, *z(L.SV_LO, L.SV_BACK_LO)).union(box(x0, -10.4, -hw, hw, *z(L.SV_HI, 10)))
+    w = w.union(box(-30.0, -20.0, -9.2, 9.2, *z(30, L.SV_REAR))).union(box(-L.SV_CONN[1], -L.SV_CONN[0], -9, 9, *z(30, 44)))   # + plugs
+    w = w.union(cyl_z(L.HORN_R, *z(0, L.HORN_T))).union(cyl_z(4.5, *z(0, 6))).union(cyl_z(2.8, *z(-1.6, 1)))
+    return w.union(cyl_z(L.HORN_R, *z(L.SV_IDLER - 2, L.SV_IDLER))).union(cyl_z(4.5, *z(30, L.SV_IDLER)))
 
 
 def micro_servo() -> cq.Workplane:
@@ -128,7 +131,7 @@ def wedge_y(bump: float) -> float:
     return (L.DECK_Z - bump - L.DECK_LOW_Z - C.RAMP[0]) / (C.RAMP[1] - C.RAMP[0]) * C.RAMP[2]
 
 
-def assembly(tip=L.PARK, tip_z: float = L.PEN_UP_Z, ph=(75.0, 160.0, 9.0)) -> List[Item]:
+def assembly(tip=L.PARK, tip_z: float = L.PEN_UP_Z, ph=(75.0, 160.0, 9.0), bump: float = 3.0) -> List[Item]:
     q1, q2 = K.ik(*tip)
     T1, T2 = rz(q1, L.SX, L.SY), None
     T2 = T1 @ rz(q2, L.L1, 0)
@@ -137,12 +140,12 @@ def assembly(tip=L.PARK, tip_z: float = L.PEN_UP_Z, ph=(75.0, 160.0, 9.0)) -> Li
            Item("shoulder_pad", mesh("shoulder_pad"), GREY)]
     yc = min(max(ph[1] / 2, L.COIL_Y[0]), L.COIL_Y[1])
     it.append(Item("coil_carriage", mesh("coil_carriage"), GREY, tr(0, yc, 4.0)))
-    it.append(Item("coil", _wp("coil", cyl_z(L.COIL_D / 2, 0, 3).cut(cyl_z(10, -1, 5))), COPPER, tr(0, yc, 8.5)))
-    it.append(Item("bump_wedge", mesh("bump_wedge"), GREY, tr(0, ph[1] - BUMP_EDGE - wedge_y(3.0), L.DECK_LOW_Z)))
-    it.append(Item("shoulder_servo", _wp("sts_up", sts(True)), DARK, tr(L.SX, L.SY, C.Z_CASE) @ rz(90)))
+    it.append(Item("coil", _wp("coil", cyl_z(L.COIL_D / 2, 0, 3).cut(cyl_z(10, -1, 5))), COPPER, tr(0, yc, 4.0 + C.COIL_FLOOR)))
+    it.append(Item("bump_wedge", mesh("bump_wedge"), GREY, tr(0, ph[1] - BUMP_EDGE - wedge_y(bump), L.DECK_LOW_Z)))
+    it.append(Item("shoulder_servo", _wp("sts_up", sts(True)), DARK, tr(L.SX, L.SY, L.Z_SHOULDER) @ rz(90)))
     it.append(Item("link1", mesh("link1"), WHITE, T1))
     it.append(Item("elbow_lid", mesh("elbow_lid"), GREY, T1))
-    it.append(Item("elbow_servo", _wp("sts_down", sts(False)), DARK, T1 @ tr(L.L1, 0, C.Z_ECASE)))
+    it.append(Item("elbow_servo", _wp("sts_down", sts(False)), DARK, T1 @ tr(L.L1, 0, L.Z_ELBOW)))
     it.append(Item("link2", mesh("link2"), WHITE, T2))
     it.append(Item("lift_servo", _wp("micro", micro_servo()), (.15, .3, .62), T2))
     it.append(Item("lever", lever(tip_z), WHITE, T2))
@@ -153,7 +156,7 @@ def assembly(tip=L.PARK, tip_z: float = L.PEN_UP_Z, ph=(75.0, 160.0, 9.0)) -> Li
     it.append(Item("mast", _wp("mast", box(-10, 10, -10, 10, 3, 3 + L.MAST_L)), METAL, tr(x, y, 0)))
     it.append(Item("esp32", _wp("esp", box(-14, 14, -31, 31, -1.6, 0).union(box(-4.2, 4.2, -4.2, 4.2, -9, -1.6))),
                    (.08, .22, .14), tr(0, L.CAM[1], C.Z_BOOM - 14)))
-    it += [Item(n, m, c) for n, m, c in phone(*ph)]
+    it += [Item(n, m, c) for n, m, c in phone(*ph, bump=bump)]
     return it
 
 
@@ -166,11 +169,16 @@ MATES = [{"shoulder_servo", "link1"}, {"elbow_servo", "link2"}, {"elbow_servo", 
          {"phone", "deck"}, {"phone", "bump_wedge"}, {"pen", "screen"}, {"pen", "phone"}]
 
 
-def _hits(items: Sequence[Item], tol: float = 0.5) -> List[Tuple[str, str, float]]:
+MOVING = {"link1", "elbow_lid", "elbow_servo", "link2", "lift_servo", "lever", "pen_collar", "pen"}
+
+
+def _hits(items: Sequence[Item], tol: float = 0.5, moving_only: bool = False) -> List[Tuple[str, str, float]]:
     """Overlapping pairs (common volume in mm3 above tol), measured with exact mesh booleans."""
     out = []
     for i, a in enumerate(items):
         for b in items[i + 1:]:
+            if moving_only and (a.name in MOVING) == (b.name in MOVING):
+                continue
             lo = np.maximum(a.mesh.bounds[0], b.mesh.bounds[0])
             hi = np.minimum(a.mesh.bounds[1], b.mesh.bounds[1])
             if np.any(hi - lo <= 0.01):
@@ -200,6 +208,22 @@ def collisions() -> dict:
                 res["mated_mm3"][k] = max(v, res["mated_mm3"].get(k, 0.0))
             else:
                 res["unexpected"].append([a, b, v, [round(c, 1) for c in tip], round(tz, 1), list(ph)])
+        res["poses"] += 1
+    # on the way: the pen travels in a curve between points (joint motion), also past the phone's end
+    pts = [(-43.0, 2.0), (43.0, 2.0), (43.0, 178.0), (-43.0, 178.0), (0.0, 178.0), L.PARK]
+    for i, a in enumerate(pts):
+        for b in pts[i + 1:]:
+            qa, qb = np.array(K.ik(*a)), np.array(K.ik(*b))
+            for f in (0.17, 0.33, 0.5, 0.67, 0.83):
+                tip = K.fk(*(qa + (qb - qa) * f))
+                for x, y, v in _hits(assembly(tip, L.PEN_UP_Z, big), moving_only=True):
+                    if {x, y} not in MATES:
+                        res["unexpected"].append([x, y, v, [round(c, 1) for c in tip], "travel"])
+                res["poses"] += 1
+    # the longest phones with the highest camera bump: ramp against the mast
+    for ln in (165.0, 180.0):
+        its = assembly(L.PARK, L.PEN_UP_Z, (80.0, ln, 10.0), bump=5.0)
+        res["unexpected"] += [[a, b, v, "bump"] for a, b, v in _hits(its) if {a, b} not in MATES]
         res["poses"] += 1
     return res
 
@@ -251,7 +275,8 @@ def template() -> str:
     ln = dict(fill=False, ec="0.55", lw=0.6)
     ax.add_patch(Rectangle((-L.DECK_HW, -L.STOP_T), 2 * L.DECK_HW, L.DECK_L + L.STOP_T, **ln))
     cy = L.SY - L.SHAFT_OFF
-    ax.add_patch(Rectangle((L.SX - 15.4, cy - 38.6), 30.8, 77.2, **ln))
+    hl = C.SL / 2 + C.CL + C.W + 13
+    ax.add_patch(Rectangle((L.SX - 15.4, cy - hl), 30.8, 2 * hl, **ln))
     ax.add_patch(Rectangle((-30, L.MAST[1] - 16), 60, 40, **ln))
     holes = [(sx * (L.DECK_HW - 5), y) for sx in (-1, 1) for y in (12.0, L.DECK_L - 14)]
     ys = (cy - C.SL / 2 - C.CL - C.W - 6.5, cy + C.SL / 2 + C.CL + C.W + 6.5)
@@ -278,7 +303,7 @@ def template() -> str:
     for i in range(0, 61, 10):
         ax.plot([-60 + i] * 2, [-32, -29], "k", lw=0.6)
     ax.text(-30, -38, "这条线应正好 60 mm：打印时选“实际大小 / 100%”", ha="center", fontsize=7)
-    ax.text(0, 240, "PhoneHand 低成本版 底板模板（A4，1:1）：整张贴在木板上，在十字处钻孔", ha="center", fontsize=8)
+    ax.text(20, 196, "PhoneHand 低成本版 底板模板（A4，1:1）：整张贴在木板上，在十字处钻孔", ha="center", fontsize=8)
     ax.text(0, 60, "手机托台", ha="center", fontsize=8, color="0.5")
     ax.text(L.SX, cy, "肩部舵机座", ha="center", fontsize=8, color="0.5", rotation=90, va="center")
     ax.text(0, L.MAST[1] + 3, "立柱底座", ha="center", fontsize=8, color="0.5")
@@ -316,11 +341,15 @@ def wiring() -> str:
         if text:
             ax.text(*at, text, fontsize=9.5, color=col, ha=ha, va="bottom")
     red, blk, blue, grn = "#c62828", "#222222", "#1565c0", "#2e7d32"
-    block(4, 60, 24, 12, "5 V 电源", "5 A 以上", "#fdecea")
+    block(4, 60, 24, 12, "5 V 电源", "8 A，带接地插头", "#fdecea")
     block(46, 24, 26, 28, "ESP32-S3 摄像头板", "看屏幕、发动作\n管充电安全\nWi-Fi 连电脑", "#e8f1fd")
     block(92, 57, 32, 14, "总线舵机驱动板", "一根线串两个舵机\n肩 = 1 号，肘 = 2 号")
     block(92, 38, 32, 10, "抬笔小舵机", "MG90S / SG90")
-    block(92, 20, 32, 11, "MOS 开关 → 无线充模块", "只给线圈供电，不接手机")
+    block(92, 20, 13, 12, "MOS 开关", "")
+    block(112, 20, 15, 12, "无线充模块", "")
+    wire([(105, 27), (112, 27)], red, "OUT+", (108.5, 27.2))
+    wire([(105, 22.5), (112, 22.5)], blk, "OUT−", (108.5, 19.6))
+    ax.text(127.4, 16.2, "无线充模块只接这两根线，它的负极绝不能接公共地，否则关不掉", ha="right", fontsize=9.5, color=red)
     block(92, 3, 32, 10, "热敏电阻 10 kΩ", "贴着手机背面，另一头接地")
     block(4, 5, 26, 12, "金属触控笔", "细软线接地")
     # 5 V rail
@@ -330,7 +359,7 @@ def wiring() -> str:
     wire([(59, 69), (59, 52)], red, "5V 脚", (59.8, 60), ha="left")
     # ground
     wire([(16, 60), (16, 17)], blk)
-    wire([(16, 36), (46, 36)], blk, "GND：所有模块的地都接在一起", (31, 36.6))
+    wire([(16, 36), (46, 36)], blk, "公共地 GND（无线充模块除外）", (31, 36.6))
     # signals
     wire([(72, 49), (86, 49), (86, 61), (92, 61)], blue, f"TX = {pin['BUS_TX']}\nRX = {pin['BUS_RX']}", (72.8, 49.6), ha="left")
     wire([(72, 41), (92, 41)], blue, f"{pin['PEN']}", (75, 41.3))

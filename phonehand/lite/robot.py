@@ -2,6 +2,7 @@
 and eyes (the interface brain/agent.py expects)."""
 from __future__ import annotations
 
+import http.client
 import json
 import math
 import os
@@ -19,7 +20,7 @@ from ..motion.hands import TapReport
 from ..model import params as P
 from . import kin as K
 from . import params as L
-from .vision import Eye, PhoneProfile, find_mark, find_screen
+from .vision import Eye, PhoneProfile, check_screen, find_mark, find_screen
 
 STATE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out", "lite", "state.json")
 NX, NY = P.PHONE.px
@@ -29,10 +30,19 @@ class DeviceError(RuntimeError):
     pass
 
 
+WHY = {"arm folded or bent the wrong way": "手臂折叠或弯反了：已松开，请用手摆回中间姿势（肘部朝你这一侧）再试",
+       "arm blocked, released": "手臂被挡住，已松开：移开障碍物再试",
+       "servo bus lost": "舵机没有应答：检查接线和供电", "no answer from the arm servos": "舵机没有应答：检查接线和供电",
+       "servos did not take the middle position": "舵机没有记住中间位置：检查接线后重试",
+       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对",
+       "camera not found": "没找到摄像头", "no picture": "摄像头没有出图",
+       "too hot, cooling": "手机太热，等降温", "temperature sensor fault": "温度传感器断线或短路", "time is up": "到时间自动停止"}
+
+
 class Device:
     """The ESP32 over Wi-Fi.  Plain HTTP with a shared token: use it in your own home network only."""
 
-    def __init__(self, host: str, token: str, timeout: float = 12.0):
+    def __init__(self, host: str, token: str, timeout: float = 25.0):
         self.base = (host if host.startswith("http") else "http://" + host).rstrip("/")
         self.token, self.timeout = token, timeout
         self._open = urllib.request.build_opener(urllib.request.ProxyHandler({})).open       # LAN: never by proxy
@@ -49,22 +59,36 @@ class Device:
                 why = json.loads(body)["error"]
             except (ValueError, KeyError, TypeError):
                 why = body.decode(errors="replace")
-            raise DeviceError(f"{path}: {why} (HTTP {e.code})") from None
-        except (OSError, TimeoutError) as e:
+            raise DeviceError(f"{WHY.get(why, why)}（{path}，HTTP {e.code}）") from None
+        except (OSError, http.client.HTTPException) as e:      # includes a reply cut short
             raise DeviceError(f"{path}: 连不上控制板（{e}）") from None
 
     def get(self, path: str) -> dict:
-        return json.loads(self._req(path))
+        return self._json(self._req(path))
+
+    @staticmethod
+    def _json(b: bytes) -> dict:
+        try:
+            return json.loads(b)
+        except ValueError:
+            raise DeviceError("控制板的回答不完整（Wi-Fi 信号弱？）") from None
 
     def post(self, path: str, d: Optional[dict] = None) -> dict:
-        return json.loads(self._req(path, d or {}))
+        return self._json(self._req(path, d or {}))
 
     def frame(self) -> np.ndarray:
-        for _ in range(3):                                   # a JPEG cut short by weak Wi-Fi: take another
-            img = cv2.imdecode(np.frombuffer(self._req("/frame.jpg"), np.uint8), cv2.IMREAD_COLOR)
-            if img is not None:
-                return img
-        raise DeviceError("相机图片损坏（Wi-Fi 信号弱？）")
+        err = "相机图片损坏（Wi-Fi 信号弱？）"
+        for _ in range(3):                                   # cut short by weak Wi-Fi: take another
+            try:
+                b = self._req("/frame.jpg")
+            except DeviceError as e:
+                err = str(e)
+                continue
+            if b[-2:] == b"\xff\xd9" or b.rstrip(b"\0")[-2:] == b"\xff\xd9":    # whole JPEG
+                img = cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)
+                if img is not None:
+                    return img
+        raise DeviceError(err)
 
     def sleep(self, s: float) -> None:
         time.sleep(s)
@@ -111,6 +135,7 @@ class LiteHands:
     reference phone's screen, v up (model/params.PHONE, vision.tracking.native_px_to_mm): they are read as fractions
     of the screen, so they fit any phone."""
     LOOK_TOL = 0.35                    # mm: seen error of the pen head that is worth a correction
+    MISS_MM = 1.5                      # still further off after the corrections: do not touch
 
     def __init__(self, dev, setup: Setup, look: bool = True):
         self.dev, self.s, self.look = dev, setup, look
@@ -127,7 +152,8 @@ class LiteHands:
             while True:
                 st = self.dev.get("/status")
                 if not st["busy"]:
-                    return st.get("fault") or ""
+                    f = st.get("fault") or ""
+                    return WHY.get(f, f)
                 if self.dev.now() - t0 > 5:
                     self.dev.post("/stop")
                     return "动作超时，已停止"
@@ -152,9 +178,9 @@ class LiteHands:
                 break                                           # tag not visible: go by the servos alone
             e = goal - (seen - np.array(self.s.head))
             errs.append(float(np.hypot(*e)))
-            if errs[-1] < self.LOOK_TOL or i == 2:
+            if errs[-1] < self.LOOK_TOL or (i == 2 and errs[-1] <= self.MISS_MM):
                 break
-            if errs[-1] > 8:
+            if errs[-1] > 8 or i == 2:
                 return cmd, f"笔的位置差了 {errs[-1]:.0f} mm：手臂被碰过或标定失效，请重新标定", errs
             cmd = cmd + e
         return cmd, "", errs
@@ -197,10 +223,19 @@ class LiteHands:
 
     def swipe(self, u0: float, v0: float, u1: float, v1: float, T: Optional[float] = None) -> TapReport:
         """T given (the home gesture): the pen leaves the glass while moving.  Otherwise it stops first."""
+        if T is not None and self.s.phone.nav == "buttons":
+            return self._touch(self.s.phone.at(0.5, 0.975), 60)
         self.parked = False
         a, b = self._mm(u0, v0), self._mm(u1, v1)
         a2, b2 = self.s.command(a), self.s.command(b)
-        bad = self._press("/swipe", {"x": float(a2[0]), "y": float(a2[1]), "x2": float(b2[0]), "y2": float(b2[1]),
+        bad = ""
+        if T is None:                                            # a slider must be caught: look first
+            try:
+                c, bad, _ = self._aim(a)
+                a2, b2 = c, b2 + c - a2
+            except DeviceError as e:
+                bad = str(e)
+        bad = bad or self._press("/swipe", {"x": float(a2[0]), "y": float(a2[1]), "x2": float(b2[0]), "y2": float(b2[1]),
                                    "ms": int(1000 * (T or 0.6)), "flick": T is not None})
         return TapReport((float(a[0]), float(a[1])), ok=not bad, note=bad)
 
@@ -224,10 +259,15 @@ class LiteHands:
                 return rep
             r = self.dev.post("/charge", {"on": on})
             rep.ok = bool(r["charging"]) == on
-            rep.note = "" if rep.ok else f"充电没有打开：{r['charge_state']}"
+            rep.note = "" if rep.ok else f"充电没有打开：{WHY.get(r['charge_state'], r['charge_state'])}"
         except DeviceError as e:
             rep.ok, rep.note = False, str(e)
         return rep
+
+    def keep_charging(self) -> None:
+        """The battery was just read and charging may go on: renew the board's time limit."""
+        if self.dev.get("/status").get("charging"):
+            self.dev.post("/charge", {"on": True})
 
     def plug_charger(self) -> TapReport:
         return self._charge(True)
@@ -246,6 +286,14 @@ class LiteHands:
         return self.s.eye.warp(img, self.s.phone.screen, self.s.phone.z, sx, int(round(sx * h / w)))[:, :, ::-1].copy()
 
 
+def awake(img: np.ndarray) -> bool:
+    """Is anything shown?  A lamp's reflection or a clock on a dark screen is bright in a few places only."""
+    g = img.max(axis=2)
+    h, w = g.shape
+    lit = sum(np.percentile(g[h * i // 8:h * (i + 1) // 8, w * j // 3:w * (j + 1) // 3], 99) > 60 for i in range(8) for j in range(3))
+    return lit >= 7
+
+
 class LiteWorld:
     """hands + see, as the panel and api.PhoneRobot want them."""
     icon_reader = False                 # any phone: the LLM reads the battery
@@ -253,6 +301,9 @@ class LiteWorld:
     def __init__(self, dev, setup: Setup, habit=None):
         self.dev, self.hands, self.habit = dev, LiteHands(dev, setup), habit
         self.see = self.hands.see
+        self._no_bolt = 0              # looks in a row with the coil on and no bolt on the screen
+        self._rest_h = 1.0             # hours of rest after the next failure
+        self._rest_until = -1e18       # the coil did not help: leave it off until then
 
     def glance(self, brain) -> Tuple[Optional[float], Optional[bool]]:
         """Battery level (0..1) and charging as the LLM reads them; wakes a dark screen with one tap."""
@@ -262,7 +313,7 @@ class LiteWorld:
             img = self.see()
             if img is None:
                 return None, None
-            if np.percentile(img, 99) > 60 or not wake:
+            if awake(img) or not wake:
                 break
             self.hands.tap_native(nx / 2, ny / 2)                  # works on phones with "tap to wake" switched on
         a = brain.decide("只读状态栏：报告电量百分比（battery）和是否正在充电（charging）。动作一律回复 wait，不要点任何东西。", img, [])
@@ -275,8 +326,22 @@ class LiteWorld:
         if level is None or charging is None:
             return "看不清电量，这次不动"
         t = time.time() if t is None else t
+        if t < self._rest_until:
+            return f"电量 {level:.0%}：上次无线充没有反应，过一阵再试"
+        coil = bool(self.dev.get("/status").get("charging"))
+        self._no_bolt = self._no_bolt + 1 if coil and not charging else 0
+        if charging:
+            self._rest_h = 1.0
+        if self._no_bolt >= 2:                                 # do not heat a phone that takes no charge
+            rest = self._rest_h
+            self._no_bolt, self._rest_until, self._rest_h = 0, t + 3600.0 * rest, min(8.0, 2 * rest)
+            self.hands.unplug_charger()
+            self.habit.on_failed("plug", t)
+            return f"电量 {level:.0%}：线圈开着但手机没在充电，已关闭，{rest:.0f} 小时后再试（检查线圈对位，或手机不支持无线充电）"
         what = self.habit.decide(t, level, charging, hour=hour, day=day, bedtime=bedtime)
         if what is None:
+            if charging:
+                self.hands.keep_charging()
             return f"电量 {level:.0%}{'，充电中' if charging else ''}：不动"
         rep = self.hands.plug_charger() if what == "plug" else self.hands.unplug_charger()
         if not rep.ok:
@@ -286,7 +351,8 @@ class LiteWorld:
 
 # ---------------------------------------------------------------------- set-up
 ARM_POSES = [(x, y) for y in (24, 62, 100, 138, 166) for x in (-38, 0, 38)]
-TOUCH_PTS = [(x, y) for y in (.1, .5, .9) for x in (.12, .5, .88)]
+# the browser's own bars take up to about 1/5 of the screen at the top or bottom: stay between them
+TOUCH_PTS = [(x, y) for y in (.26, .5, .74) for x in (.12, .5, .88)]
 CHECK_PTS = [(.3, .3), (.7, .3), (.3, .7), (.7, .7)]
 
 
@@ -294,6 +360,36 @@ def _go(h: LiteHands, x: float, y: float) -> None:
     bad = h._run("/move", {"x": float(x), "y": float(y)})
     if bad:
         raise RuntimeError(f"标定中断：{bad}")
+
+
+def find_directions(dev, s: Setup, h: "LiteHands", say) -> None:
+    """Which way each servo turns, seen by the camera: small moves from the middle pose."""
+    st = dev.get("/status")
+    if max(abs(st["p1"] - s.cal.z1), abs(st["p2"] - s.cal.z2)) > 250:
+        dev.post("/stop")
+        raise RuntimeError("手臂已松开：请用手摆回中间姿势，再运行一次 setup")
+    eye = Eye.fit(dev.frame())
+    for j in (0, 1):
+        st = dev.get("/status")
+        q = np.array(K.from_steps(st["p1"], st["p2"], s.cal))
+        a = eye.head(dev.frame())
+        q2 = q + np.eye(2)[j] * 8.0
+        _go(h, *K.fk(*q2, s.cal))
+        b = eye.head(dev.frame())
+        if a is None or b is None:
+            raise RuntimeError("看不到笔座上的定位码：检查标签是否贴好、手臂是否在中间姿势")
+        want = np.array(K.fk(*q2, s.cal)) - np.array(K.fk(*q, s.cal))
+        got = b - a
+        if np.hypot(*got) < 0.4 * np.hypot(*want):
+            raise RuntimeError(f"{'肘' if j else '肩'}部舵机几乎没动：检查编号、供电和舵盘螺丝")
+        _go(h, *K.fk(*q, s.cal))
+        if got @ want < 0:
+            if j == 0:
+                s.cal.s1 *= -1
+            else:
+                s.cal.s2 *= -1
+            dev.post("/config", s.cal.dict())
+            say(f"{'肘' if j else '肩'}部舵机转向相反，已自动改正")
 
 
 def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
@@ -307,6 +403,7 @@ def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
     if not st.get("servos") or not st.get("camera"):
         raise RuntimeError("舵机或相机没有应答：先检查接线")
     dev.post("/config", s.cal.dict())
+    find_directions(dev, s, h, say)
     h.park()
     s.eye = Eye.fit(dev.frame())
     say(f"底板定位码：误差 {s.eye.residual_mm:.2f} mm")
@@ -347,15 +444,17 @@ def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
     return s
 
 
-def add_phone(dev, s: Setup, name: str, thickness: float, corners=None, say: Callable[[str], None] = print) -> dict:
+def add_phone(dev, s: Setup, name: str, thickness: float, corners=None, say: Callable[[str], None] = print,
+              nav: str = "gesture") -> dict:
     """A new phone (or the same one put back): it shows the white set-up page http://phonehand.local/touch.
     Finds the screen, then touches it in 9 places and corrects the arm by where the dots appear."""
     h = LiteHands(dev, s, look=True)
     h.park()
     img = dev.frame()
     s.eye = Eye.fit(img, cam=s.eye.cam)
-    s.phone = PhoneProfile(name, float(thickness))
+    s.phone = PhoneProfile(name, float(thickness), nav=nav)
     s.phone.screen = corners or find_screen(img, s.eye, s.phone.z)
+    check_screen(img, s.eye, s.phone)
     w, ln = s.phone.size
     say(f"屏幕 {w:.1f} × {ln:.1f} mm")
     for p in s.phone.problems():

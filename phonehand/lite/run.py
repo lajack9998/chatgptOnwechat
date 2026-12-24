@@ -3,7 +3,7 @@
     export PHONEHAND_LITE_TOKEN=固件里写的那串口令
     python -m phonehand.lite.run status                          # 控制板、舵机、相机、温度是否正常
     python -m phonehand.lite.run servo-id --set 2                # 只接一个舵机时给它编号：肩 1，肘 2
-    python -m phonehand.lite.run center                          # 把手臂摆到中间姿势后执行，记为零位
+    python -m phonehand.lite.run center                          # 松开手臂，等你摆成中间姿势后记为零位
     python -m phonehand.lite.run pen --up 1900 --down 1100       # 调抬笔舵机的两个位置
     python -m phonehand.lite.run setup                           # 自动标定相机和手臂（不放手机）
     python -m phonehand.lite.run phone --name 我的手机 --thickness 9.5   # 换手机：屏幕上先打开设置页
@@ -21,7 +21,7 @@ import random
 import sys
 import time
 
-from .robot import Device, DeviceError, LiteWorld, Setup, add_phone, calibrate_arm
+from .robot import WHY, Device, DeviceError, LiteWorld, Setup, add_phone, calibrate_arm
 
 
 def device(host: str) -> Device:
@@ -56,12 +56,7 @@ def watch(w: LiteWorld, minutes=(5.0, 15.0)) -> None:
         except (DeviceError, RuntimeError) as e:
             print(time.strftime("%H:%M"), "出错，稍后再试：", e, flush=True)
         end = time.time() + 60 * random.uniform(*minutes)
-        while time.time() < end:                             # the board turns the coil off when nobody asks for 10 min
-            time.sleep(30)
-            try:
-                w.dev.get("/status")
-            except DeviceError:
-                pass
+        time.sleep(max(0.0, end - time.time()))              # a charge that is not renewed ends after 30 min
 
 
 def main() -> None:
@@ -78,12 +73,15 @@ def main() -> None:
     p = sp.add_parser("phone")
     p.add_argument("--name", required=True)
     p.add_argument("--thickness", type=float, required=True, help="带壳厚度（mm，不算镜头凸起），用卡尺量")
+    p.add_argument("--nav", choices=("gesture", "buttons"), default="gesture",
+                   help="回主屏幕的方式：gesture 上滑手势；buttons 底部有三个按键的安卓手机")
     p.add_argument("--corners", help="自动找屏幕失败时手动给四角：x,y 左上 右上 右下 左下，共 8 个数（mm，底板坐标）")
     p = sp.add_parser("do")
     p.add_argument("task")
     p.add_argument("--pause-charge", action="store_true", help="触摸时暂停无线充电（充电干扰触摸屏时用）")
     p = sp.add_parser("charge")
     p.add_argument("state", choices=("on", "off"))
+    p.add_argument("--minutes", type=int, default=60, help="到时间自动停止（1–360）")
     p = sp.add_parser("shot")
     p.add_argument("path")
     a = ap.parse_args()
@@ -101,6 +99,8 @@ def main() -> None:
                 r = dev.post("/servo_id", {"from": a.set, "to": a.set})        # it already has this number
             print("好了" if r["ok"] else "没有应答：检查接线和供电")
         elif a.cmd == "center":
+            dev.post("/stop")                                # the servos let go
+            input("手臂已松开。用手摆成中间姿势，扶稳，按回车…")
             dev.post("/config", {"centre_servos": True})
             print("已记为中间位置")
         elif a.cmd == "pen":
@@ -113,12 +113,12 @@ def main() -> None:
             c = [float(v) for v in a.corners.replace("，", ",").split(",")] if a.corners else None
             if c is not None and len(c) != 8:
                 raise SystemExit("--corners 要 8 个数")
-            add_phone(dev, s, a.name, a.thickness, None if c is None else [c[i:i + 2] for i in range(0, 8, 2)])
+            add_phone(dev, s, a.name, a.thickness, None if c is None else [c[i:i + 2] for i in range(0, 8, 2)], nav=a.nav)
             s.save()
             print("手机录入完成")
         elif a.cmd == "charge":
-            r = dev.post("/charge", {"on": a.state == "on"})
-            print(r["charge_state"])
+            r = dev.post("/charge", {"on": a.state == "on", "minutes": a.minutes})
+            print({"charging": f"充电中，{a.minutes} 分钟后自动停止", "off": "已关闭"}.get(r["charge_state"]) or WHY.get(r["charge_state"], r["charge_state"]))
         elif a.cmd == "shot":
             from PIL import Image
             w = world(a.host)

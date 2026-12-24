@@ -15,16 +15,17 @@ constexpr float Q1_MID = 230.0f, Q2_MID = -100.0f;
 constexpr float STEPS_PER_DEG = 4096.0f / 360.0f;
 constexpr float PARK_X = 88.0f, PARK_Y = -58.0f;
 constexpr float BOX_X0 = -48.0f, BOX_X1 = 100.0f, BOX_Y0 = -70.0f, BOX_Y1 = 182.0f;  // pen may go here
-constexpr float SPEED_DPS = 120.0f, SWIPE_DPS = 150.0f;   // joint speed limits (servo at 5 V: about 220)
+constexpr float SPEED_DPS = 90.0f, SWIPE_DPS = 110.0f;   // joint speed limits of a plan
+constexpr int TORQUE_LIMIT = 700;         // of 1000: a hand can stop the arm; enough speed left for the plans
 constexpr int TICK_MS = 20;               // servo set-point period
 constexpr int PEN_DOWN_MS = 110, PEN_UP_MS = 110, SETTLE_MS = 120;
 constexpr int LIFT_LEAD_MS = 15;          // the pen leaves the glass this long after the command (thin phone; thick: ~50)
 constexpr int MAX_HOLD_MS = 5000, MAX_SWIPE_MS = 4000;
 constexpr float T_OFF_C = 42.0f, T_ON_C = 37.0f;
-constexpr uint32_t HOST_LOST_MS = 600000u;
+constexpr int LEASE_MIN = 30, CHARGE_MAX_MIN = 360;
 constexpr float DEG = 57.29577951308232f;
 
-struct Cal { int s1 = 1, s2 = -1; float z1 = 2048, z2 = 2048, sx = 106, sy = 90; };
+struct Cal { int s1 = -1, s2 = 1; float z1 = 2048, z2 = 2048, sx = 106, sy = 90; };
 struct Pt { float x, y; };
 struct Joint { float q1, q2; };
 struct Step { float x, y; bool down; };   // one TICK_MS
@@ -45,6 +46,14 @@ inline bool ik(float x, float y, const Cal &c, Joint &out) {
 inline Pt fk(const Joint &q, const Cal &c) {
   float a = q.q1 / DEG, b = (q.q1 + q.q2) / DEG;
   return {c.sx + L1 * cosf(a) + L2 * cosf(b), c.sy + L1 * sinf(a) + L2 * sinf(b)};
+}
+
+// Plans assume the elbow on its usual side.  A limp arm pushed straight, over, or fully folded would jump.
+inline bool posture_ok(const Joint &q, const Cal &c) {
+  Pt p = fk(q, c);
+  Joint r;
+  if (!ik(p.x, p.y, c, r)) return false;
+  return fabsf(remainderf(r.q1 - q.q1, 360)) < 5 && fabsf(remainderf(r.q2 - q.q2, 360)) < 5;
 }
 
 inline bool allowed(float x, float y, const Cal &c) {
@@ -155,21 +164,33 @@ inline bool parse_status(const uint8_t *b, size_t len, uint8_t id, size_t n, uin
 
 // ---------------------------------------------------------------- charger guard
 // The computer decides WHEN to charge (it reads the battery level through the camera); this decides whether it
-// is ALLOWED: never with a missing sensor, a hot phone, or a computer that has gone silent.
+// is ALLOWED: never with a missing sensor or a hot phone, and only for the time asked for (a computer that no
+// longer reads the battery does not renew the request).  A refused request is forgotten, not kept for later.
 struct ChargeGuard {
   bool want = false, hot = false;
   const char *why = "off";
-  bool update(float temp_c, uint32_t ms_since_host) {
-    bool sensor = isfinite(temp_c) && temp_c > -20 && temp_c < 100;
-    if (sensor && temp_c >= T_OFF_C) hot = true;
-    if (sensor && temp_c <= T_ON_C) hot = false;
-    if (ms_since_host > HOST_LOST_MS) want = false;
-    if (!want) { why = "off"; return false; }
-    if (!sensor) { why = "temperature sensor fault"; return false; }
-    if (hot) { why = "too hot, cooling"; return false; }
+  uint32_t asked = 0, began = 0, lease = 0;
+  static bool sensor(float t) { return isfinite(t) && t > -20 && t < 100; }
+  bool request(bool on, float temp_c, uint32_t now, int minutes) {
+    if (on && !want) began = now;
+    want = on;
+    asked = now;
+    lease = 60000u * (uint32_t)clampi(minutes, 1, CHARGE_MAX_MIN);
+    bool ok = update(temp_c, now);
+    if (!ok) want = false;
+    return ok;
+  }
+  bool update(float temp_c, uint32_t now) {
+    if (sensor(temp_c) && temp_c >= T_OFF_C) hot = true;
+    if (sensor(temp_c) && temp_c <= T_ON_C) hot = false;
+    if (!want) { if (!on_reason_kept()) why = "off"; return false; }
+    if (now - asked > lease || now - began > 60000u * CHARGE_MAX_MIN) { want = false; why = "time is up"; return false; }
+    if (!sensor(temp_c)) { want = false; why = "temperature sensor fault"; return false; }
+    if (hot) { why = "too hot, cooling"; return false; }       // goes on by itself when cool, within the time asked for
     why = "charging";
     return true;
   }
+  bool on_reason_kept() const { return why[0] == 't'; }        // show why it stopped until the next request
 };
 // 10 k NTC (B 3950) to GND with 10 k to 3V3, ratio = V / 3V3
 inline float ntc_c(float ratio) {

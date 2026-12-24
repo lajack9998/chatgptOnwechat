@@ -129,6 +129,7 @@ class PhoneProfile:
     name: str
     thickness: float                                # with its case, at the deck
     screen: List[List[float]] = field(default_factory=list)      # lit area, mm: TL, TR, BR, BL
+    nav: str = "gesture"                            # go home by swiping up, or "buttons": tap the middle of the bottom bar
 
     @property
     def z(self) -> float:
@@ -191,6 +192,7 @@ def find_screen(img: np.ndarray, eye: Eye, z: float) -> List[List[float]]:
         return a + step * float(np.clip((va - lit * .5) / max(va - vb, 1e-6), 0, 3))
     left = [sub(g[y], int(np.argmax(m[y])), -1) for y in ys]
     right = [sub(g[y], m.shape[1] - 1 - int(np.argmax(m[y][::-1])), 1) for y in ys]
+    xs = np.arange(bx + int(bw * .08), bx + int(bw * .92), 3)          # with a notch only the outer "ears" reach the top
     top = [sub(g[:, x], int(np.argmax(m[:, x])), -1) for x in xs]
     bot = [sub(g[:, x], m.shape[0] - 1 - int(np.argmax(m[:, x][::-1])), 1) for x in xs]
 
@@ -202,7 +204,17 @@ def find_screen(img: np.ndarray, eye: Eye, z: float) -> List[List[float]]:
             r = np.abs(v - np.polyval(c, t))
             ok = r <= max(1.0, 2.5 * float(np.median(r)))
         return c
-    lf, rt, tp, bt = line(ys, left), line(ys, right), line(xs, top), line(xs, bot)
+
+    def end(v):
+        """Line through the outermost points: rounded corners, a notch or a camera hole only cut the screen short."""
+        v = np.asarray(v, float)                                       # smaller = further out
+        n = len(v) // 4                                                # the outer quarter on each side
+        i = np.r_[np.arange(n), np.arange(len(v) - n, len(v))]
+        ok = np.r_[v[:n] < np.percentile(v[:n], 5) + .5 * k, v[-n:] < np.percentile(v[-n:], 5) + .5 * k]
+        c = line(xs[i][ok], v[i][ok])
+        near = np.abs(v - np.polyval(c, xs)) < .3 * k
+        return line(xs[near], v[near]) if near.sum() > 10 else c
+    lf, rt, tp, bt = line(ys, left), line(ys, right), end(top), -end(-np.asarray(bot, float))
 
     def cross(v, h):                                                   # x = v0 y + v1,  y = h0 x + h1
         y = (h[0] * v[1] + h[1]) / (1 - h[0] * v[0])
@@ -213,6 +225,25 @@ def find_screen(img: np.ndarray, eye: Eye, z: float) -> List[List[float]]:
        abs(np.linalg.norm(a[3] - a[0]) - np.linalg.norm(a[2] - a[1])) > 1.5:
         raise RuntimeError("找到的屏幕不是长方形：检查反光，或手动输入四个角")
     return [[round(float(x), 3), round(float(y), 3)] for x, y in c]
+
+
+def check_screen(img: np.ndarray, eye: Eye, prof: PhoneProfile) -> None:
+    """The set-up page has two squares at 1/4 and 3/4 of the screen's width.  If they are not where the found screen
+    has them, something else was found (a white phone's outline), and every tap would be stretched."""
+    w, h = prof.size
+    k = 8.0
+    c = [prof.at(0, .25).tolist(), prof.at(1, .25).tolist(), prof.at(1, .75).tolist(), prof.at(0, .75).tolist()]
+    p = eye.warp(img, c, prof.z, int(w * k), int(h * k / 2))
+    g = cv2.GaussianBlur(p if p.ndim == 2 else cv2.cvtColor(p, cv2.COLOR_BGR2GRAY), (0, 0), 2.0)
+    n, _, st, ctr = cv2.connectedComponentsWithStats((g < .5 * np.median(g)).astype(np.uint8))
+    m = [ctr[i] / k for i in range(1, n) if 3.0 < st[i, 4] / k ** 2 < 25.0 and .7 < st[i, 2] / st[i, 3] < 1.4]
+    pairs = [(a, b) for a in m for b in m if b[0] - a[0] > .3 * w and abs(b[1] - a[1]) < 3.0]
+    if not pairs:
+        raise RuntimeError("没看到设置页上的两个黑方块：手机上打开 http://phonehand.local/touch，不要缩放网页")
+    a, b = min(pairs, key=lambda q: abs(q[0][0] - w / 4) + abs(q[1][0] - .75 * w))
+    if abs(2 * (b[0] - a[0]) - w) > 2.0 or abs((a[0] + b[0]) / 2 - w / 2) > 1.5:
+        raise RuntimeError(f"找到的不是屏幕（量得宽 {w:.0f} mm，按网页应为 {2 * (b[0] - a[0]):.0f} mm），多半是浅色边框："
+                           "在屏幕四周贴一圈黑色胶带，或手动输入四个角")
 
 
 def find_mark(before: np.ndarray, after: np.ndarray, eye: Eye, prof: PhoneProfile, at_mm) -> Optional[np.ndarray]:

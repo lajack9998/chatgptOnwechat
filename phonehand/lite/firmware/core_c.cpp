@@ -21,6 +21,7 @@ int c_parse(const uint8_t *b, int n, int id, int want, uint8_t *d) { uint8_t e; 
 float c_ntc(float r) { return ntc_c(r); }
 ChargeGuard *c_guard() { return new ChargeGuard; }
 void c_guard_free(ChargeGuard *g) { delete g; }
-int c_guard_step(ChargeGuard *g, int want, float t, unsigned ms) { if (want >= 0) g->want = want; return g->update(t, ms); }
+int c_guard_step(ChargeGuard *g, int want, float t, unsigned now, int min) { return want >= 0 ? g->request(want, t, now, min) : g->update(t, now); }
+int c_posture(float q1, float q2, const float *k) { return posture_ok({q1, q2}, mk(k)); }
 const char *c_guard_why(ChargeGuard *g) { return g->why; }
 }

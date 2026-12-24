@@ -29,7 +29,7 @@ from .robot import DeviceError, LiteWorld, Setup, add_phone, calibrate_arm
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out", "lite")
 TICK = 0.02
 PEN_RATE = 210.0                     # mm/s: lift servo 0.1 s / 60 deg on a 14 mm lever
-SERVO_DPS = 220.0                    # STS3215 (7.4 V type) on a 5 V supply
+SERVO_DPS = 140.0                    # STS3215 (7.4 V type) on 5 V with the torque limit (which may cap the speed too)
 SERVO_LAG = 0.045
 
 
@@ -41,15 +41,20 @@ class PhoneBody:
     ln: float
     t: float
     bezel: Tuple[float, float, float] = (3.0, 3.0, 4.0)          # side, top, bottom (case edge included)
+    notch: float = 0.0                                           # its share of the screen's width
+    bars: Tuple[float, float] = (0.11, 0.05)                     # browser's and system's bars, share of the height
+    frame: int = 28                                              # brightness of the front frame
 
 
-PHONES = [PhoneBody("小屏", 66.0, 134.0, 8.5), PhoneBody("常见", 75.0, 160.0, 9.5), PhoneBody("大屏带壳", 88.0, 177.0, 15.0)]
+PHONES = [PhoneBody("小屏", 66.0, 134.0, 8.5), PhoneBody("常见", 75.0, 160.0, 9.5, notch=.41, bars=(.07, .16)),
+          PhoneBody("大屏带壳", 88.0, 177.0, 15.0)]
 
 
 def random_phone(r) -> PhoneBody:
     w = float(r.uniform(66, 88))
     return PhoneBody("随机", w, float(np.clip(w * r.uniform(1.95, 2.2), 132, 178)), float(r.uniform(7.5, 15.5)),
-                     (float(r.uniform(2.5, 4)), float(r.uniform(2.5, 4)), float(r.uniform(2.8, 5))))
+                     (float(r.uniform(2.5, 4)), float(r.uniform(2.5, 4)), float(r.uniform(2.8, 5))),
+                     float(r.choice([0, 0, .35, .41, .56])), ((.12, .05), (.07, .18), (.13, .07))[int(r.integers(3))])
 
 
 @dataclass
@@ -74,7 +79,7 @@ class Truth:
     def draw(cls, seed: int) -> "Truth":
         r = np.random.default_rng((seed, 77))
         u = lambda a: float(r.uniform(-a, a))                    # noqa: E731
-        return cls(K.Cal(1, -1, 2048 + u(60), 2048 + u(60), L.SX + u(.5), L.SY + u(.5)), L.L1 + u(.25), L.L2 + u(.25),
+        return cls(K.Cal(-1, 1, 2048 + u(60), 2048 + u(60), L.SX + u(.5), L.SY + u(.5)), L.L1 + u(.25), L.L2 + u(.25),
                    (u(.6), u(.6)), (u(.5), u(.5)), (L.CAM[0] + u(4), L.CAM[1] + u(4), L.CAM[2] + u(5)), (u(1.5), u(1.5)), u(2.0),
                    L.CAM_PX[0] / 2 / L.CAM_TAN * (1 + u(.03)), float(r.uniform(-.09, .02)), (u(15), u(15)),
                    (u(1.5), float(r.uniform(0, .6)), u(.5)), u(.3))
@@ -94,7 +99,8 @@ class VirtualDevice:
         self.cal, self.t, self.fault, self.temp = K.Cal(), 0.0, "", 26.0
         self.guard, self.want, self.charging = FW.Guard(), False, False
         self.has_qi = True
-        a = K.ik(70.0, -40.0)
+        self.bar_hits = 0
+        a = (K.Q1_MID + 3.0, K.Q2_MID - 4.0)                     # put about in the middle pose by hand
         self.motor = np.array(K.from_steps(*K.to_steps(*a, self.cal), self.tr.cal))      # true gear angles
         self.out = self.motor.copy()                                                     # link angles after the play
         self.pen_z = L.PEN_UP_Z
@@ -164,12 +170,15 @@ class VirtualDevice:
         if self.mode == "ui":
             self.phone.touch(kind, x, y, self.t)
         elif kind == "down":
-            self.dot = (x, y)
+            if self.body.bars[0] < y / NY < 1 - self.body.bars[1]:
+                self.dot = (x, y)
+            else:
+                self.bar_hits += 1                               # the address bar opens, not a dot
 
     # ------------------------------------------------------------------ charger
     def _power(self) -> None:
         self.temp += ((38.0 if self.charging else 26.0) - self.temp) * TICK / 600.0
-        self.charging, self.charge_why = self.guard.step(None, self.temp, 0)
+        self.charging, self.charge_why = self.guard.step(None, self.temp, self.t * 1000)
         self.phone.set_power(self.charging and self.has_qi, self.t)
 
     # ------------------------------------------------------------------ the board's HTTP interface
@@ -179,6 +188,8 @@ class VirtualDevice:
 
     def _plan(self, kind: str, a, b=(0, 0), ms: int = 60) -> dict:
         self.fault = ""
+        if not FW.posture_ok(*K.from_steps(*self._pos(), self.cal), self.cal):
+            raise DeviceError("arm folded or bent the wrong way (HTTP 409)")
         cur = FW.fk(*K.from_steps(*self._pos(), self.cal), self.cal)
         p = FW.plan(kind, cur, a, b, ms, self.cal)
         if p is None:
@@ -208,7 +219,7 @@ class VirtualDevice:
         if path == "/config":
             self.cal = K.Cal(**{k: d.get(k, v) for k, v in self.cal.dict().items()})
         elif path == "/charge":
-            self.charging, self.charge_why = self.guard.step(bool(d["on"]), self.temp, 0)
+            self.charging, self.charge_why = self.guard.step(bool(d["on"]), self.temp, self.t * 1000, d.get("minutes", L.LEASE_MIN))
             self.phone.set_power(self.charging and self.has_qi, self.t)
             return {"ok": self.charging == d["on"], "charging": self.charging, "charge_state": self.charge_why}
         elif path == "/park":
@@ -299,7 +310,7 @@ class VirtualDevice:
             b = self.body
             deck = np.full((200, 200, 3), 120, np.uint8)
             self._lay(img, deck, np.array([[200 / 64, 0, 100], [0, -200 / 189, 200 * 185 / 189], [0, 0, 1.0]]), L.DECK_Z)
-            case = np.full((int(b.ln * 4), int(b.w * 4), 3), 28, np.uint8)
+            case = np.full((int(b.ln * 4), int(b.w * 4), 3), b.frame, np.uint8)
             self._lay(img, case, self._tex_M(T[:2] @ [-b.w / 2, b.ln, 1], ux, uy, 4.0), L.DECK_Z + b.t)
             self._static["bg"] = img
         return self._static["bg"].copy()
@@ -310,12 +321,22 @@ class VirtualDevice:
         x0, y0, x1, y1 = self._screen_rect()
         if self.mode == "page":
             tex = np.full((NY // 2, NX // 2, 3), 250, np.uint8)
+            top, bot = (int(b * NY / 2) for b in self.body.bars)
+            for a, b in ((top // 3, top - 6), (NY // 2 - bot + 6, NY // 2 - bot // 2)):   # address field in the white bars
+                tex[a:max(a, b), NX // 20:NX // 2 - NX // 20] = 228
+            mid, s = (top + NY // 2 - bot) // 2, int(1.45 * NX / 2 / (x1 - x0))
+            for cx in (NX // 8, 3 * NX // 8):
+                tex[mid - s:mid + s, cx - s:cx + s] = 0
             if self.dot is not None:
                 k = NX / 2 / (x1 - x0)
                 cv2.circle(tex, (int(self.dot[0] / 2), int(self.dot[1] / 2)), int(1.6 * k), (0, 0, 0), -1, cv2.LINE_AA)
         else:
             tex = self.phone.render(0.5)[:, :, ::-1]
         th, tw = tex.shape[:2]
+        if self.body.notch:
+            tex = tex.copy()
+            a = int(tw * (1 - self.body.notch) / 2)
+            tex[:int(5.0 * th / (y1 - y0)), a:tw - a] = 0
         ux, uy = T[:2, 0], -T[:2, 1]
         A = np.array([[ux[0] * tw / (x1 - x0), ux[1] * tw / (x1 - x0)], [uy[0] * th / (y1 - y0), uy[1] * th / (y1 - y0)]])
         tl = T[:2] @ [x0, y1, 1]
