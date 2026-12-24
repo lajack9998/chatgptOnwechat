@@ -420,10 +420,13 @@ class Agent:
     def __init__(self, hands, brain: Brain, see: Callable[[], Optional[np.ndarray]], habit=None,
                  battery_clock: Optional[Callable[[], float]] = None,
                  dialog_sense: Optional[Callable[[], Optional[str]]] = None,
-                 hour_of_day: Optional[Callable[[], float]] = None):
+                 hour_of_day: Optional[Callable[[], float]] = None, icon_reader: bool = True):
         """habit: brain.habits.ChargingHabit (when to plug / unplug, decided like a person);
         battery_clock(): battery time in s; dialog_sense(): text of a system dialog on screen, if any;
-        hour_of_day(): local time in hours (default: the computer's clock when there is no battery clock)."""
+        hour_of_day(): local time in hours (default: the computer's clock when there is no battery clock);
+        icon_reader: read the battery icon with vision/statusbar.py, which knows one phone's status bar only.
+        False (any phone model): the battery level, bolt and dialogs come from the LLM's replies."""
+        self.icon_reader = icon_reader
         self.hands, self.brain, self.see = hands, brain, see
         self.habit, self.battery_clock, self.dialog_sense = habit, battery_clock, dialog_sense
         if hour_of_day is None and battery_clock is None:
@@ -445,7 +448,7 @@ class Agent:
         if self.habit is None or screen is None:
             return None
         from ..vision.statusbar import read_battery, read_low_battery_dialog
-        rd = read_battery(screen)
+        rd = read_battery(screen) if self.icon_reader else None
         last = self.history[-1] if self.history else None
         if rd is not None:
             level, charging = rd.level, rd.charging
@@ -456,7 +459,8 @@ class Agent:
         if self.dialog_sense is not None:
             dialog = self.dialog_sense()
         else:
-            dialog = read_low_battery_dialog(screen) or (last.dialog if last is not None else None)
+            dialog = (read_low_battery_dialog(screen) if self.icon_reader else None) \
+                or (last.dialog if last is not None else None)
         t = self.battery_clock() if self.battery_clock else time.time()
         self.battery_seen.append((t, level, charging))
         what = self.habit.decide(t, level, charging, dialog, day=day, bedtime=bedtime,

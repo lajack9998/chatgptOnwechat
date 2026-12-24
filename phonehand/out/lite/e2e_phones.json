@@ -1,0 +1,98 @@
+[
+ {
+  "seed": 0,
+  "phone_mm": [
+   66.0,
+   134.0,
+   8.5
+  ],
+  "setup": {
+   "screen_mm": [
+    60.1,
+    127.2
+   ],
+   "first_error_mm": 0.39,
+   "check_mm": [
+    0.11,
+    0.15,
+    0.1,
+    0.12
+   ],
+   "missed": 0,
+   "problems": []
+  },
+  "screen_corner_error_mm": 0.24,
+  "tasks_ok": 3,
+  "tasks": 3,
+  "taps": 14,
+  "stray": 0,
+  "tap_err_mean_mm": 0.13,
+  "tap_err_p95_mm": 0.25,
+  "tap_err_max_mm": 0.28,
+  "charging_ok": true
+ },
+ {
+  "seed": 0,
+  "phone_mm": [
+   75.0,
+   160.0,
+   9.5
+  ],
+  "setup": {
+   "screen_mm": [
+    69.1,
+    153.2
+   ],
+   "first_error_mm": 0.37,
+   "check_mm": [
+    0.04,
+    0.03,
+    0.06,
+    0.07
+   ],
+   "missed": 0,
+   "problems": []
+  },
+  "screen_corner_error_mm": 0.27,
+  "tasks_ok": 3,
+  "tasks": 3,
+  "taps": 14,
+  "stray": 0,
+  "tap_err_mean_mm": 0.11,
+  "tap_err_p95_mm": 0.25,
+  "tap_err_max_mm": 0.27,
+  "charging_ok": true
+ },
+ {
+  "seed": 0,
+  "phone_mm": [
+   88.0,
+   177.0,
+   15.0
+  ],
+  "setup": {
+   "screen_mm": [
+    82.1,
+    170.3
+   ],
+   "first_error_mm": 0.31,
+   "check_mm": [
+    0.08,
+    0.09,
+    0.06,
+    0.19
+   ],
+   "missed": 0,
+   "problems": []
+  },
+  "screen_corner_error_mm": 0.3,
+  "tasks_ok": 3,
+  "tasks": 3,
+  "taps": 14,
+  "stray": 0,
+  "tap_err_mean_mm": 0.11,
+  "tap_err_p95_mm": 0.18,
+  "tap_err_max_mm": 0.25,
+  "charging_ok": true
+ }
+]

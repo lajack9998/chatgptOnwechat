@@ -1,0 +1,266 @@
+{
+ "deck": {
+  "cn": "手机托台",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/deck.stl"
+  },
+  "volume_mm3": 77790.3,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   64.0,
+   189.0,
+   18.0
+  ],
+  "mass_g_est": 98.8
+ },
+ "coil_carriage": {
+  "cn": "充电线圈滑座",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/coil_carriage.stl"
+  },
+  "volume_mm3": 11188.1,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   54.2,
+   54.2,
+   9.0
+  ],
+  "mass_g_est": 14.2
+ },
+ "bump_wedge": {
+  "cn": "镜头凸起托楔",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/bump_wedge.stl"
+  },
+  "volume_mm3": 8729.6,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   64.0,
+   44.0,
+   5.4
+  ],
+  "mass_g_est": 11.1
+ },
+ "shoulder_tower": {
+  "cn": "肩部舵机座",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "倒放（顶面朝下），法兰处加支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/shoulder_tower.stl"
+  },
+  "volume_mm3": 24985.2,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   30.8,
+   77.3,
+   48.4
+  ],
+  "mass_g_est": 31.7
+ },
+ "shoulder_pad": {
+  "cn": "肩部舵机垫块",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/shoulder_pad.stl"
+  },
+  "volume_mm3": 9785.5,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   24.3,
+   44.8,
+   10.8
+  ],
+  "mass_g_est": 12.4
+ },
+ "link1": {
+  "cn": "大臂",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "底面朝下，两端落差 1.4 mm 处加支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/link1.stl"
+  },
+  "volume_mm3": 36546.4,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   132.2,
+   40.0,
+   29.4
+  ],
+  "mass_g_est": 46.4
+ },
+ "elbow_lid": {
+  "cn": "肘部压条",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "倒放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/elbow_lid.stl"
+  },
+  "volume_mm3": 2969.7,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   51.3,
+   40.0,
+   10.6
+  ],
+  "mass_g_est": 3.8
+ },
+ "link2": {
+  "cn": "小臂（带笔座）",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "底面朝下，上导向块下面加支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/link2.stl"
+  },
+  "volume_mm3": 34600.9,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   112.0,
+   30.0,
+   70.0
+  ],
+  "mass_g_est": 43.9
+ },
+ "pen_collar": {
+  "cn": "笔夹环",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/pen_collar.stl"
+  },
+  "volume_mm3": 914.5,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   17.0,
+   23.0,
+   6.0
+  ],
+  "mass_g_est": 1.2
+ },
+ "mast_foot": {
+  "cn": "立柱底座",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/mast_foot.stl"
+  },
+  "volume_mm3": 27286.4,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   60.0,
+   40.0,
+   42.0
+  ],
+  "mass_g_est": 34.7
+ },
+ "boom": {
+  "cn": "相机横臂",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，立柱套下面加支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/boom.stl"
+  },
+  "volume_mm3": 33779.7,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   56.0,
+   165.0,
+   32.0
+  ],
+  "mass_g_est": 42.9
+ },
+ "camera_tray": {
+  "cn": "摄像头板托盘",
+  "material": "PETG",
+  "qty": 1,
+  "group": "lite",
+  "chiral": false,
+  "orient": "平放，不用支撑",
+  "settings": "0.2 mm 层高, 4 层壁, 30% 填充",
+  "files": {
+   "common": "stl/camera_tray.stl"
+  },
+  "volume_mm3": 22822.1,
+  "solids": 1,
+  "valid": true,
+  "watertight": true,
+  "bbox_mm": [
+   56.0,
+   82.0,
+   14.0
+  ],
+  "mass_g_est": 29.0
+ }
+}

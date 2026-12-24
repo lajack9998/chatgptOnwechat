@@ -11,7 +11,7 @@
     r.tap(590, 1700); r.swipe(590, 2000, 590, 900); r.home()   # native screen pixels
     out = r.run_workflow("fleet/workflows/01_calculator.json")   # out.status: verified / reported / failed / error
 
-A real robot: build its `hands` (motion.hands.Hands on the servo bus) and `see` (the calibrated eyes) and
+The low-cost robot: `PhoneRobot.lite("phonehand.local", TOKEN)`.  Another real robot: build its `hands` (motion.hands.Hands on the servo bus) and `see` (the calibrated eyes) and
 pass them to `PhoneRobot(hands, see)`; everything else is the same code.
 
 Workflow steps can also be commands instead of sentences (fleet/workflow.py): {"do": "charge"},
@@ -64,6 +64,7 @@ class PhoneRobot:
         self.habit = habit
         self.battery_clock = battery_clock
         self.habit_on = habit is not None
+        self.icon_reader = getattr(world, "icon_reader", True)     # False: any phone, the LLM reads the battery
         self.brain_factory: Optional[Callable[[], object]] = None
         self.skills = skills if skills is not None else SkillLibrary()
         self.learn = True                 # store successful LLM runs as skills
@@ -82,6 +83,15 @@ class PhoneRobot:
         clock = lambda: bat.clock(w.arm.t)                 # noqa: E731
         return cls(w.hands, w.see, world=w, habit=ChargingHabit(seed=seed), battery_clock=clock, **kw)
 
+    @classmethod
+    def lite(cls, host: str, token: str, seed: Optional[int] = None, **kw) -> "PhoneRobot":
+        """The low-cost robot (docs/LITE.md), already set up with `python -m phonehand.lite.run`."""
+        from .brain.habits import ChargingHabit
+        from .lite.robot import Device, LiteWorld, Setup
+        habit = ChargingHabit(seed=int(time.time()) if seed is None else seed)
+        w = LiteWorld(Device(host, token), Setup.load(), habit)
+        return cls(w.hands, w.see, world=w, habit=habit, **kw)
+
     def connect_llm(self, kind: str, model: str, key: str, base: str = "") -> str:
         """kind 'anthropic' (Claude) or 'openai' (any OpenAI-compatible vision model).  Returns the test reply.
         The key stays in this process's memory."""
@@ -98,7 +108,7 @@ class PhoneRobot:
 
     def _agent(self, brain) -> Agent:
         return Agent(self.hands, brain, self.see, habit=self.habit if self.habit_on else None,
-                     battery_clock=self.battery_clock)
+                     battery_clock=self.battery_clock, icon_reader=self.icon_reader)
 
     # ------------------------------------------------------------------ direct commands
     def screen(self) -> Optional[np.ndarray]:
@@ -137,6 +147,11 @@ class PhoneRobot:
 
     def battery(self):
         """(level 0..1, charging) as the eyes read the status bar, or None."""
+        if not self.icon_reader:
+            if self.brain_factory is None:
+                return None
+            level, charging = self.world.glance(self.brain_factory())
+            return None if level is None or charging is None else (level, charging)
         from .vision.statusbar import read_battery
         s = self.screen()
         rd = read_battery(s) if s is not None else None
@@ -144,7 +159,7 @@ class PhoneRobot:
 
     def wait(self, minutes: float) -> None:
         """Let time pass (in the simulator the phone's clock and battery jump ahead; on hardware: sleep)."""
-        if self.world is not None:
+        if hasattr(self.world, "phone"):
             self.world.phone.idle(minutes * 60.0)
         else:
             time.sleep(minutes * 60.0)

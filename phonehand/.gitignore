@@ -4,4 +4,6 @@ __pycache__/
 out/step/
 out/fleet/
 out/desk/step/
+out/lite/step/
+out/lite/state.json
 out/skills/

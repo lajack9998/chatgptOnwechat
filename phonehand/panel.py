@@ -5,7 +5,7 @@
 * 大脑可以接 Claude（Anthropic 接口），也可以接 GPT / 通义千问 / Kimi 等任何 OpenAI 兼容接口，
   只要模型能看图（视觉模型）。
 * API Key 只保存在这个进程的内存里，不写入任何文件，面板只监听本机 127.0.0.1。
-* 现在驱动的是仿真里的机器人（sim/e2e.py 的 World：同样的眼睛、手和运动代码）；接上实物后换成真机即可。
+* 默认驱动仿真里的机器人（sim/e2e.py 的 World：同样的眼睛、手和运动代码）；低成本版真机加 --lite 地址（docs/LITE.md）。
 """
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ class Robot:
         self.busy = False
         self.stop = False
         self.eye: Optional[bytes] = None
+        self.make_world = None                   # set by --lite: the real low-cost robot instead of the simulator
 
     def say(self, s: str) -> None:
         self.log.append(time.strftime("%H:%M:%S ") + s)
@@ -49,7 +50,13 @@ class Robot:
 
     def ensure_world(self):
         with self.world_lock:                    # the start-up thread and a first task must not build two
-            if self.world is None:
+            if self.world is None and self.make_world is not None:
+                self.say("正在连接低成本版机器人……")
+                self.world = self.make_world()
+                self.world.hands.park()
+                self.snap()
+                self.say("机器人就绪。")
+            elif self.world is None:
                 from .sim.e2e import World
                 self.say("正在启动机器人（仿真）……")
                 self.world = World(seed=0)
@@ -105,7 +112,8 @@ class Robot:
     def run_task(self, text: str, max_steps: int = 30) -> None:
         try:
             w = self.ensure_world()
-            agent = Agent(w.hands, LLMBrain(self.provider), w.see)
+            agent = Agent(w.hands, LLMBrain(self.provider), w.see, habit=getattr(w, "habit", None),
+                          icon_reader=getattr(w, "icon_reader", True))
             self.say(f"任务：{text}")
             for _ in range(max_steps):
                 if self.stop:
@@ -183,8 +191,15 @@ class H(LocalHandler):
             self.send(404, b"")
 
 
+def _start() -> None:
+    try:
+        R.ensure_world()
+    except Exception as e:                                       # noqa: BLE001 - shown in the panel
+        R.say(f"机器人没有就绪：{e}")
+
+
 def main(port: int = 8765) -> None:
-    threading.Thread(target=R.ensure_world, daemon=True).start()
+    threading.Thread(target=_start, daemon=True).start()
     print(f"打开 http://127.0.0.1:{port}")
     ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()
 
@@ -193,4 +208,9 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=8765)
-    main(ap.parse_args().port)
+    ap.add_argument("--lite", metavar="地址", help="连接低成本版真机，例如 phonehand.local（口令放在环境变量 PHONEHAND_LITE_TOKEN）")
+    args = ap.parse_args()
+    if args.lite:
+        from .lite.run import world as _lite
+        R.make_world = lambda: _lite(args.lite)
+    main(args.port)

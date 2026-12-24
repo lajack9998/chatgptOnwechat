@@ -1,0 +1,8 @@
+{
+ "poses": 61,
+ "unexpected": [],
+ "mated_mm3": {
+  "lift_servo+lever": 9.3,
+  "lever+pen_collar": 4.3
+ }
+}

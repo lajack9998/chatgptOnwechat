@@ -76,6 +76,11 @@ _SEG = {"proximal": "近节", "middle": "中节", "distal": "远节", "nail": "�
 
 
 def cn_name(name: str) -> str:
+    try:                                   # a build may name its own parts ("cn" in parts.json)
+        with open(os.path.join(OUT, "parts.json"), encoding="utf-8") as f:
+            return json.load(f)[name]["cn"]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
     side = "（左臂）" if name.endswith("_left") else "（右臂）" if name.endswith("_r") else ""
     base = name[:-5] if name.endswith("_left") else name[:-2] if name.endswith("_r") else name
     for k, v in _TOK:                      # exact names first (desk_thumb vs desk_thumb_distal, ..._pad vs ..._pad_mold)
