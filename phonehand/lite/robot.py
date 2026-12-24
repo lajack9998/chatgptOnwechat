@@ -44,7 +44,7 @@ WHY = {"arm folded or bent the wrong way": "手臂折叠或弯反了：已松开
        "arm blocked, released": "手臂被挡住，已松开：移开障碍物再试",
        "servo bus lost": "舵机没有应答：检查接线和供电", "no answer from the arm servos": "舵机没有应答：检查接线和供电",
        "servos did not take the middle position": "舵机没有记住中间位置：检查接线后重试",
-       "target out of reach": "目标超出手臂范围", "servos did not let go": "舵机没有确认松开，请直接断电", "busy": "上一个动作还没做完", "wrong token": "口令不对", "stopped": "已停止（有人按了停止、启动了别的命令，或控制板断过电）；要继续就重新运行命令", "board restarted": "控制板中途重启过（供电不足？）",
+       "target out of reach": "目标超出手臂范围", "servos did not let go": "舵机没有确认松开，手臂可能还在用力：请直接断电，再检查接线和供电", "busy": "上一个动作还没做完", "wrong token": "口令不对", "stopped": "已停止（有人按了停止、启动了别的命令，或控制板断过电）；要继续就重新运行命令", "board restarted": "控制板中途重启过（供电不足？）",
        "camera not found": "没找到摄像头", "no picture": "摄像头没有出图",
        "too hot, cooling": "手机太热，等降温", "temperature sensor fault": "温度传感器断线或短路", "time is up": "到时间自动停止"}
 

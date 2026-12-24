@@ -351,6 +351,45 @@ def test_panel_stop_button_lets_go_of_the_arm():
     assert not moved and R.world is None
 
 
+def test_panel_stop_also_holds_a_task_that_waits_for_the_connection(robot):
+    import threading
+    import time as _t
+    from phonehand import panel
+    dev, s, _ = robot
+    LiteHands(dev, s).park()
+    R, seen, real, connecting, go = panel.Robot(), [], dev.post, threading.Event(), threading.Event()
+    dev.post = lambda p, d=None: (seen.append(p), real(p, d))[1]
+
+    def connect():
+        w = LiteWorld(dev, s)
+        w.hands.resume()
+        connecting.set()
+        assert go.wait(10)
+        return w
+    R.make_world, R.let_go, R.provider = connect, LiteHands(dev, s).stop, object()
+
+    def first():
+        with pytest.raises(RuntimeError, match="停止"):
+            R.ensure_world()
+    t = threading.Thread(target=first)
+    try:
+        t.start()
+        assert connecting.wait(10)
+        R.start_task("x")                                              # waits for the start-up thread
+        _t.sleep(0.2)
+        assert R.request_stop()
+        go.set()
+        t.join(10)
+        for _ in range(100):
+            if not R.busy and "/stop" in seen:
+                break
+            _t.sleep(0.05)
+        assert not R.busy and seen.count("/resume") == 1 and not {"/park", "/move", "/tap"} & set(seen)
+    finally:
+        dev.post = real
+    LiteHands(dev, s).park()
+
+
 def test_stop_that_did_not_reach_the_servos_is_not_reported_as_done(robot):
     dev, s, _ = robot
 
@@ -365,9 +404,29 @@ def test_stop_that_did_not_reach_the_servos_is_not_reported_as_done(robot):
 
         def now(self):
             return 0.0
-    for why in ("wrong token", "servos did not let go"):
+    with pytest.raises(DeviceError, match="没有停住"):
+        LiteHands(Bad("wrong token"), s).stop()
+    h = LiteHands(dev, s)
+    h.resume()
+    dev.stuck = True
+    try:
         with pytest.raises(DeviceError, match="没有停住"):
-            LiteHands(Bad(why), s).stop()
+            h.stop()
+    finally:
+        dev.stuck = False
+    with pytest.raises(Stopped):                                       # stopped all the same
+        h.tap_native(500, 900)
+
+
+def test_replaced_setup_cannot_overwrite_the_calibration(robot):
+    dev, s, _ = robot
+    a, b = LiteHands(dev, s), LiteHands(dev, s)
+    a.resume()
+    b.resume()
+    with pytest.raises(DeviceError) as e:
+        dev.post("/config", dict(s.cal.dict(), key=a._key))
+    assert e.value.why == "stopped"
+    dev.post("/config", dict(s.cal.dict(), key=b._key))
 
 
 def test_waiting_program_learns_of_a_stop(robot):

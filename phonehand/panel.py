@@ -53,6 +53,8 @@ class Robot:
     def ensure_world(self):
         with self.world_lock:                    # the start-up thread and a first task must not build two
             if self.world is None and self.make_world is not None:
+                if self.stop:                    # stopped while this task waited for the start-up thread
+                    raise RuntimeError("连接前按了停止，手臂没有动")
                 self.say("正在连接低成本版机器人……")
                 n = self.stops
                 w = self.make_world()
@@ -88,6 +90,7 @@ class Robot:
             if self.busy:                        # stop only a running task; an idle stop must not cancel the next
                 self.stop = True
             if self.let_go is not None:          # the real arm: also when another program moves it
+                self.say("正在停止……紧急时请直接断电。")
                 threading.Thread(target=self._let_go, daemon=True).start()
             return self.busy or self.let_go is not None
 
@@ -233,6 +236,7 @@ if __name__ == "__main__":
     if args.lite:
         from .lite.robot import LiteHands, Setup
         from .lite.run import device, world as _lite
+        device(args.lite)                        # a missing token ends the program here, with a message
         R.let_go = lambda: LiteHands(device(args.lite), Setup()).stop()
         R.make_world = lambda: _lite(args.lite)
     main(args.port)

@@ -93,6 +93,8 @@ static bool arm_() {                               // torque on, holding exactly
   for (uint8_t id : {1, 2}) busWrite(id, {40, 1});
   return armed = true;
 }
+// let go because of a problem; the reason to report: a servo that keeps its torque is the worse news
+static const char *letGo(const char *why) { return relax() ? why : "servos did not let go"; }
 static void chargeTick() {
   charging = guard_.update(tempC, millis());
   digitalWrite(PIN_CHARGE, charging);
@@ -120,10 +122,9 @@ static void motionTask(void *) {
     lagTicks = lag ? lagTicks + 1 : 0;
     if (lagTicks > 15) {
       pen(false);
-      relax();
       busy = false;
       lagTicks = 0;
-      fault = ok ? "arm blocked, released" : "servo bus lost";
+      fault = letGo(ok ? "arm blocked, released" : "servo bus lost");
     }
   }
 }
@@ -175,16 +176,14 @@ template <class F> static void start(const JsonDocument &ask, F make) {     // p
   if (busy) return fail(409, "busy");
   fault = "";
   if (!arm_()) return fail(503, fault);
-  if (!busRead(1) || !busRead(2)) { fault = "servo bus lost"; return fail(503, fault); }
+  if (!busRead(1) || !busRead(2)) { fault = letGo("servo bus lost"); return fail(503, fault); }
   if (!posture_ok(from_steps(pos1, pos2, cal), cal)) {
-    relax();
-    return fail(409, "arm folded or bent the wrong way");
+    return fail(409, letGo("arm folded or bent the wrong way"));
   }
   std::vector<Step> p;
   if (!make(here(), p)) return fail(422, "target out of reach");
   if (!plan_smooth(p, pos1, pos2, cal)) {
-    relax();
-    return fail(409, "arm folded or bent the wrong way");
+    return fail(409, letGo("arm folded or bent the wrong way"));
   }
   plan.swap(p);
   planAt = 0;
