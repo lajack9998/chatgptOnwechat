@@ -28,7 +28,7 @@ static bool charging = false, camOk = false;
 static SemaphoreHandle_t mtx;                     // guards everything below and the servo bus
 static std::vector<Step> plan;
 static size_t planAt = 0;
-static bool busy = false, armed = false, penDown = false;
+static bool busy = false, armed = false, penDown = false, stopped = false, touched = false;
 static int pos1 = -1, pos2 = -1, lagTicks = 0;
 static float volts = 0;
 static String fault;
@@ -98,6 +98,7 @@ static void motionTask(void *) {
     steps(q, cal, p1, p2);
     busSend(sync_goal(p1, p2));
     if (s.down != penDown) pen(s.down);
+    touched |= s.down;
     // blocked arm (a hand, a cable): let go instead of pushing
     bool ok = busRead(1) && busRead(2);
     bool lag = !ok || abs(pos1 - p1) > 170 || abs(pos2 - p2) > 170;               // 15 deg, or bus silent
@@ -141,12 +142,16 @@ static bool nums(const JsonDocument &d, std::initializer_list<const char *> ks) 
   for (auto k : ks) if (!d[k].is<float>()) { fail(400, String("missing number: ") + k); return false; }
   return true;
 }
-static uint32_t bootId, lastId;                    // the computer asks again when a reply got lost: never move twice
+static uint32_t bootId;
+static RecentIds ids;                              // the computer asks again when a reply got lost: never move twice
 template <class F> static void start(const JsonDocument &ask, F make) {     // plan from the arm's real position, then hand it to the task
   Lock l;
+  for (const char *k : {"id", "boot"})
+    if (!ask[k].isNull() && !ask[k].is<uint32_t>()) return fail(400, String("not a whole number: ") + k);
   uint32_t id = ask["id"] | 0u;
   if ((ask["boot"] | bootId) != bootId) return fail(409, "board restarted");
-  if (id && id == lastId) {
+  if (stopped) return fail(409, "stopped");
+  if (ids.seen(id)) {
     JsonDocument d;
     d["ok"] = true;
     d["ms"] = busy ? (plan.size() - planAt) * TICK_MS : 0;
@@ -170,7 +175,8 @@ template <class F> static void start(const JsonDocument &ask, F make) {     // p
   planAt = 0;
   lagTicks = 0;
   busy = true;
-  lastId = id;
+  touched = false;
+  ids.add(id);
   JsonDocument d;
   d["ok"] = true;
   d["ms"] = plan.size() * TICK_MS;
@@ -185,7 +191,7 @@ static void hStatus() {
     Pt p = here();
     d["busy"] = busy; d["armed"] = armed; d["pen_down"] = penDown;
     d["p1"] = pos1; d["p2"] = pos2; d["x"] = p.x; d["y"] = p.y;
-    d["volts"] = volts; d["fault"] = fault; d["boot"] = bootId;
+    d["volts"] = volts; d["fault"] = fault; d["boot"] = bootId; d["touched"] = touched;
   }
   d["ok"] = true;
   d["charging"] = charging; d["charge_state"] = guard_.why;
@@ -245,12 +251,23 @@ static void hPark() {
   if (!auth() || !body(d)) return;
   start(d, [&](Pt c, std::vector<Step> &o) { return plan_move(c, {PARK_X, PARK_Y}, cal, o); });
 }
-static void hStop() {                              // pen up first, then let the arm go limp
+static void hStop() {                              // pen up first, then let the arm go limp, until /resume
   if (!auth()) return;
   Lock l;
+  stopped = true;
+  fault = "stopped";
   pen(false);
   busy = false;
   relax();
+  JsonDocument d;
+  d["ok"] = true;
+  reply(200, d);
+}
+static void hResume() {                            // somebody started a new command
+  if (!auth()) return;
+  Lock l;
+  if (stopped) fault = "";
+  stopped = false;
   JsonDocument d;
   d["ok"] = true;
   reply(200, d);
@@ -348,7 +365,6 @@ void setup() {
   digitalWrite(PIN_CHARGE, LOW);
   Serial.begin(115200);
   mtx = xSemaphoreCreateMutex();
-  bootId = esp_random() | 1;
   prefs.begin("phonehand");
   if (prefs.getBytesLength("cal") == sizeof cal) prefs.getBytes("cal", &cal, sizeof cal);
   penUpUs = prefs.getInt("up", penUpUs);
@@ -359,6 +375,7 @@ void setup() {
   Serial1.begin(1000000, SERIAL_8N1, PIN_BUS_RX, PIN_BUS_TX);
   camOk = camera();
   WiFi.mode(WIFI_STA);
+  bootId = esp_random() | 1;                       // real randomness needs the radio
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   const char *keys[] = {"X-Token"};
@@ -370,6 +387,7 @@ void setup() {
   srv.on("/move", HTTP_POST, hMove);
   srv.on("/park", HTTP_POST, hPark);
   srv.on("/stop", HTTP_POST, hStop);
+  srv.on("/resume", HTTP_POST, hResume);
   srv.on("/charge", HTTP_POST, hCharge);
   srv.on("/config", HTTP_POST, hConfig);
   srv.on("/servo_id", HTTP_POST, hServoId);

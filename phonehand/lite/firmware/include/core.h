@@ -177,6 +177,14 @@ inline bool plan_smooth(const std::vector<Step> &v, int p1, int p2, const Cal &c
   return true;
 }
 
+// The numbers of the last movements: a computer that lost the reply asks again, and nothing moves twice.
+struct RecentIds {
+  uint32_t v[8] = {0};
+  int at = 0;
+  bool seen(uint32_t id) const { for (uint32_t x : v) if (id && x == id) return true; return false; }
+  void add(uint32_t id) { if (id) { v[at] = id; at = (at + 1) % 8; } }
+};
+
 // ---------------------------------------------------------------- charger guard
 // The computer decides WHEN to charge (it reads the battery level through the camera); this decides whether it
 // is ALLOWED: never with a missing sensor or a hot phone, and only for the time asked for (a computer that no

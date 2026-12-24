@@ -101,8 +101,8 @@ class VirtualDevice:
         self.guard, self.want, self.charging = FW.Guard(), False, False
         self.has_qi = True
         self.bar_hits = 0
-        self.last_id = 0
-        self.boot = 7
+        self.ids, self.boot, self.stopped = FW.RecentIds(), 7, False
+        self.touched = False
         a = (K.Q1_MID + 3.0, K.Q2_MID - 4.0)                     # put about in the middle pose by hand
         self.motor = np.array(K.from_steps(*K.to_steps(*a, self.cal), self.tr.cal))      # true gear angles
         self.out = self.motor.copy()                                                     # link angles after the play
@@ -141,6 +141,8 @@ class VirtualDevice:
         p = np.linalg.solve(self._phone_T(), [xy[0], xy[1], 1.0])
         x0, y0, x1, y1 = self._screen_rect()
         fx, fy = (p[0] - x0) / (x1 - x0), (y1 - p[1]) / (y1 - y0)
+        if abs(fx - .5) < self.body.notch / 2 and fy * (y1 - y0) < 5.0:
+            return None                                          # no touch sensor in the notch
         return (fx * NX, fy * NY) if 0 <= fx <= 1 and 0 <= fy <= 1 else None
 
     def _tick(self, goal: Optional[np.ndarray], pen_down: bool) -> None:
@@ -199,10 +201,11 @@ class VirtualDevice:
             raise DeviceError("target out of reach (HTTP 422)")
         if not FW.plan_smooth(p, *self._pos(), self.cal):
             raise DeviceError("arm folded or bent the wrong way (HTTP 409)")
-        lag = 0
+        lag, self.touched = 0, False
         for x, y, d in p:
             goal = self._q(float(x), float(y))
             self._tick(goal, bool(d))
+            self.touched |= bool(d)
             lag = lag + 1 if np.abs(goal - self.motor).max() > 15 else 0
             if lag > 15:
                 self.fault = "arm blocked, released"
@@ -217,7 +220,7 @@ class VirtualDevice:
     def get(self, path: str) -> dict:
         p = self._pos()
         return {"ok": True, "busy": False, "servos": True, "camera": True, "p1": p[0], "p2": p[1], "fault": self.fault,
-                "charging": self.charging, "temp_c": self.temp, "boot": self.boot}
+                "charging": self.charging, "temp_c": self.temp, "touched": self.touched, "boot": self.boot}
 
     def post(self, path: str, d: Optional[dict] = None) -> dict:
         d = d or {}
@@ -226,10 +229,14 @@ class VirtualDevice:
                 e = DeviceError("board restarted (HTTP 409)")
                 e.why = "board restarted"
                 raise e
-            if d.get("id") and d["id"] == self.last_id:                  # asked again: done already
+            if self.stopped:
+                e = DeviceError("stopped (HTTP 409)")
+                e.why = "stopped"
+                raise e
+            if self.ids.seen(d.get("id", 0)):                            # asked again: done already
                 return {"ok": True, "ms": 0}
             r = self._move(path, d)
-            self.last_id = d.get("id", 0)
+            self.ids.add(d.get("id", 0))
             return r
         if path == "/config":
             self.cal = K.Cal(**{k: d.get(k, v) for k, v in self.cal.dict().items()})
@@ -240,7 +247,10 @@ class VirtualDevice:
             self.charging, self.charge_why = self.guard.step(bool(d["on"]), self.temp, self.t * 1000, d.get("minutes", L.LEASE_MIN))
             self.phone.set_power(self.charging and self.has_qi, self.t)
             return {"ok": self.charging == d["on"], "charging": self.charging, "charge_state": self.charge_why}
-        elif path != "/stop":
+        elif path in ("/stop", "/resume"):
+            self.stopped = path == "/stop"
+            self.fault = "stopped" if self.stopped else ""
+        else:
             raise DeviceError("not found (HTTP 404)")
         return {"ok": True}
 

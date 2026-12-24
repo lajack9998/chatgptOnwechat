@@ -21,7 +21,7 @@ import random
 import sys
 import time
 
-from .robot import WHY, Device, DeviceError, LiteWorld, Setup, add_phone, calibrate_arm
+from .robot import WHY, Device, DeviceError, LiteWorld, Setup, Stopped, add_phone, calibrate_arm
 
 
 def device(host: str) -> Device:
@@ -39,7 +39,9 @@ def world(host: str) -> LiteWorld:
         raise RuntimeError("还没有标定：先运行 python -m phonehand.lite.run setup") from None
     if s.phone is None:
         raise RuntimeError("还没有录入手机：先运行 python -m phonehand.lite.run phone --name … --thickness …")
-    return LiteWorld(device(host), s, ChargingHabit(seed=random.SystemRandom().randrange(1 << 30)))
+    w = LiteWorld(device(host), s, ChargingHabit(seed=random.SystemRandom().randrange(1 << 30)))
+    w.hands.resume()                                         # a person started this command
+    return w
 
 
 def watch(w: LiteWorld, minutes=(5.0, 15.0)) -> None:
@@ -53,10 +55,18 @@ def watch(w: LiteWorld, minutes=(5.0, 15.0)) -> None:
         bed, _ = w.habit.night(day)
         try:
             print(time.strftime("%H:%M"), w.charge_by_habit(LLMBrain(prov), hour=hour, day=day, bedtime=late >= bed), flush=True)
+        except Stopped:
+            raise
         except (DeviceError, RuntimeError) as e:
             print(time.strftime("%H:%M"), "出错，稍后再试：", e, flush=True)
         end = time.time() + 60 * random.uniform(*minutes)
         time.sleep(max(0.0, end - time.time()))              # a charge that is not renewed ends after 30 min
+
+
+def _minutes(s: str) -> int:
+    if not (s.isdigit() and 1 <= int(s) <= 360):
+        raise argparse.ArgumentTypeError("分钟数要在 1–360 之间")
+    return int(s)
 
 
 def main() -> None:
@@ -81,7 +91,7 @@ def main() -> None:
     p.add_argument("--pause-charge", action="store_true", help="触摸时暂停无线充电（充电干扰触摸屏时用）")
     p = sp.add_parser("charge")
     p.add_argument("state", choices=("on", "off"))
-    p.add_argument("--minutes", type=int, default=60, choices=range(1, 361), metavar="1-360", help="到时间自动停止")
+    p.add_argument("--minutes", type=_minutes, default=60, metavar="1-360", help="到时间自动停止")
     p = sp.add_parser("shot")
     p.add_argument("path")
     a = ap.parse_args()
@@ -90,7 +100,8 @@ def main() -> None:
         if a.cmd == "status":
             print(json.dumps(dev.get("/status"), indent=1, ensure_ascii=False))
         elif a.cmd == "stop":
-            print(dev.post("/stop"))
+            dev.post("/stop")
+            print("手臂已松开，正在跑的任务会停下。再运行任何一条动作命令，手臂就会重新动起来")
         elif a.cmd == "servo-id":
             st = 1 if a.set == 2 else 2
             try:

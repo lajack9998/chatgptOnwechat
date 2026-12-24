@@ -11,11 +11,11 @@
     60.0,
     127.1
    ],
-   "first_error_mm": 0.3,
+   "first_error_mm": 0.32,
    "check_mm": [
     0.11,
-    0.01,
-    0.0,
+    0.12,
+    0.15,
     0.11
    ],
    "missed": 0,
@@ -26,9 +26,9 @@
   "tasks": 3,
   "taps": 14,
   "stray": 0,
-  "tap_err_mean_mm": 0.14,
-  "tap_err_p95_mm": 0.27,
-  "tap_err_max_mm": 0.28,
+  "tap_err_mean_mm": 0.16,
+  "tap_err_p95_mm": 0.26,
+  "tap_err_max_mm": 0.26,
   "charging_ok": true
  },
  {

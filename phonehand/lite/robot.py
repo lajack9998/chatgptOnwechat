@@ -44,9 +44,13 @@ WHY = {"arm folded or bent the wrong way": "手臂折叠或弯反了：已松开
        "arm blocked, released": "手臂被挡住，已松开：移开障碍物再试",
        "servo bus lost": "舵机没有应答：检查接线和供电", "no answer from the arm servos": "舵机没有应答：检查接线和供电",
        "servos did not take the middle position": "舵机没有记住中间位置：检查接线后重试",
-       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对", "board restarted": "控制板中途重启过（供电不足？）",
+       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对", "stopped": "已按停止命令松开手臂；要继续就重新运行命令", "board restarted": "控制板中途重启过（供电不足？）",
        "camera not found": "没找到摄像头", "no picture": "摄像头没有出图",
        "too hot, cooling": "手机太热，等降温", "temperature sensor fault": "温度传感器断线或短路", "time is up": "到时间自动停止"}
+
+
+class Stopped(ContactLost):
+    """Somebody ran `stop`: nothing moves until a person starts something new."""
 
 
 class Device:
@@ -155,7 +159,7 @@ class LiteHands:
     def __init__(self, dev, setup: Setup, look: bool = True):
         self.dev, self.s, self.look = dev, setup, look
         self.parked = False
-        self._id, self._boot = random.SystemRandom().randrange(1, 1 << 30), None
+        self._id = random.SystemRandom().randrange(1, 1 << 30)
         self.pause_charge = False      # switch the coil off while the pen touches (if charging disturbs the touch screen)
 
     # ------------------------------------------------------------------ helpers
@@ -166,8 +170,15 @@ class LiteHands:
 
         Wi-Fi loses replies.  Every movement has a number: asking again with the same number never moves twice, and
         a lost look at the status is just repeated.  Raises ContactLost if the board stays silent or restarted."""
+        st = self._patient("/status")
+        if "error" in st:
+            return st["error"]
+        boot = st.get("boot")
         self._id = self._id % (1 << 30) + 1
-        r = self._patient(path, dict(d or {}, id=self._id))
+        d = dict(d or {}, id=self._id)
+        if boot is not None:
+            d["boot"] = boot                                # not on a board that restarted while asking again
+        r = self._patient(path, d)
         if "error" in r:
             return r["error"]
         self.dev.sleep(r.get("ms", 0) / 1000.0 + 0.05)
@@ -176,15 +187,18 @@ class LiteHands:
             st = self._patient("/status")
             if "error" in st:
                 raise ContactLost(self._lost(path, st["error"]))
-            if self._boot is not None and st.get("boot", self._boot) != self._boot:
+            if st.get("boot") != boot:
                 raise ContactLost(self._lost(path, WHY["board restarted"]))
             if not st["busy"]:
-                self._boot = st.get("boot")
                 f = st.get("fault") or ""
+                if f == "stopped":
+                    raise Stopped(self._lost(path, WHY[f]))
+                if f and st.get("touched"):                 # failed with the pen already down: not to be repeated
+                    raise ContactLost(self._lost(path, WHY.get(f, f)))
                 return WHY.get(f, f)
             if self.dev.now() - t0 > 5:
                 self._patient("/stop", {})
-                return "动作超时，已停止"
+                raise Stopped(self._lost(path, "动作超时，已停止"))
             self.dev.sleep(0.05)
 
     @staticmethod
@@ -200,13 +214,10 @@ class LiteHands:
                 n += 1
                 if n >= 40 or self.dev.now() - t0 > self.PATIENCE_S:
                     raise ContactLost(self._lost(path, str(e))) from None
-                if d is not None and self._boot is not None:
-                    d = dict(d, boot=self._boot)        # do not start it on a board that restarted meanwhile
                 self.dev.sleep(0.5)
             except DeviceError as e:
-                if e.why == "board restarted":
-                    self._boot = None
-                    raise ContactLost(self._lost(path, WHY[e.why])) from None
+                if e.why in ("board restarted", "stopped"):
+                    raise (Stopped(WHY[e.why]) if e.why == "stopped" else ContactLost(self._lost(path, WHY[e.why]))) from None
                 return {"error": str(e)}
 
     def _mm(self, u: float, v: float) -> np.ndarray:
@@ -243,6 +254,8 @@ class LiteHands:
                 off = True
                 self._patient("/charge", {"pause": True})
                 self.dev.sleep(0.3)
+        except ContactLost:
+            raise
         except DeviceError as e:
             return str(e)                                       # nothing touched; a pause ends by itself
         try:
@@ -259,6 +272,8 @@ class LiteHands:
         rep = TapReport((float(xy[0]), float(xy[1])))
         try:
             cmd, bad, rep.hover_error_mm = self._aim(xy)
+        except ContactLost:
+            raise
         except DeviceError as e:
             cmd, bad = np.asarray(xy), str(e)
         bad = bad or self._press("/tap", {"x": float(cmd[0]), "y": float(cmd[1]), "ms": ms})
@@ -287,11 +302,20 @@ class LiteHands:
             try:
                 c, bad, _ = self._aim(a)
                 a2, b2 = c, b2 + c - a2
+            except ContactLost:
+                raise
             except DeviceError as e:
                 bad = str(e)
         bad = bad or self._press("/swipe", {"x": float(a2[0]), "y": float(a2[1]), "x2": float(b2[0]), "y2": float(b2[1]),
                                    "ms": int(1000 * (T or 0.6)), "flick": T is not None})
         return TapReport((float(a[0]), float(a[1])), ok=not bad, note=bad)
+
+    def resume(self) -> None:
+        """A person starts something new: a `stop` is over."""
+        r = self._patient("/resume", {})
+        if "error" in r:
+            raise DeviceError(r["error"])
+        self.parked = False
 
     def park(self) -> None:
         if not self.parked:
@@ -320,8 +344,8 @@ class LiteHands:
 
     def keep_charging(self) -> bool:
         """Charging may go on: renew the board's time limit.  False if the coil is off."""
-        on = bool(self.dev.get("/status").get("charging"))
-        return on and bool(self.dev.post("/charge", {"on": True}).get("charging"))
+        on = bool(self._patient("/status").get("charging"))
+        return on and bool(self._patient("/charge", {"on": True}).get("charging"))
 
     def plug_charger(self) -> TapReport:
         return self._charge(True)
@@ -371,7 +395,7 @@ class LiteWorld:
             a = brain.decide("只读状态栏：报告电量百分比（battery）和是否正在充电（charging）。动作一律回复 wait，不要点任何东西。", img, [])
             if a.battery is not None or awake(img) or not wake:
                 break
-            self.hands.tap_native(nx * 0.3, ny * 0.015)            # works on phones with "tap to wake" switched on
+            self.hands.tap_native(nx * 0.1, ny * 0.018)            # beside a notch; works on phones with "tap to wake" switched on
         return None if a.battery is None or not 0 <= a.battery <= 100 else a.battery / 100.0, a.charging
 
     def charge_by_habit(self, brain, t: Optional[float] = None, hour: Optional[float] = None, day: int = 0,
@@ -411,6 +435,13 @@ TOUCH_PTS = [(x, y) for y in (.26, .5, .74) for x in (.12, .5, .88)]
 CHECK_PTS = [(.3, .3), (.7, .3), (.3, .7), (.7, .7)]
 
 
+def _ask(h: LiteHands, path: str, d: Optional[dict] = None) -> dict:
+    r = h._patient(path, d)
+    if "error" in r:
+        raise RuntimeError(r["error"])
+    return r
+
+
 def _go(h: LiteHands, x: float, y: float) -> None:
     bad = h._run("/move", {"x": float(x), "y": float(y)})
     if bad:
@@ -419,13 +450,13 @@ def _go(h: LiteHands, x: float, y: float) -> None:
 
 def find_directions(dev, s: Setup, h: "LiteHands", say) -> None:
     """Which way each servo turns, seen by the camera: small moves from the middle pose."""
-    st = dev.get("/status")
+    st = _ask(h, "/status")
     if max(abs(st["p1"] - s.cal.z1), abs(st["p2"] - s.cal.z2)) > 250:
-        dev.post("/stop")
+        _ask(h, "/stop", {})
         raise RuntimeError("手臂已松开：请用手摆回中间姿势，再运行一次 setup")
     eye = Eye.fit(dev.frame())
     for j in (0, 1):
-        st = dev.get("/status")
+        st = _ask(h, "/status")
         q = np.array(K.from_steps(st["p1"], st["p2"], s.cal))
         a = eye.head(dev.frame())
         q2 = q + np.eye(2)[j] * 8.0
@@ -443,7 +474,7 @@ def find_directions(dev, s: Setup, h: "LiteHands", say) -> None:
                 s.cal.s1 *= -1
             else:
                 s.cal.s2 *= -1
-            dev.post("/config", s.cal.dict())
+            _ask(h, "/config", s.cal.dict())
             say(f"{'肘' if j else '肩'}部舵机转向相反，已自动改正")
 
 
@@ -454,10 +485,11 @@ def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
     zeros and the shoulder's place, and at the same time the camera's centre (which way things at a height shift)."""
     s = Setup()
     h = LiteHands(dev, s, look=False)
-    st = dev.get("/status")
+    st = _ask(h, "/status")
     if not st.get("servos") or not st.get("camera"):
         raise RuntimeError("舵机或相机没有应答：先检查接线")
-    dev.post("/config", s.cal.dict())
+    h.resume()
+    _ask(h, "/config", s.cal.dict())
     find_directions(dev, s, h, say)
     h.park()
     s.eye = Eye.fit(dev.frame())
@@ -470,7 +502,7 @@ def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
             tag = p.head(dev.frame())
             if tag is None:
                 continue
-            st = dev.get("/status")
+            st = _ask(h, "/status")
             c = np.array(p.cam[:2])
             obs.append((*K.from_steps(st["p1"], st["p2"], s.cal), *(c + (tag - c) * p.cam[2] / (p.cam[2] - L.HEAD_Z))))
         if len(obs) < 9:
@@ -494,7 +526,7 @@ def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
         say(f"手臂标定第 {rnd + 1} 轮：{len(o)} 个位置，残差 {rms:.2f} mm；舵机零位修正 {v[0]:+.1f}° / {v[1]:+.1f}°，相机高 {v[6]:.0f} mm")
         if rms > 2.5 or abs(v[0]) > 25 or abs(v[1]) > 25:
             raise RuntimeError("手臂标定结果不可信：检查舵盘安装角度、螺丝松动和定位码")
-        dev.post("/config", s.cal.dict())
+        _ask(h, "/config", s.cal.dict())
     h.park()
     return s
 
@@ -504,6 +536,7 @@ def add_phone(dev, s: Setup, name: str, thickness: float, corners=None, say: Cal
     """A new phone (or the same one put back): it shows the white set-up page http://phonehand.local/touch.
     Finds the screen, then touches it in 9 places and corrects the arm by where the dots appear."""
     h = LiteHands(dev, s, look=True)
+    h.resume()
     h.park()
     img = dev.frame()
     s.eye = Eye.fit(img, cam=s.eye.cam)

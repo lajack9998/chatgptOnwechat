@@ -16,7 +16,7 @@ from phonehand.lite import core as FW
 from phonehand.lite import kin as K
 from phonehand.lite import params as L
 from phonehand.lite import vision as V
-from phonehand.lite.robot import ContactLost, Lost, Device, DeviceError, LiteHands, LiteWorld, Setup, add_phone, calibrate_arm
+from phonehand.lite.robot import ContactLost, Lost, Stopped, Device, DeviceError, LiteHands, LiteWorld, Setup, add_phone, calibrate_arm
 from phonehand.motion import feetech as F
 
 pytestmark = pytest.mark.skipif(not (shutil.which("g++") or shutil.which("clang++")), reason="needs a C++ compiler")
@@ -251,15 +251,103 @@ def test_lost_replies_never_tap_twice(robot):
 
     def reboot(k, p):
         if p == "/tap" and dev.boot == 7:
-            dev.boot, dev.last_id = 8, 0
+            dev.boot, dev.ids = 8, FW.RecentIds()
             return True
     h.dev, n = _Flaky(dev, reboot), len(dev.touches)
     with pytest.raises(ContactLost, match="重启"):
         h.tap_native(500, 900)
     assert len(dev.touches) == n + 2
-    dev.boot = 7
+    assert h.tap_native(500, 900).ok and len(dev.touches) == n + 4     # the same program goes on afterwards
+    dev.boot, dev.ids = 9, FW.RecentIds()                              # restarted while idle: nothing to report
+    assert h.tap_native(500, 900).ok and len(dev.touches) == n + 6
+    h.park()
+
+
+def test_two_programs_and_repeated_numbers():
+    r = FW.RecentIds()
+    assert not r.seen(0) and not r.seen(5)
+    r.add(5)
+    for i in range(100, 107):
+        r.add(i)
+    assert r.seen(5) and not r.seen(0)                                 # another program moved seven times meanwhile
+    r.add(200)
+    assert not r.seen(5) and r.seen(100)
+
+
+def test_stop_holds_until_a_person_starts_something_new(robot):
+    dev, s, _ = robot
     h = LiteHands(dev, s)
     h.park()
+    n = len(dev.touches)
+    dev.post("/stop")
+    for f in (lambda: h.tap_native(500, 900), lambda: h.swipe(0, -20, 0, 20), lambda: (setattr(h, "parked", False), h.park())):
+        with pytest.raises(Stopped, match="停止"):
+            f()
+    assert len(dev.touches) == n
+    # stopped while a movement runs: not reported as done
+    real = dev.get
+    dev.post("/resume")
+    dev.get = lambda p: (dev.touches and dev.post("/stop") if len(dev.touches) > n else None, real(p))[1]
+    try:
+        with pytest.raises(Stopped, match="可能已经点到"):
+            h.tap_native(500, 900)
+    finally:
+        dev.get = real
+    h.resume()
+    assert h.tap_native(500, 900).ok
+    h.park()
+
+
+def test_failure_with_the_pen_down_is_not_a_plain_miss(robot):
+    dev, s, _ = robot
+    h = LiteHands(dev, s)
+    h.park()
+    n, tick, pose = len(dev.touches), dev._tick, (dev.motor.copy(), dev.out.copy())
+
+    def fail_later(goal, down):
+        tick(goal, down)
+        if down:
+            dev.motor = dev.motor + 40                                 # as if the arm was pushed away
+    dev._tick = fail_later
+    try:
+        with pytest.raises(ContactLost, match="可能已经点到"):
+            h.long_press(0, 0)
+    finally:
+        dev._tick = tick
+        dev.motor, dev.out = pose                                      # put back by hand
+        for _ in range(20):
+            dev._tick(None, False)
+    assert len(dev.touches) > n
+    h.parked = False
+    h.park()
+
+
+@pytest.mark.parametrize("ratio,bars", [(1.94, (.07, .18)), (2.0, (.07, .18)), (2.06, (.12, .05)), (2.0, (.13, .07))])
+def test_page_marks_do_not_hide_the_screen(robot, ratio, bars):
+    from phonehand.lite.sim import PhoneBody, VirtualDevice
+    dev0, s0, _ = robot
+    for ln in (134, 146, 158, 172):
+        w = (ln - 7) / ratio + 6
+        dev = VirtualDevice(3, PhoneBody("n", w, ln, 9.5, bars=bars), 0.6)
+        dev.tr, dev.cal = dev0.tr, dev0.cal
+        dev._maps()
+        dev.post("/park")
+        p = V.PhoneProfile("n", 9.5)
+        img = dev.frame()
+        p.screen = V.find_screen(img, s0.eye, p.z)
+        assert np.abs(np.array(p.screen) - dev.screen_corners()).max() < 0.7
+        assert abs(V.check_screen(img, s0.eye, p)) < 1.5
+
+
+def test_wake_tap_misses_the_notch():
+    from phonehand.lite.sim import PhoneBody, VirtualDevice
+    from phonehand.sim.phone_ui import NX, NY
+    dev = VirtualDevice(0, PhoneBody("n", 75, 160, 9.5, notch=.56), 0.2)
+    c = dev.screen_corners()
+    at = lambda x, y: c[0] + (c[1] - c[0]) * x + (c[3] - c[0]) * y      # noqa: E731
+    for e in ((0, 0), (.6, 0), (-.6, 0), (0, .6), (0, -.6)):
+        assert dev._to_screen(at(.1, .018) + np.array(e)) is not None
+    assert dev._to_screen(at(.3, .018)) is None and NX and NY
 
 
 def test_black_bars_and_wrong_height_are_refused(robot):

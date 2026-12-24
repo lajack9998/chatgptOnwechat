@@ -162,20 +162,18 @@ class PhoneProfile:
 
 def find_screen(img: np.ndarray, eye: Eye, z: float) -> List[List[float]]:
     """The lit screen (showing the plain white set-up page): its four corners in mm.  The screen is separated from
-    the bright paper by the phone's dark frame, and it contains the point (0, 70) of the board."""
+    the bright paper by the phone's dark frame, and it is what is bright around the point (0, 70) of the board."""
     k = 8.0
     x0, x1, y0, y1 = -50.0, 50.0, -6.0, 188.0
     p = eye.warp(img, [[x0, y1], [x1, y1], [x1, y0], [x0, y0]], z, int((x1 - x0) * k), int((y1 - y0) * k))
     g = cv2.GaussianBlur(p if p.ndim == 2 else cv2.cvtColor(p, cv2.COLOR_BGR2GRAY), (0, 0), 2.0)
-    sx, sy = int((0 - x0) * k), int((y1 - 70) * k)
-    lit = float(np.median(g[sy - 40:sy + 40, sx - 40:sx + 40]))
+    mid = np.s_[int((y1 - 105) * k):int((y1 - 40) * k), int((-22 - x0) * k):int((22 - x0) * k)]     # inside any phone
+    lit = float(np.median(g[mid]))
     if lit < 90:
         raise RuntimeError("屏幕中部不亮：先在手机上打开白色的设置页，并把亮度调高")
     m = (g > lit * 0.6).astype(np.uint8)
     n, lab, st, _ = cv2.connectedComponentsWithStats(m, connectivity=4)
-    i = lab[sy, sx]
-    if i == 0:
-        raise RuntimeError("没找到亮着的屏幕")
+    i = int(np.argmax(np.bincount(lab[mid].ravel(), minlength=2)[1:])) + 1        # not a black square or dot of the page
     bx, by, bw, bh, area = st[i]
     if bx == 0 or by == 0 or bx + bw == m.shape[1] or by + bh == m.shape[0] or area < 0.85 * bw * bh:
         raise RuntimeError("分不清屏幕和周围：手机边框是浅色的话，在屏幕四周贴一圈黑色胶带，或手动输入四个角")

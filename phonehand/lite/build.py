@@ -363,7 +363,8 @@ def wiring() -> str:
         ax.text(40.5, y, t, ha="center", va="center", fontsize=9.5, color=red)
     # ground
     wire([(16, 60), (16, 17)], blk)
-    wire([(16, 36), (40, 36)], blk, "公共地 GND\n（无线充模块除外）", (28, 36.6))
+    wire([(16, 36), (40, 36)], blk, "公共地 GND", (28, 36.6))
+    ax.text(28, 35.2, "接到这里的有：控制板、舵机\n驱动板、抬笔小舵机、MOS\n输入侧、热敏电阻、金属笔。\n无线充模块不接。", fontsize=8.5, color=blk, ha="center", va="top")
     # signals
     wire([(66, 49), (83, 49), (83, 61), (92, 61)], blue, f"TX = {pin['BUS_TX']}\nRX = {pin['BUS_RX']}", (66.8, 49.6), ha="left")
     wire([(66, 41), (92, 41)], blue, f"{pin['PEN']}", (70, 41.3))

@@ -37,6 +37,9 @@ def lib():
         _lib.c_guard.restype = C.c_void_p
         _lib.c_guard_free.argtypes = [C.c_void_p]
         _lib.c_guard_step.argtypes = [C.c_void_p, C.c_int, C.c_float, C.c_uint, C.c_int]
+        _lib.c_ids.restype = C.c_void_p
+        _lib.c_ids_free.argtypes = [C.c_void_p]
+        _lib.c_ids_seen.argtypes = _lib.c_ids_add.argtypes = [C.c_void_p, C.c_uint]
         _lib.c_guard_pause.argtypes = [C.c_void_p, C.c_int, C.c_float, C.c_uint]
         _lib.c_guard_why.argtypes = [C.c_void_p]
         _lib.c_guard_why.restype = C.c_char_p
@@ -100,6 +103,23 @@ def parse_status(data: bytes, sid: int, n: int) -> Optional[List[int]]:
 
 def ntc_c(ratio: float) -> float:
     return float(lib().c_ntc(ratio))
+
+
+class RecentIds:
+    """The firmware's memory of the last movements' numbers."""
+
+    def __init__(self):
+        self._r = lib().c_ids()
+
+    def seen(self, i: int) -> bool:
+        return bool(lib().c_ids_seen(self._r, i))
+
+    def add(self, i: int) -> None:
+        lib().c_ids_add(self._r, i)
+
+    def __del__(self):
+        if getattr(self, "_r", None):
+            _lib.c_ids_free(self._r)
 
 
 class Guard:

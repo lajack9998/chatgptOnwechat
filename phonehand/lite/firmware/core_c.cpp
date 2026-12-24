@@ -28,6 +28,10 @@ int c_smooth(const float *xy, int n, int p1, int p2, const float *k) {
   for (int i = 0; i < n; i++) v.push_back({xy[3 * i], xy[3 * i + 1], xy[3 * i + 2] > 0});
   return plan_smooth(v, p1, p2, mk(k));
 }
+RecentIds *c_ids() { return new RecentIds; }
+void c_ids_free(RecentIds *r) { delete r; }
+int c_ids_seen(RecentIds *r, unsigned id) { return r->seen(id); }
+void c_ids_add(RecentIds *r, unsigned id) { r->add(id); }
 int c_posture(float q1, float q2, const float *k) { return posture_ok({q1, q2}, mk(k)); }
 const char *c_guard_why(ChargeGuard *g) { return g->why; }
 }

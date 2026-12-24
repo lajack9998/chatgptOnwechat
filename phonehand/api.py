@@ -90,6 +90,7 @@ class PhoneRobot:
         from .lite.robot import Device, LiteWorld, Setup
         habit = ChargingHabit(seed=int(time.time()) if seed is None else seed)
         w = LiteWorld(Device(host, token), Setup.load(), habit)
+        w.hands.resume()                                     # after a `stop`: a person started this program
         return cls(w.hands, w.see, world=w, habit=habit, **kw)
 
     def connect_llm(self, kind: str, model: str, key: str, base: str = "") -> str:
@@ -136,8 +137,11 @@ class PhoneRobot:
     def charge(self):
         """Plug the magnetic cable in now (the hand does it, like a person)."""
         renew = getattr(self.hands, "keep_charging", None)       # low-cost edition: coil already on, more time
-        if renew is not None and renew():
-            return True, "already charging, time renewed"
+        try:
+            if renew is not None and renew():
+                return True, "already charging, time renewed"
+        except RuntimeError as e:                                 # Wi-Fi lost
+            return False, str(e)
         return self._do(Action("plug_charger"))
 
     def stop_charging(self):

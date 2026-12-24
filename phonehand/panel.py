@@ -112,6 +112,7 @@ class Robot:
     def run_task(self, text: str, max_steps: int = 30) -> None:
         try:
             w = self.ensure_world()
+            getattr(w.hands, "resume", lambda: None)()           # a person pressed the button
             agent = Agent(w.hands, LLMBrain(self.provider), w.see, habit=getattr(w, "habit", None),
                           icon_reader=getattr(w, "icon_reader", True))
             self.say(f"任务：{text}")
