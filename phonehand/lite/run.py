@@ -81,7 +81,7 @@ def main() -> None:
     p.add_argument("--pause-charge", action="store_true", help="触摸时暂停无线充电（充电干扰触摸屏时用）")
     p = sp.add_parser("charge")
     p.add_argument("state", choices=("on", "off"))
-    p.add_argument("--minutes", type=int, default=60, help="到时间自动停止（1–360）")
+    p.add_argument("--minutes", type=int, default=60, choices=range(1, 361), metavar="1-360", help="到时间自动停止")
     p = sp.add_parser("shot")
     p.add_argument("path")
     a = ap.parse_args()

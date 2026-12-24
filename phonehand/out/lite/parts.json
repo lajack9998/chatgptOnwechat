@@ -120,7 +120,7 @@
   "files": {
    "common": "stl/link1.stl"
   },
-  "volume_mm3": 36916.8,
+  "volume_mm3": 37037.4,
   "solids": 1,
   "valid": true,
   "watertight": true,
@@ -129,7 +129,7 @@
    40.0,
    29.4
   ],
-  "mass_g_est": 46.9
+  "mass_g_est": 47.0
  },
  "elbow_lid": {
   "cn": "肘部压条",
@@ -164,7 +164,7 @@
   "files": {
    "common": "stl/link2.stl"
   },
-  "volume_mm3": 35449.2,
+  "volume_mm3": 35553.7,
   "solids": 1,
   "valid": true,
   "watertight": true,
@@ -173,7 +173,7 @@
    30.0,
    70.0
   ],
-  "mass_g_est": 45.0
+  "mass_g_est": 45.2
  },
  "pen_collar": {
   "cn": "笔夹环",
@@ -230,7 +230,7 @@
   "files": {
    "common": "stl/boom.stl"
   },
-  "volume_mm3": 35003.7,
+  "volume_mm3": 33435.1,
   "solids": 1,
   "valid": true,
   "watertight": true,
@@ -239,7 +239,7 @@
    174.0,
    32.0
   ],
-  "mass_g_est": 44.5
+  "mass_g_est": 42.5
  },
  "camera_tray": {
   "cn": "摄像头板托盘",

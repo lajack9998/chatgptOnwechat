@@ -34,7 +34,7 @@ def _corner_pads(cx: float, z0: float, z1: float, far: int) -> cq.Workplane:
 
 def _horn_holes(b: cq.Workplane, seat: Tuple[float, float], x0: float = 0.0) -> cq.Workplane:
     """4 x M3 on the horn's circle, heads in the z range `seat`; opening for the horn's centre screw."""
-    b = b.cut(cyl_z(3.4, 0, 200, x0))
+    b = b.cut(cyl_z(3.0, 0, 200, x0))                                          # 0.8 mm web to the screw heads
     for k in ((1, 0), (0, 1), (-1, 0), (0, -1)):
         x, y = x0 + k[0] * L.HORN_PCD / 2, k[1] * L.HORN_PCD / 2
         b = b.cut(cyl_z(M3 / 2, 0, 200, x, y)).cut(cyl_z(M3_HEAD / 2, *seat, x, y))
@@ -242,6 +242,10 @@ def boom() -> cq.Workplane:
     for sx in (-22, 22):                                                       # tray screws; square: turn by 90 deg
         for sy in (-22, 22):
             b = b.cut(cyl_z(M3 / 2, zc - 1, zc + 10, sx, L.CAM[1] + sy))
+    for s in (-1, 1):                                                          # the board's cable ties run in here
+        lo, hi = sorted((s * 16.5, s * 23.0))
+        b = b.cut(box(-20, 20, L.CAM[1] + lo, L.CAM[1] + hi, zc - 1, zc + 1.6))
+        b = b.cut(box(lo, hi, L.CAM[1] - 20, L.CAM[1] + 20, zc - 1, zc + 1.6))
     return b
 
 

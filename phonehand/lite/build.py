@@ -39,6 +39,7 @@ BOM = [
     ("MOS 管开关模块", "3.3 V 能触发、5 V 3 A 以上，输出端是独立的 OUT+ / OUT−", 1, 4, EST),
     ("热敏电阻", "10 kΩ B3950 珠状，另配 10 kΩ 电阻 ×2、1000 µF 电容 ×1", 1, 2, EST),
     ("5 V 电源", "5 V 8 A，三脚插头带接地，正规品牌", 1, 40, EST),
+    ("保险丝和电源线", "插片保险丝座 ×2，配 5 A、3 A 保险丝各 1；AWG18 红黑硅胶线各 1 m；3 位以上接线端子 ×2", 1, 10, EST),
     ("导电触控笔", "整支金属、软导电笔头，笔杆 Ø8 mm，截成 68 mm", 1, 8, EST),
     ("弹簧", "线径 0.4，外径 9，自由长 35 mm，12 圈", 1, 1, EST),
     ("2020 铝型材", "350 mm，配 4 个 M3 T 形螺母", 1, 10, EST),
@@ -327,7 +328,7 @@ def wiring() -> str:
     pin = {k: int(v) for k, v in re.findall(r"#define PIN_(\w+) (\d+)", src)}
     fig, ax = plt.subplots(figsize=(13, 7.6))
     ax.set_xlim(0, 130)
-    ax.set_ylim(0, 76)
+    ax.set_ylim(-2, 76)
     ax.axis("off")
 
     def block(x, y, w, h, title, sub="", fc="#eef2f7"):
@@ -342,7 +343,7 @@ def wiring() -> str:
             ax.text(*at, text, fontsize=9.5, color=col, ha=ha, va="bottom")
     red, blk, blue, grn = "#c62828", "#222222", "#1565c0", "#2e7d32"
     block(4, 60, 24, 12, "5 V 电源", "8 A，带接地插头", "#fdecea")
-    block(46, 24, 26, 28, "ESP32-S3 摄像头板", "看屏幕、发动作\n管充电安全\nWi-Fi 连电脑", "#e8f1fd")
+    block(40, 24, 26, 28, "ESP32-S3 摄像头板", "看屏幕、发动作\n管充电安全\nWi-Fi 连电脑", "#e8f1fd")
     block(92, 57, 32, 14, "总线舵机驱动板", "一根线串两个舵机\n肩 = 1 号，肘 = 2 号")
     block(92, 38, 32, 10, "抬笔小舵机", "MG90S / SG90")
     block(92, 20, 13, 12, "MOS 开关", "")
@@ -353,21 +354,24 @@ def wiring() -> str:
     block(92, 3, 32, 10, "热敏电阻 10 kΩ", "贴着手机背面，另一头接地")
     block(4, 5, 26, 12, "金属触控笔", "细软线接地")
     # 5 V rail
-    wire([(28, 69), (92, 69)], red, "5 V", (60, 69.4))
-    wire([(80, 69), (80, 25.5), (92, 25.5)], red)
-    wire([(80, 45), (92, 45)], red)
-    wire([(59, 69), (59, 52)], red, "5V 脚", (59.8, 60), ha="left")
+    wire([(28, 70), (92, 70)], red, "5 V", (70, 70.4))
+    wire([(88, 70), (88, 45), (92, 45)], red)
+    wire([(28, 64), (78, 64), (78, 25.5), (92, 25.5)], red, "5 V", (70, 64.4))
+    wire([(53, 64), (53, 52)], red, "5V 脚", (53.8, 57), ha="left")
+    for y, t in ((70, "保险 5 A"), (64, "保险 3 A")):
+        ax.add_patch(FancyBboxPatch((35, y - 1.5), 11, 3, boxstyle="round,pad=0.1", fc="white", ec=red, lw=1.6))
+        ax.text(40.5, y, t, ha="center", va="center", fontsize=9.5, color=red)
     # ground
     wire([(16, 60), (16, 17)], blk)
-    wire([(16, 36), (46, 36)], blk, "公共地 GND（无线充模块除外）", (31, 36.6))
+    wire([(16, 36), (40, 36)], blk, "公共地 GND\n（无线充模块除外）", (28, 36.6))
     # signals
-    wire([(72, 49), (86, 49), (86, 61), (92, 61)], blue, f"TX = {pin['BUS_TX']}\nRX = {pin['BUS_RX']}", (72.8, 49.6), ha="left")
-    wire([(72, 41), (92, 41)], blue, f"{pin['PEN']}", (75, 41.3))
-    wire([(72, 28), (92, 28)], grn, f"{pin['CHARGE']}", (75, 28.3))
-    wire([(59, 24), (59, 8), (92, 8)], grn, f"{pin['NTC']}", (60, 8.5), ha="left")
+    wire([(66, 49), (83, 49), (83, 61), (92, 61)], blue, f"TX = {pin['BUS_TX']}\nRX = {pin['BUS_RX']}", (66.8, 49.6), ha="left")
+    wire([(66, 41), (92, 41)], blue, f"{pin['PEN']}", (70, 41.3))
+    wire([(66, 28), (92, 28)], grn, f"{pin['CHARGE']}", (70, 28.3))
+    wire([(53, 24), (53, 8), (92, 8)], grn, f"{pin['NTC']}", (54, 8.5), ha="left")
     ax.text(65, 74.5, "低成本版接线图", ha="center", fontsize=15)
-    ax.text(60, 14, f"另加两个 10 kΩ 电阻：\n{pin['CHARGE']} 脚对地；{pin['NTC']} 脚对 3V3", fontsize=9.5, color=grn)
-    ax.text(4, 0.4, "通电前先核对你手上那块板的引脚图；电源和 USB 线不要同时插；电源进线处并一个 1000 µF 电容。", fontsize=9.5, color="#555")
+    ax.text(54, 14, f"另加两个 10 kΩ 电阻：\n{pin['CHARGE']} 脚对地；{pin['NTC']} 脚对 3V3", fontsize=9.5, color=grn)
+    ax.text(4, -1.6, "5 V 和 GND 主线用 AWG18 粗线，杜邦线只接信号；保险丝尽量靠近电源；电源进线处并一个 1000 µF 电容。\n通电前先核对你手上那块板的引脚图；电源和 USB 线不要同时插。", fontsize=9.5, color="#555")
     p = os.path.join(OUT, "img", "wiring.png")
     os.makedirs(os.path.dirname(p), exist_ok=True)
     fig.savefig(p, dpi=130, bbox_inches="tight", facecolor="white")

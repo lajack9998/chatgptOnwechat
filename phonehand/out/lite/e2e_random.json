@@ -47,7 +47,7 @@
    "check_mm": [
     0.13,
     0.01,
-    0.12,
+    0.14,
     0.03
    ],
    "missed": 0,
@@ -58,9 +58,9 @@
   "tasks": 3,
   "taps": 14,
   "stray": 0,
-  "tap_err_mean_mm": 0.13,
-  "tap_err_p95_mm": 0.26,
-  "tap_err_max_mm": 0.26,
+  "tap_err_mean_mm": 0.11,
+  "tap_err_p95_mm": 0.2,
+  "tap_err_max_mm": 0.22,
   "charging_ok": true
  },
  {
@@ -144,12 +144,12 @@
     0.02,
     0.21,
     0.01,
-    0.2
+    0.09
    ],
    "missed": 0,
    "problems": []
   },
-  "screen_corner_error_mm": 0.19,
+  "screen_corner_error_mm": 0.2,
   "tasks_ok": 3,
   "tasks": 3,
   "taps": 14,

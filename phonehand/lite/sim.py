@@ -43,6 +43,7 @@ class PhoneBody:
     bezel: Tuple[float, float, float] = (3.0, 3.0, 4.0)          # side, top, bottom (case edge included)
     notch: float = 0.0                                           # its share of the screen's width
     bars: Tuple[float, float] = (0.11, 0.05)                     # browser's and system's bars, share of the height
+    dark: Tuple[float, float] = (0.0, 0.0)                       # black system bars, share of the height
     frame: int = 28                                              # brightness of the front frame
 
 
@@ -100,6 +101,8 @@ class VirtualDevice:
         self.guard, self.want, self.charging = FW.Guard(), False, False
         self.has_qi = True
         self.bar_hits = 0
+        self.last_id = 0
+        self.boot = 7
         a = (K.Q1_MID + 3.0, K.Q2_MID - 4.0)                     # put about in the middle pose by hand
         self.motor = np.array(K.from_steps(*K.to_steps(*a, self.cal), self.tr.cal))      # true gear angles
         self.out = self.motor.copy()                                                     # link angles after the play
@@ -194,6 +197,8 @@ class VirtualDevice:
         p = FW.plan(kind, cur, a, b, ms, self.cal)
         if p is None:
             raise DeviceError("target out of reach (HTTP 422)")
+        if not FW.plan_smooth(p, *self._pos(), self.cal):
+            raise DeviceError("arm folded or bent the wrong way (HTTP 409)")
         lag = 0
         for x, y, d in p:
             goal = self._q(float(x), float(y))
@@ -212,27 +217,41 @@ class VirtualDevice:
     def get(self, path: str) -> dict:
         p = self._pos()
         return {"ok": True, "busy": False, "servos": True, "camera": True, "p1": p[0], "p2": p[1], "fault": self.fault,
-                "charging": self.charging, "temp_c": self.temp}
+                "charging": self.charging, "temp_c": self.temp, "boot": self.boot}
 
     def post(self, path: str, d: Optional[dict] = None) -> dict:
         d = d or {}
+        if path in ("/park", "/move", "/tap", "/swipe"):
+            if d.get("boot", self.boot) != self.boot:
+                e = DeviceError("board restarted (HTTP 409)")
+                e.why = "board restarted"
+                raise e
+            if d.get("id") and d["id"] == self.last_id:                  # asked again: done already
+                return {"ok": True, "ms": 0}
+            r = self._move(path, d)
+            self.last_id = d.get("id", 0)
+            return r
         if path == "/config":
             self.cal = K.Cal(**{k: d.get(k, v) for k, v in self.cal.dict().items()})
+        elif path == "/charge" and "pause" in d:
+            self.charging, self.charge_why = self.guard.pause(d["pause"], self.temp, self.t * 1000)
+            self.phone.set_power(self.charging and self.has_qi, self.t)
         elif path == "/charge":
             self.charging, self.charge_why = self.guard.step(bool(d["on"]), self.temp, self.t * 1000, d.get("minutes", L.LEASE_MIN))
             self.phone.set_power(self.charging and self.has_qi, self.t)
             return {"ok": self.charging == d["on"], "charging": self.charging, "charge_state": self.charge_why}
-        elif path == "/park":
-            return self._plan("move", L.PARK)
-        elif path == "/move":
-            return self._plan("move", (d["x"], d["y"]))
-        elif path == "/tap":
-            return self._plan("tap", (d["x"], d["y"]), ms=d.get("ms", 60))
-        elif path == "/swipe":
-            return self._plan("flick" if d.get("flick") else "swipe", (d["x"], d["y"]), (d["x2"], d["y2"]), d.get("ms", 300))
         elif path != "/stop":
             raise DeviceError("not found (HTTP 404)")
         return {"ok": True}
+
+    def _move(self, path: str, d: dict) -> dict:
+        if path == "/park":
+            return self._plan("move", L.PARK)
+        if path == "/move":
+            return self._plan("move", (d["x"], d["y"]))
+        if path == "/tap":
+            return self._plan("tap", (d["x"], d["y"]), ms=d.get("ms", 60))
+        return self._plan("flick" if d.get("flick") else "swipe", (d["x"], d["y"]), (d["x2"], d["y2"]), d.get("ms", 300))
 
     def sleep(self, s: float) -> None:
         pass
@@ -325,8 +344,12 @@ class VirtualDevice:
             for a, b in ((top // 3, top - 6), (NY // 2 - bot + 6, NY // 2 - bot // 2)):   # address field in the white bars
                 tex[a:max(a, b), NX // 20:NX // 2 - NX // 20] = 228
             mid, s = (top + NY // 2 - bot) // 2, int(1.45 * NX / 2 / (x1 - x0))
-            for cx in (NX // 8, 3 * NX // 8):
-                tex[mid - s:mid + s, cx - s:cx + s] = 0
+            q = (y1 - y0) / (x1 - x0)
+            low = int(.14 * NX / 2)
+            for cx, cy in ((NX // 8, mid), (3 * NX // 8, mid), (int(NX / 2 * (.3 + .4 * (q - 1.3) / 1.3)), mid + low)):
+                tex[cy - s:cy + s, cx - s:cx + s] = 0
+            tex[:int(self.body.dark[0] * NY / 2)] = 0
+            tex[NY // 2 - int(self.body.dark[1] * NY / 2):] = 0
             if self.dot is not None:
                 k = NX / 2 / (x1 - x0)
                 cv2.circle(tex, (int(self.dot[0] / 2), int(self.dot[1] / 2)), int(1.6 * k), (0, 0, 0), -1, cv2.LINE_AA)

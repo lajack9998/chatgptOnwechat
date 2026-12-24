@@ -37,6 +37,7 @@ def lib():
         _lib.c_guard.restype = C.c_void_p
         _lib.c_guard_free.argtypes = [C.c_void_p]
         _lib.c_guard_step.argtypes = [C.c_void_p, C.c_int, C.c_float, C.c_uint, C.c_int]
+        _lib.c_guard_pause.argtypes = [C.c_void_p, C.c_int, C.c_float, C.c_uint]
         _lib.c_guard_why.argtypes = [C.c_void_p]
         _lib.c_guard_why.restype = C.c_char_p
     return _lib
@@ -80,6 +81,12 @@ def posture_ok(q1: float, q2: float, c: Cal) -> bool:
     return bool(lib().c_posture(C.c_float(q1), C.c_float(q2), cal_arr(c)))
 
 
+def plan_smooth(p: np.ndarray, p1: int, p2: int, c: Cal) -> bool:
+    """The check before a plan is started: no jump of the servo goals, seen from the servos' present steps."""
+    a = np.ascontiguousarray(p, dtype=np.float32)
+    return bool(lib().c_smooth(a.ctypes.data_as(C.POINTER(C.c_float)), len(a), int(p1), int(p2), cal_arr(c)))
+
+
 def sync_goal(p1: int, p2: int) -> bytes:
     b = (C.c_uint8 * 64)()
     return bytes(b[:lib().c_sync(p1, p2, b)])
@@ -104,6 +111,10 @@ class Guard:
     def step(self, want: Optional[bool], temp_c: float, now_ms: int = 0, minutes: int = L.LEASE_MIN) -> Tuple[bool, str]:
         """want: a new request (True / False), or None = time passes."""
         on = lib().c_guard_step(self._g, -1 if want is None else int(want), temp_c, int(now_ms), int(minutes))
+        return bool(on), lib().c_guard_why(self._g).decode()
+
+    def pause(self, on: bool, temp_c: float, now_ms: int = 0) -> Tuple[bool, str]:
+        on = lib().c_guard_pause(self._g, int(on), temp_c, int(now_ms))
         return bool(on), lib().c_guard_why(self._g).decode()
 
     def __del__(self):

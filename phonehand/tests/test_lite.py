@@ -16,7 +16,7 @@ from phonehand.lite import core as FW
 from phonehand.lite import kin as K
 from phonehand.lite import params as L
 from phonehand.lite import vision as V
-from phonehand.lite.robot import Device, DeviceError, LiteHands, LiteWorld, Setup, add_phone, calibrate_arm
+from phonehand.lite.robot import ContactLost, Lost, Device, DeviceError, LiteHands, LiteWorld, Setup, add_phone, calibrate_arm
 from phonehand.motion import feetech as F
 
 pytestmark = pytest.mark.skipif(not (shutil.which("g++") or shutil.which("clang++")), reason="needs a C++ compiler")
@@ -97,6 +97,16 @@ def test_charger_guard():
     g = FW.Guard()
     on = [t for t in range(0, 500, 10) if g.step(True if t <= 350 else None, 25, t * m, 360)[0]]
     assert on[-1] == L.CHARGE_MAX_MIN                                  # renewed all the time, still ends
+    g = FW.Guard()                                                     # a pause at every tap does not extend anything
+    g.step(True, 25, 0, 360)
+    for t in range(10, 400, 10):
+        assert not g.pause(True, 25, t * m)[0]
+        assert g.pause(False, 25, t * m + 900)[0] == (t < 360), t
+    g = FW.Guard()
+    g.step(True, 25, 0)
+    assert not g.pause(True, 25, 1000)[0] and not g.step(None, 25, 9000)[0] and g.step(None, 25, 17000)[0]
+    assert not g.step(True, 45, 18000)[0] and g.step(False, 45, 19000) == (False, "off")
+    assert not g.pause(False, 25, 20000)[0]                            # resuming never switches on what was off
     assert abs(FW.ntc_c(0.5) - 25) < 0.01 and abs(FW.ntc_c(5.33 / 15.33) - 40) < 0.5
     assert math.isnan(FW.ntc_c(0.0)) and math.isnan(FW.ntc_c(1.0))
 
@@ -106,6 +116,31 @@ def test_arm_bent_the_wrong_way_is_refused():
     assert FW.posture_ok(230, -100, c) and FW.posture_ok(*K.ik(*L.PARK), c) and FW.posture_ok(*K.ik(-44, 178), c)
     for q in ((230, 40), (230, -5), (230, -170), (230, 0), (230, 178)):
         assert not FW.posture_ok(*q, c), q
+
+
+def test_no_plan_ever_makes_a_servo_jump():
+    """Any pose a limp arm can be left in: a plan that is let through starts where the servos are and has no jumps."""
+    let = 0
+    for c in (K.Cal(), K.Cal(1, -1, 2140, 1960)):
+        for p1 in range(20, 4096, 90):
+            for p2 in range(20, 4096, 90):
+                q = K.from_steps(p1, p2, c)
+                if not FW.posture_ok(*q, c):
+                    continue
+                for goal in (L.PARK, (-40, 170)):
+                    p = FW.plan("move", FW.fk(*q, c), goal, c=c)
+                    if p is None or not FW.plan_smooth(p, p1, p2, c):
+                        continue
+                    let += 1
+                    s = np.array([(p1, p2)] + [FW.steps(*FW.ik(x, y, c), c) for x, y, _ in p])
+                    assert np.abs(np.diff(s, axis=0)).max() <= 60
+    assert let > 200
+    for q in ((400, -70), (60, -140)):                                 # arm swung aside: the shoulder would turn round
+        c = K.Cal()
+        p = FW.plan("move", FW.fk(*q, c), L.PARK, c=c)
+        assert p is None or not FW.plan_smooth(p, *K.to_steps(*q, c), c)
+    m = K.to_steps(K.Q1_MID, K.Q2_MID, c)
+    assert FW.plan_smooth(FW.plan("tap", FW.fk(K.Q1_MID, K.Q2_MID, c), (0, 90), c=c), *m, c)
 
 
 def test_press_force_is_a_fingers():
@@ -170,6 +205,87 @@ def test_blocked_arm_is_reported_and_no_tap_happens(robot):
         dev.block_at = None
     h.parked = False
     h.park()
+
+
+class _Flaky:
+    """A virtual robot behind bad Wi-Fi: chosen replies get lost after the board has done its work."""
+
+    def __init__(self, dev, lose):
+        self.dev, self.lose, self.n = dev, lose, 0
+
+    def __getattr__(self, k):
+        return getattr(self.dev, k)
+
+    def _maybe(self, r, path):
+        self.n += 1
+        if self.lose(self.n, path):
+            raise Lost(path)
+        return r
+
+    def get(self, path):
+        return self._maybe(self.dev.get(path), path)
+
+    def post(self, path, d=None):
+        return self._maybe(self.dev.post(path, d), path)
+
+
+def test_lost_replies_never_tap_twice(robot):
+    dev, s, _ = robot
+    rng = np.random.default_rng(0)
+    h = LiteHands(_Flaky(dev, lambda n, p: rng.random() < .4), s)
+    h.pause_charge = True
+    n = len(dev.touches)
+    for _ in range(6):
+        assert h.tap_native(500, 900).ok
+    assert [k for k, *_ in dev.touches[n:]] == ["down", "up"] * 6
+    # silent for good after the tap: stop, do not report a miss that would be repeated
+    dead = []
+    h = LiteHands(_Flaky(dev, lambda n, p: dead.append(1) or True if p == "/tap" or dead else False), s)
+    n = len(dev.touches)
+    with pytest.raises(ContactLost, match="可能已经点到"):
+        h.tap_native(500, 900)
+    assert len(dev.touches) == n + 2
+    # the board restarted between the tap and the question: not done again either
+    h = LiteHands(dev, s)
+    h.park()
+
+    def reboot(k, p):
+        if p == "/tap" and dev.boot == 7:
+            dev.boot, dev.last_id = 8, 0
+            return True
+    h.dev, n = _Flaky(dev, reboot), len(dev.touches)
+    with pytest.raises(ContactLost, match="重启"):
+        h.tap_native(500, 900)
+    assert len(dev.touches) == n + 2
+    dev.boot = 7
+    h = LiteHands(dev, s)
+    h.park()
+
+
+def test_black_bars_and_wrong_height_are_refused(robot):
+    from phonehand.lite.sim import PhoneBody, VirtualDevice
+    dev0, s0, _ = robot
+    for dark, ok in (((0, 0), True), ((0, .055), False), ((.04, 0), False)):
+        dev = VirtualDevice(3, PhoneBody("n", 72, 158, 9.5, dark=dark), 0.6)
+        dev.tr, dev.motor, dev.out, dev.cal = dev0.tr, dev0.motor.copy(), dev0.out.copy(), dev0.cal
+        dev._maps()
+        s = Setup(s0.cal, s0.eye)
+        if ok:
+            add_phone(dev, s, "n", 9.5, say=lambda m: None)
+        else:
+            with pytest.raises(RuntimeError, match="状态栏或导航栏.*--corners="):
+                add_phone(dev, s, "n", 9.5, say=lambda m: None)
+
+
+def test_glance_does_not_tap_inside_a_dark_app(robot):
+    dev, s, _ = robot
+    w = LiteWorld(dev, s)
+    dark = np.full((1560, 720, 3), 6, np.uint8)
+    w.see = lambda: dark
+    n = len(dev.touches)
+    assert w.glance(_Says(55, False)) == (.55, False) and len(dev.touches) == n
+    assert w.glance(_Says(None, None)) == (None, None)                 # nothing to read: woken once, at the edge
+    assert [k for k, *_ in dev.touches[n:]] == ["down", "up"] and dev.touches[n][2] < 60
 
 
 def test_state_file_round_trip(robot, tmp_path):
@@ -370,6 +486,13 @@ def test_device_client():
         def do_GET(self):
             if self.headers.get("X-Token") != "secret-token-123456":
                 return self._out(401, b"wrong token")
+            if self.path == "/cut":                                    # an error reply cut short
+                self.send_response(503)
+                self.send_header("Content-Length", "500")
+                self.end_headers()
+                self.wfile.write(b'{"err')
+                self.close_connection = True
+                return self.wfile.flush()
             if self.path == "/frame.jpg":
                 n["frame"] += 1
                 if n["frame"] == 1:                                    # Wi-Fi cut the picture short
@@ -393,6 +516,8 @@ def test_device_client():
         assert d.post("/move", {"x": 1, "y": 2})["ms"] == 5
         with pytest.raises(DeviceError, match="超出手臂范围"):
             d.post("/move", {"x": 500, "y": 2})
+        with pytest.raises(DeviceError, match="503"):
+            d.get("/cut")
         with pytest.raises(DeviceError, match="口令不对"):
             Device(host, "no").get("/status")
     finally:

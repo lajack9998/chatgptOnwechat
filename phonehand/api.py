@@ -135,6 +135,9 @@ class PhoneRobot:
 
     def charge(self):
         """Plug the magnetic cable in now (the hand does it, like a person)."""
+        renew = getattr(self.hands, "keep_charging", None)       # low-cost edition: coil already on, more time
+        if renew is not None and renew():
+            return True, "already charging, time renewed"
         return self._do(Action("plug_charger"))
 
     def stop_charging(self):

@@ -70,7 +70,7 @@ static void relax() {
   for (uint8_t id : {1, 2}) busWrite(id, {40, 0});
 }
 static bool arm_() {                               // torque on, holding exactly where the arm is now
-  if (armed) return true;
+  // every time: a servo that lost power for a moment has forgotten the limit
   if (!busRead(1) || !busRead(2)) { fault = "no answer from the arm servos"; return false; }
   for (uint8_t id : {1, 2}) busWrite(id, {48, TORQUE_LIMIT & 255, TORQUE_LIMIT >> 8});
   busSend(sync_goal(pos1, pos2));
@@ -141,8 +141,17 @@ static bool nums(const JsonDocument &d, std::initializer_list<const char *> ks) 
   for (auto k : ks) if (!d[k].is<float>()) { fail(400, String("missing number: ") + k); return false; }
   return true;
 }
-template <class F> static void start(F make) {     // plan from the arm's real position, then hand it to the task
+static uint32_t bootId, lastId;                    // the computer asks again when a reply got lost: never move twice
+template <class F> static void start(const JsonDocument &ask, F make) {     // plan from the arm's real position, then hand it to the task
   Lock l;
+  uint32_t id = ask["id"] | 0u;
+  if ((ask["boot"] | bootId) != bootId) return fail(409, "board restarted");
+  if (id && id == lastId) {
+    JsonDocument d;
+    d["ok"] = true;
+    d["ms"] = busy ? (plan.size() - planAt) * TICK_MS : 0;
+    return reply(200, d);
+  }
   if (busy) return fail(409, "busy");
   fault = "";
   if (!arm_()) return fail(503, fault);
@@ -153,10 +162,15 @@ template <class F> static void start(F make) {     // plan from the arm's real p
   }
   std::vector<Step> p;
   if (!make(here(), p)) return fail(422, "target out of reach");
+  if (!plan_smooth(p, pos1, pos2, cal)) {
+    relax();
+    return fail(409, "arm folded or bent the wrong way");
+  }
   plan.swap(p);
   planAt = 0;
   lagTicks = 0;
   busy = true;
+  lastId = id;
   JsonDocument d;
   d["ok"] = true;
   d["ms"] = plan.size() * TICK_MS;
@@ -171,7 +185,7 @@ static void hStatus() {
     Pt p = here();
     d["busy"] = busy; d["armed"] = armed; d["pen_down"] = penDown;
     d["p1"] = pos1; d["p2"] = pos2; d["x"] = p.x; d["y"] = p.y;
-    d["volts"] = volts; d["fault"] = fault;
+    d["volts"] = volts; d["fault"] = fault; d["boot"] = bootId;
   }
   d["ok"] = true;
   d["charging"] = charging; d["charge_state"] = guard_.why;
@@ -196,7 +210,7 @@ static void hFrame() {
   WiFiClient c = srv.client();
   uint32_t t0 = millis();
   for (size_t at = 0; at < fb->len && millis() - t0 < 15000;) {       // in pieces: the charger guard keeps running
-    size_t n = c.write(fb->buf + at, min<size_t>(8192, fb->len - at));
+    size_t n = c.write(fb->buf + at, min<size_t>(1400, fb->len - at));
     if (!n) break;
     at += n;
     feedLoopWDT();
@@ -210,7 +224,7 @@ static void hTap() {
   if (!auth() || !body(d) || !nums(d, {"x", "y"})) return;
   Pt p{d["x"], d["y"]};
   int ms = d["ms"] | 60;
-  start([&](Pt c, std::vector<Step> &o) { return plan_tap(c, p, ms, cal, o); });
+  start(d, [&](Pt c, std::vector<Step> &o) { return plan_tap(c, p, ms, cal, o); });
 }
 static void hSwipe() {
   JsonDocument d;
@@ -218,17 +232,18 @@ static void hSwipe() {
   Pt a{d["x"], d["y"]}, b{d["x2"], d["y2"]};
   int ms = d["ms"] | 300;
   bool flick = d["flick"] | false;
-  start([&](Pt c, std::vector<Step> &o) { return plan_swipe(c, a, b, ms, flick, cal, o); });
+  start(d, [&](Pt c, std::vector<Step> &o) { return plan_swipe(c, a, b, ms, flick, cal, o); });
 }
 static void hMove() {
   JsonDocument d;
   if (!auth() || !body(d) || !nums(d, {"x", "y"})) return;
   Pt p{d["x"], d["y"]};
-  start([&](Pt c, std::vector<Step> &o) { return plan_move(c, p, cal, o); });
+  start(d, [&](Pt c, std::vector<Step> &o) { return plan_move(c, p, cal, o); });
 }
 static void hPark() {
-  if (!auth()) return;
-  start([&](Pt c, std::vector<Step> &o) { return plan_move(c, {PARK_X, PARK_Y}, cal, o); });
+  JsonDocument d;
+  if (!auth() || !body(d)) return;
+  start(d, [&](Pt c, std::vector<Step> &o) { return plan_move(c, {PARK_X, PARK_Y}, cal, o); });
 }
 static void hStop() {                              // pen up first, then let the arm go limp
   if (!auth()) return;
@@ -243,11 +258,19 @@ static void hStop() {                              // pen up first, then let the
 static void hCharge() {
   JsonDocument d;
   if (!auth() || !body(d)) return;
+  JsonDocument r;
+  if (d["pause"].is<bool>()) {                     // off while the pen touches the screen
+    charging = guard_.pause(d["pause"], tempC, millis());
+    digitalWrite(PIN_CHARGE, charging);
+    r["ok"] = true;
+    r["charging"] = charging;
+    r["charge_state"] = guard_.why;
+    return reply(200, r);
+  }
   if (!d["on"].is<bool>()) return fail(400, "missing: on");
   bool on = d["on"];
   charging = guard_.request(on, tempC, millis(), d["minutes"] | LEASE_MIN);
   digitalWrite(PIN_CHARGE, charging);
-  JsonDocument r;
   r["ok"] = charging == on;
   r["charging"] = charging;
   r["charge_state"] = guard_.why;
@@ -276,6 +299,8 @@ static void hConfig() {
     relax();
     if (!busRead(1) || !busRead(2) || abs(pos1 - 2048) > 30 || abs(pos2 - 2048) > 30)
       return fail(503, "servos did not take the middle position");
+    cal.z1 = cal.z2 = 2048;                        // the old zeros belonged to the old middle
+    prefs.putBytes("cal", &cal, sizeof cal);
   }
   JsonDocument r;
   r["ok"] = true;
@@ -323,6 +348,7 @@ void setup() {
   digitalWrite(PIN_CHARGE, LOW);
   Serial.begin(115200);
   mtx = xSemaphoreCreateMutex();
+  bootId = esp_random() | 1;
   prefs.begin("phonehand");
   if (prefs.getBytesLength("cal") == sizeof cal) prefs.getBytes("cal", &cal, sizeof cal);
   penUpUs = prefs.getInt("up", penUpUs);

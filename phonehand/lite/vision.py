@@ -227,9 +227,10 @@ def find_screen(img: np.ndarray, eye: Eye, z: float) -> List[List[float]]:
     return [[round(float(x), 3), round(float(y), 3)] for x, y in c]
 
 
-def check_screen(img: np.ndarray, eye: Eye, prof: PhoneProfile) -> None:
+def check_screen(img: np.ndarray, eye: Eye, prof: PhoneProfile) -> float:
     """The set-up page has two squares at 1/4 and 3/4 of the screen's width.  If they are not where the found screen
-    has them, something else was found (a white phone's outline), and every tap would be stretched."""
+    has them, something else was found (a white phone's outline), and every tap would be stretched.  A third square
+    below tells the real height / width.  Returns how much too tall the found screen is (mm)."""
     w, h = prof.size
     k = 8.0
     c = [prof.at(0, .25).tolist(), prof.at(1, .25).tolist(), prof.at(1, .75).tolist(), prof.at(0, .75).tolist()]
@@ -237,13 +238,15 @@ def check_screen(img: np.ndarray, eye: Eye, prof: PhoneProfile) -> None:
     g = cv2.GaussianBlur(p if p.ndim == 2 else cv2.cvtColor(p, cv2.COLOR_BGR2GRAY), (0, 0), 2.0)
     n, _, st, ctr = cv2.connectedComponentsWithStats((g < .5 * np.median(g)).astype(np.uint8))
     m = [ctr[i] / k for i in range(1, n) if 3.0 < st[i, 4] / k ** 2 < 25.0 and .7 < st[i, 2] / st[i, 3] < 1.4]
-    pairs = [(a, b) for a in m for b in m if b[0] - a[0] > .3 * w and abs(b[1] - a[1]) < 3.0]
+    pairs = [(a, b, c) for a in m for b in m for c in m
+             if b[0] - a[0] > .3 * w and abs(b[1] - a[1]) < 3.0 and abs(c[1] - a[1] - .14 * w) < 3.0]
     if not pairs:
-        raise RuntimeError("没看到设置页上的两个黑方块：手机上打开 http://phonehand.local/touch，不要缩放网页")
-    a, b = min(pairs, key=lambda q: abs(q[0][0] - w / 4) + abs(q[1][0] - .75 * w))
+        raise RuntimeError("没看清设置页上的三个黑方块：手机上打开 http://phonehand.local/touch，不要缩放网页")
+    a, b, c = min(pairs, key=lambda q: abs(q[0][0] - w / 4) + abs(q[1][0] - .75 * w))
     if abs(2 * (b[0] - a[0]) - w) > 2.0 or abs((a[0] + b[0]) / 2 - w / 2) > 1.5:
         raise RuntimeError(f"找到的不是屏幕（量得宽 {w:.0f} mm，按网页应为 {2 * (b[0] - a[0]):.0f} mm），多半是浅色边框："
                            "在屏幕四周贴一圈黑色胶带，或手动输入四个角")
+    return h - w * (1.3 + (c[0] / w - .3) / .4 * 1.3)
 
 
 def find_mark(before: np.ndarray, after: np.ndarray, eye: Eye, prof: PhoneProfile, at_mm) -> Optional[np.ndarray]:

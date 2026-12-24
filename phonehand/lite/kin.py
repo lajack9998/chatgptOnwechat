@@ -15,7 +15,7 @@ R_MIN, R_MAX = 45.0, L.L1 + L.L2 - 5.0
 
 @dataclass
 class Cal:
-    """What differs from robot to robot; fitted by lite/calibrate.py and stored on the ESP32."""
+    """What differs from robot to robot; fitted by robot.calibrate_arm and stored on the ESP32."""
     s1: int = -1                    # servo direction: steps grow clockwise, looking at the horn
     s2: int = 1                     # the elbow servo hangs upside down
     z1: float = 2048.0              # encoder steps at q1 = Q1_MID

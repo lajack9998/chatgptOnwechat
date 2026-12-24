@@ -22,6 +22,12 @@ float c_ntc(float r) { return ntc_c(r); }
 ChargeGuard *c_guard() { return new ChargeGuard; }
 void c_guard_free(ChargeGuard *g) { delete g; }
 int c_guard_step(ChargeGuard *g, int want, float t, unsigned now, int min) { return want >= 0 ? g->request(want, t, now, min) : g->update(t, now); }
+int c_guard_pause(ChargeGuard *g, int on, float t, unsigned now) { return g->pause(on, t, now); }
+int c_smooth(const float *xy, int n, int p1, int p2, const float *k) {
+  std::vector<Step> v;
+  for (int i = 0; i < n; i++) v.push_back({xy[3 * i], xy[3 * i + 1], xy[3 * i + 2] > 0});
+  return plan_smooth(v, p1, p2, mk(k));
+}
 int c_posture(float q1, float q2, const float *k) { return posture_ok({q1, q2}, mk(k)); }
 const char *c_guard_why(ChargeGuard *g) { return g->why; }
 }

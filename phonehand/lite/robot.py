@@ -6,6 +6,7 @@ import http.client
 import json
 import math
 import os
+import random
 import time
 import urllib.error
 import urllib.request
@@ -27,14 +28,23 @@ NX, NY = P.PHONE.px
 
 
 class DeviceError(RuntimeError):
-    pass
+    why = ""                            # the board's own words, if it answered
+
+
+class Lost(DeviceError):
+    """No (complete) answer: the board may or may not have done it."""
+
+
+class ContactLost(DeviceError):
+    """Lost for good in the middle of a movement.  Not reported as a failed tap: that would be repeated, and the
+    first one may have landed."""
 
 
 WHY = {"arm folded or bent the wrong way": "手臂折叠或弯反了：已松开，请用手摆回中间姿势（肘部朝你这一侧）再试",
        "arm blocked, released": "手臂被挡住，已松开：移开障碍物再试",
        "servo bus lost": "舵机没有应答：检查接线和供电", "no answer from the arm servos": "舵机没有应答：检查接线和供电",
        "servos did not take the middle position": "舵机没有记住中间位置：检查接线后重试",
-       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对",
+       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对", "board restarted": "控制板中途重启过（供电不足？）",
        "camera not found": "没找到摄像头", "no picture": "摄像头没有出图",
        "too hot, cooling": "手机太热，等降温", "temperature sensor fault": "温度传感器断线或短路", "time is up": "到时间自动停止"}
 
@@ -54,14 +64,19 @@ class Device:
             with self._open(r, timeout=self.timeout) as f:
                 return f.read()
         except urllib.error.HTTPError as e:
-            body = e.read()[:300]
+            try:
+                body = e.read()[:300]
+            except (OSError, http.client.HTTPException):
+                body = b""
             try:
                 why = json.loads(body)["error"]
             except (ValueError, KeyError, TypeError):
                 why = body.decode(errors="replace")
-            raise DeviceError(f"{WHY.get(why, why)}（{path}，HTTP {e.code}）") from None
+            err = DeviceError(f"{WHY.get(str(why), why)}（{path}，HTTP {e.code}）")
+            err.why = str(why)
+            raise err from None
         except (OSError, http.client.HTTPException) as e:      # includes a reply cut short
-            raise DeviceError(f"{path}: 连不上控制板（{e}）") from None
+            raise Lost(f"{path}: 连不上控制板（{e}）") from None
 
     def get(self, path: str) -> dict:
         return self._json(self._req(path))
@@ -71,7 +86,7 @@ class Device:
         try:
             return json.loads(b)
         except ValueError:
-            raise DeviceError("控制板的回答不完整（Wi-Fi 信号弱？）") from None
+            raise Lost("控制板的回答不完整（Wi-Fi 信号弱？）") from None
 
     def post(self, path: str, d: Optional[dict] = None) -> dict:
         return self._json(self._req(path, d or {}))
@@ -140,26 +155,59 @@ class LiteHands:
     def __init__(self, dev, setup: Setup, look: bool = True):
         self.dev, self.s, self.look = dev, setup, look
         self.parked = False
+        self._id, self._boot = random.SystemRandom().randrange(1, 1 << 30), None
         self.pause_charge = False      # switch the coil off while the pen touches (if charging disturbs the touch screen)
 
     # ------------------------------------------------------------------ helpers
+    PATIENCE_S = 30.0                  # how long an answer may stay away before giving up
+
     def _run(self, path: str, d: Optional[dict] = None) -> str:
-        """Start a movement and wait for its end; returns the problem, if any."""
-        try:
-            ms = self.dev.post(path, d).get("ms", 0)
-            self.dev.sleep(ms / 1000.0 + 0.05)
-            t0 = self.dev.now()
-            while True:
-                st = self.dev.get("/status")
-                if not st["busy"]:
-                    f = st.get("fault") or ""
-                    return WHY.get(f, f)
-                if self.dev.now() - t0 > 5:
-                    self.dev.post("/stop")
-                    return "动作超时，已停止"
-                self.dev.sleep(0.05)
-        except DeviceError as e:
-            return str(e)
+        """Start a movement and wait for its end; returns the problem, if any.
+
+        Wi-Fi loses replies.  Every movement has a number: asking again with the same number never moves twice, and
+        a lost look at the status is just repeated.  Raises ContactLost if the board stays silent or restarted."""
+        self._id = self._id % (1 << 30) + 1
+        r = self._patient(path, dict(d or {}, id=self._id))
+        if "error" in r:
+            return r["error"]
+        self.dev.sleep(r.get("ms", 0) / 1000.0 + 0.05)
+        t0 = self.dev.now()
+        while True:
+            st = self._patient("/status")
+            if "error" in st:
+                raise ContactLost(self._lost(path, st["error"]))
+            if self._boot is not None and st.get("boot", self._boot) != self._boot:
+                raise ContactLost(self._lost(path, WHY["board restarted"]))
+            if not st["busy"]:
+                self._boot = st.get("boot")
+                f = st.get("fault") or ""
+                return WHY.get(f, f)
+            if self.dev.now() - t0 > 5:
+                self._patient("/stop", {})
+                return "动作超时，已停止"
+            self.dev.sleep(0.05)
+
+    @staticmethod
+    def _lost(path: str, why: str) -> str:
+        return why + ("；这一下可能已经点到了，请先看一眼屏幕" if path in ("/tap", "/swipe") else "")
+
+    def _patient(self, path: str, d: Optional[dict] = None) -> dict:
+        t0, n = self.dev.now(), 0
+        while True:
+            try:
+                return self.dev.get(path) if d is None else self.dev.post(path, d)
+            except Lost as e:
+                n += 1
+                if n >= 40 or self.dev.now() - t0 > self.PATIENCE_S:
+                    raise ContactLost(self._lost(path, str(e))) from None
+                if d is not None and self._boot is not None:
+                    d = dict(d, boot=self._boot)        # do not start it on a board that restarted meanwhile
+                self.dev.sleep(0.5)
+            except DeviceError as e:
+                if e.why == "board restarted":
+                    self._boot = None
+                    raise ContactLost(self._lost(path, WHY[e.why])) from None
+                return {"error": str(e)}
 
     def _mm(self, u: float, v: float) -> np.ndarray:
         w, h = P.PHONE.screen
@@ -175,6 +223,8 @@ class LiteHands:
                 return cmd, bad, errs
             seen = self.s.eye.head(self.dev.frame())
             if seen is None:
+                if errs and errs[-1] > self.MISS_MM:
+                    return cmd, "看不到笔座上的定位码，偏差没法确认", errs
                 break                                           # tag not visible: go by the servos alone
             e = goal - (seen - np.array(self.s.head))
             errs.append(float(np.hypot(*e)))
@@ -187,18 +237,22 @@ class LiteHands:
 
     def _press(self, path: str, d: dict) -> str:
         """A movement that touches the glass, with the coil off meanwhile if asked for."""
+        off = False
         try:
-            off = self.pause_charge and bool(self.dev.get("/status").get("charging"))
-            if off:
-                self.dev.post("/charge", {"on": False})
+            if self.pause_charge and self._patient("/status").get("charging"):
+                off = True
+                self._patient("/charge", {"pause": True})
                 self.dev.sleep(0.3)
-            try:
-                return self._run(path, d)
-            finally:
-                if off:
-                    self.dev.post("/charge", {"on": True})
         except DeviceError as e:
-            return str(e)
+            return str(e)                                       # nothing touched; a pause ends by itself
+        try:
+            return self._run(path, d)
+        finally:
+            if off:
+                try:
+                    self.dev.post("/charge", {"pause": False})
+                except DeviceError:
+                    pass                                        # the board ends the pause itself after 15 s
 
     def _touch(self, xy, ms: int) -> TapReport:
         self.parked = False
@@ -264,10 +318,10 @@ class LiteHands:
             rep.ok, rep.note = False, str(e)
         return rep
 
-    def keep_charging(self) -> None:
-        """The battery was just read and charging may go on: renew the board's time limit."""
-        if self.dev.get("/status").get("charging"):
-            self.dev.post("/charge", {"on": True})
+    def keep_charging(self) -> bool:
+        """Charging may go on: renew the board's time limit.  False if the coil is off."""
+        on = bool(self.dev.get("/status").get("charging"))
+        return on and bool(self.dev.post("/charge", {"on": True}).get("charging"))
 
     def plug_charger(self) -> TapReport:
         return self._charge(True)
@@ -306,17 +360,18 @@ class LiteWorld:
         self._rest_until = -1e18       # the coil did not help: leave it off until then
 
     def glance(self, brain) -> Tuple[Optional[float], Optional[bool]]:
-        """Battery level (0..1) and charging as the LLM reads them; wakes a dark screen with one tap."""
+        """Battery level (0..1) and charging as the LLM reads them.  Only when it can read none and the picture is dark
+        too, the screen is woken: a tap near the upper edge, where nothing is pressed should it be on after all."""
         from ..brain.agent import NX as nx, NY as ny
         for wake in (True, False):
             self.hands.park()
             img = self.see()
             if img is None:
                 return None, None
-            if awake(img) or not wake:
+            a = brain.decide("只读状态栏：报告电量百分比（battery）和是否正在充电（charging）。动作一律回复 wait，不要点任何东西。", img, [])
+            if a.battery is not None or awake(img) or not wake:
                 break
-            self.hands.tap_native(nx / 2, ny / 2)                  # works on phones with "tap to wake" switched on
-        a = brain.decide("只读状态栏：报告电量百分比（battery）和是否正在充电（charging）。动作一律回复 wait，不要点任何东西。", img, [])
+            self.hands.tap_native(nx * 0.3, ny * 0.015)            # works on phones with "tap to wake" switched on
         return None if a.battery is None or not 0 <= a.battery <= 100 else a.battery / 100.0, a.charging
 
     def charge_by_habit(self, brain, t: Optional[float] = None, hour: Optional[float] = None, day: int = 0,
@@ -454,8 +509,16 @@ def add_phone(dev, s: Setup, name: str, thickness: float, corners=None, say: Cal
     s.eye = Eye.fit(img, cam=s.eye.cam)
     s.phone = PhoneProfile(name, float(thickness), nav=nav)
     s.phone.screen = corners or find_screen(img, s.eye, s.phone.z)
-    check_screen(img, s.eye, s.phone)
     w, ln = s.phone.size
+    over = check_screen(img, s.eye, s.phone)
+    if abs(over) > 2.5:
+        why = ("多半是浅色边框：在屏幕上下贴黑色胶带" if over > 0 else
+               "多半是手机的状态栏或导航栏是黑的：关掉深色模式，或换个浏览器打开设置页")
+        msg = f"找到的屏幕高 {ln:.0f} mm，手机自己报告应为 {ln - over:.0f} mm，{why}"
+        if corners is None:
+            c = ",".join(f"{v:.1f}" for p in s.phone.screen for v in p)
+            raise RuntimeError(f"{msg}。用尺子量过、确实是 {ln:.0f} mm 的话，重新运行并加上 --corners={c}")
+        say("注意：" + msg)
     say(f"屏幕 {w:.1f} × {ln:.1f} mm")
     for p in s.phone.problems():
         say("注意：" + p)

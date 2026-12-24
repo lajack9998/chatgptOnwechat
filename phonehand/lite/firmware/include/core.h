@@ -162,23 +162,47 @@ inline bool parse_status(const uint8_t *b, size_t len, uint8_t id, size_t n, uin
   return false;
 }
 
+// The servo goals of a whole plan, from where the servos are now: no jump anywhere.  Angles may be right and the
+// steps still a full turn away (arm swung to the far right: the shoulder's range does not wrap around).
+inline bool plan_smooth(const std::vector<Step> &v, int p1, int p2, const Cal &c) {
+  constexpr int JUMP = 60;                                     // steps; a plan's fastest tick is about 25
+  for (const Step &s : v) {
+    Joint q;
+    int a, b;
+    if (!ik(s.x, s.y, c, q)) return false;
+    steps(q, c, a, b);
+    if (a - p1 > JUMP || p1 - a > JUMP || b - p2 > JUMP || p2 - b > JUMP) return false;
+    p1 = a; p2 = b;
+  }
+  return true;
+}
+
 // ---------------------------------------------------------------- charger guard
 // The computer decides WHEN to charge (it reads the battery level through the camera); this decides whether it
 // is ALLOWED: never with a missing sensor or a hot phone, and only for the time asked for (a computer that no
 // longer reads the battery does not renew the request).  A refused request is forgotten, not kept for later.
 struct ChargeGuard {
-  bool want = false, hot = false;
+  bool want = false, hot = false, paused = false;
   const char *why = "off";
-  uint32_t asked = 0, began = 0, lease = 0;
+  uint32_t asked = 0, began = 0, lease = 0, pausedAt = 0;
+  static constexpr uint32_t PAUSE_MAX_MS = 15000;              // a computer that never resumes
   static bool sensor(float t) { return isfinite(t) && t > -20 && t < 100; }
   bool request(bool on, float temp_c, uint32_t now, int minutes) {
     if (on && !want) began = now;
     want = on;
+    paused = false;
+    why = "off";
     asked = now;
     lease = 60000u * (uint32_t)clampi(minutes, 1, CHARGE_MAX_MIN);
     bool ok = update(temp_c, now);
     if (!ok) want = false;
     return ok;
+  }
+  // off while the pen touches; neither the time asked for nor the 6 h start again
+  bool pause(bool on, float temp_c, uint32_t now) {
+    paused = on;
+    pausedAt = now;
+    return update(temp_c, now);
   }
   bool update(float temp_c, uint32_t now) {
     if (sensor(temp_c) && temp_c >= T_OFF_C) hot = true;
@@ -187,6 +211,8 @@ struct ChargeGuard {
     if (now - asked > lease || now - began > 60000u * CHARGE_MAX_MIN) { want = false; why = "time is up"; return false; }
     if (!sensor(temp_c)) { want = false; why = "temperature sensor fault"; return false; }
     if (hot) { why = "too hot, cooling"; return false; }       // goes on by itself when cool, within the time asked for
+    if (paused && now - pausedAt > PAUSE_MAX_MS) paused = false;
+    if (paused) { why = "paused"; return false; }
     why = "charging";
     return true;
   }
