@@ -334,14 +334,51 @@ def test_old_program_stays_out_after_a_power_cut_or_a_new_command(robot):
 def test_panel_stop_button_lets_go_of_the_arm():
     import time as _t
     from phonehand import panel
-    R = type(panel.R)() if hasattr(panel, "R") else None
+    R = panel.Robot()
     n = []
-    R.world = type("W", (), {"hands": type("H", (), {"stop": lambda self: n.append(1)})()})()
-    assert not R.request_stop() and not n                              # nothing runs
+    assert not R.request_stop()                                        # simulator, nothing runs
+    R.let_go = lambda: n.append(1)
+    assert R.request_stop() and not R.stop                             # another program may be moving the arm
     R.busy = True
     assert R.request_stop() and R.stop
     _t.sleep(0.3)
-    assert n == [1]
+    assert n == [1, 1]
+    # stop pressed while the panel is still connecting: the arm does not move afterwards
+    R, moved = panel.Robot(), []
+    R.make_world = lambda: (R.request_stop(), type("W", (), {"hands": type("H", (), {"park": lambda self: moved.append(1)})()})())[1]
+    with pytest.raises(RuntimeError, match="停止"):
+        R.ensure_world()
+    assert not moved and R.world is None
+
+
+def test_stop_that_did_not_reach_the_servos_is_not_reported_as_done(robot):
+    dev, s, _ = robot
+
+    class Bad:
+        def __init__(self, why):
+            self.why = why
+
+        def post(self, path, d=None):
+            e = DeviceError(self.why)
+            e.why = self.why
+            raise e
+
+        def now(self):
+            return 0.0
+    for why in ("wrong token", "servos did not let go"):
+        with pytest.raises(DeviceError, match="没有停住"):
+            LiteHands(Bad(why), s).stop()
+
+
+def test_waiting_program_learns_of_a_stop(robot):
+    from phonehand import api
+    dev, s, _ = robot
+    r = api.PhoneRobot.__new__(api.PhoneRobot)
+    r.world, r.hands = object(), LiteHands(dev, s)
+    r.hands.resume()
+    dev.post("/stop")
+    with pytest.raises(Stopped):
+        r.wait(5)
 
 
 def test_late_request_for_the_key_does_not_undo_a_stop():

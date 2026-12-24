@@ -44,7 +44,7 @@ WHY = {"arm folded or bent the wrong way": "手臂折叠或弯反了：已松开
        "arm blocked, released": "手臂被挡住，已松开：移开障碍物再试",
        "servo bus lost": "舵机没有应答：检查接线和供电", "no answer from the arm servos": "舵机没有应答：检查接线和供电",
        "servos did not take the middle position": "舵机没有记住中间位置：检查接线后重试",
-       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对", "stopped": "已停止（有人按了停止、启动了别的命令，或控制板断过电）；要继续就重新运行命令", "board restarted": "控制板中途重启过（供电不足？）",
+       "target out of reach": "目标超出手臂范围", "servos did not let go": "舵机没有确认松开，请直接断电", "busy": "上一个动作还没做完", "wrong token": "口令不对", "stopped": "已停止（有人按了停止、启动了别的命令，或控制板断过电）；要继续就重新运行命令", "board restarted": "控制板中途重启过（供电不足？）",
        "camera not found": "没找到摄像头", "no picture": "摄像头没有出图",
        "too hot, cooling": "手机太热，等降温", "temperature sensor fault": "温度传感器断线或短路", "time is up": "到时间自动停止"}
 
@@ -200,8 +200,12 @@ class LiteHands:
                     raise ContactLost(self._lost(path, WHY.get(f, f)))
                 return WHY.get(f, f)
             if self.dev.now() - t0 > 5:
-                self.stop()
-                raise Stopped(self._lost(path, "动作超时，已停止"))
+                try:
+                    self.stop()
+                    why = "动作超时，已停止"
+                except DeviceError as e:
+                    why = f"动作超时，{e}"
+                raise Stopped(self._lost(path, why))
             self.dev.sleep(0.05)
 
     @staticmethod
@@ -317,6 +321,8 @@ class LiteHands:
     def resume(self) -> None:
         """A person starts something new: get the board's permission.  It ends a `stop` and every older program."""
         st = self._patient("/status")
+        if "error" not in st and "stops" not in st:
+            raise DeviceError("控制板固件太旧，请重新烧录")
         r = self._patient("/resume", {"stops": st["stops"], "boot": st["boot"]}) if "error" not in st else st
         if "error" in r:
             raise DeviceError(r["error"])
@@ -335,7 +341,9 @@ class LiteHands:
 
     def stop(self) -> None:
         """From another thread (the panel's button): let go of the arm now."""
-        self._patient("/stop", {})
+        r = self._patient("/stop", {})
+        if "error" in r:
+            raise DeviceError("没有停住！" + r["error"])
 
     def park(self) -> None:
         if self.parked:
@@ -478,7 +486,7 @@ def find_directions(dev, s: Setup, h: "LiteHands", say) -> None:
     """Which way each servo turns, seen by the camera: small moves from the middle pose."""
     st = _ask(h, "/status")
     if max(abs(st["p1"] - s.cal.z1), abs(st["p2"] - s.cal.z2)) > 250:
-        _ask(h, "/stop", {})
+        h.stop()
         raise RuntimeError("手臂已松开：请用手摆回中间姿势，再运行一次 setup")
     eye = Eye.fit(dev.frame())
     for j in (0, 1):
@@ -500,7 +508,7 @@ def find_directions(dev, s: Setup, h: "LiteHands", say) -> None:
                 s.cal.s1 *= -1
             else:
                 s.cal.s2 *= -1
-            _ask(h, "/config", s.cal.dict())
+            _ask(h, "/config", dict(s.cal.dict(), key=h._key))
             say(f"{'肘' if j else '肩'}部舵机转向相反，已自动改正")
 
 
@@ -515,7 +523,7 @@ def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
     if not st.get("servos") or not st.get("camera"):
         raise RuntimeError("舵机或相机没有应答：先检查接线")
     h.resume()
-    _ask(h, "/config", s.cal.dict())
+    _ask(h, "/config", dict(s.cal.dict(), key=h._key))
     find_directions(dev, s, h, say)
     h.park()
     s.eye = Eye.fit(dev.frame())
@@ -552,7 +560,7 @@ def calibrate_arm(dev, say: Callable[[str], None] = print) -> Setup:
         say(f"手臂标定第 {rnd + 1} 轮：{len(o)} 个位置，残差 {rms:.2f} mm；舵机零位修正 {v[0]:+.1f}° / {v[1]:+.1f}°，相机高 {v[6]:.0f} mm")
         if rms > 2.5 or abs(v[0]) > 25 or abs(v[1]) > 25:
             raise RuntimeError("手臂标定结果不可信：检查舵盘安装角度、螺丝松动和定位码")
-        _ask(h, "/config", s.cal.dict())
+        _ask(h, "/config", dict(s.cal.dict(), key=h._key))
     h.park()
     return s
 

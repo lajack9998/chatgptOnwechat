@@ -49,28 +49,40 @@ static void busSend(const std::vector<uint8_t> &p) {
   Serial1.write(p.data(), p.size());
   Serial1.flush();
 }
-static bool busRead(uint8_t id) {                 // position, speed, load, voltage, temperature: 8 bytes from 56
-  busSend(packet(id, 0x02, {56, 8}));
-  uint8_t b[40], d[8], err = 0;
+static bool busGet(uint8_t id, uint8_t addr, uint8_t count, uint8_t *d) {      // count <= 8
+  busSend(packet(id, 0x02, {addr, count}));
+  uint8_t b[40], err = 0;
   size_t n = 0;
   uint32_t t0 = millis();
   while (millis() - t0 < 6 && n < sizeof b) {
     if (Serial1.available()) b[n++] = Serial1.read();
-    if (n >= 14 && parse_status(b, n, id, 8, d, err)) {
-      (id == 1 ? pos1 : pos2) = d[0] | (d[1] << 8);
-      volts = d[6] / 10.0f;
-      return true;
-    }
+    if (n >= 6u + count && parse_status(b, n, id, count, d, err)) return true;
   }
   return false;
+}
+static bool busRead(uint8_t id) {                 // position, speed, load, voltage, temperature: 8 bytes from 56
+  uint8_t d[8];
+  if (!busGet(id, 56, 8, d)) return false;
+  (id == 1 ? pos1 : pos2) = d[0] | (d[1] << 8);
+  volts = d[6] / 10.0f;
+  return true;
 }
 static void busWrite(uint8_t id, std::vector<uint8_t> addrAndData) {
   busSend(packet(id, 0x03, addrAndData));
   delay(2);
 }
-static void relax() {
+static bool relax() {                              // torque off; true once both servos say so
   armed = false;
-  for (uint8_t id : {1, 2}) busWrite(id, {40, 0});
+  bool ok = true;
+  for (uint8_t id : {1, 2}) {
+    uint8_t on = 1;
+    for (int i = 0; i < 3 && on; i++) {
+      busWrite(id, {40, 0});
+      if (!busGet(id, 40, 1, &on)) on = 1;
+    }
+    ok &= !on;
+  }
+  return ok;
 }
 static bool arm_() {                               // torque on, holding exactly where the arm is now
   // every time: a servo that lost power for a moment has forgotten the limit
@@ -264,9 +276,10 @@ static void hStop() {                              // pen up first, then let the
   fault = "stopped";
   pen(false);
   busy = false;
-  relax();
+  bool limp = relax();
   charging = guard_.request(false, tempC, millis(), 1);
   digitalWrite(PIN_CHARGE, charging);
+  if (!limp) return fail(503, "servos did not let go");
   JsonDocument d;
   d["ok"] = true;
   reply(200, d);
@@ -278,7 +291,8 @@ static void hResume() {                            // a person started a new com
   Lock l;
   if (d["boot"].as<uint32_t>() != bootId || !permit.grant(esp_random(), d["stops"].as<uint32_t>())) return fail(409, "stopped");
   keep();
-  if (!busy) fault = "";
+  if (busy) { pen(false); busy = false; }          // the older program's movement ends here
+  fault = "";
   JsonDocument r;
   r["ok"] = true;
   r["key"] = permit.key;
@@ -311,6 +325,7 @@ static void hConfig() {
   JsonDocument d;
   if (!auth() || !body(d)) return;
   Lock l;
+  if (!d["key"].isNull() && !permit.ok(d["key"] | 0u)) return fail(409, "stopped");
   if (busy) return fail(409, "busy");
   Cal c = cal;
   c.s1 = d["s1"] | c.s1; c.s2 = d["s2"] | c.s2; c.z1 = d["z1"] | c.z1; c.z2 = d["z2"] | c.z2;
@@ -392,6 +407,7 @@ void setup() {
   esp_reset_reason_t why = esp_reset_reason();
   bool crash = why == ESP_RST_PANIC || why == ESP_RST_TASK_WDT || why == ESP_RST_INT_WDT || why == ESP_RST_WDT || why == ESP_RST_SW;
   if (crash && rtcCheck == ~rtcKey) permit.key = rtcKey;                         // otherwise nobody may move the arm yet
+  keep();                                          // any other reset wipes the stored key for good
   bootId = esp_random() | 1;                       // real randomness needs the radio
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);

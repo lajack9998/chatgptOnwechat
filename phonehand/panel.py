@@ -42,6 +42,8 @@ class Robot:
         self.busy = False
         self.stop = False
         self.eye: Optional[bytes] = None
+        self.let_go = None                       # set by --lite: release the arm, whoever moves it
+        self.stops = 0                           # how often stop was pressed
         self.make_world = None                   # set by --lite: the real low-cost robot instead of the simulator
 
     def say(self, s: str) -> None:
@@ -52,8 +54,12 @@ class Robot:
         with self.world_lock:                    # the start-up thread and a first task must not build two
             if self.world is None and self.make_world is not None:
                 self.say("正在连接低成本版机器人……")
-                self.world = self.make_world()
-                self.world.hands.park()
+                n = self.stops
+                w = self.make_world()
+                if self.stops != n:
+                    raise RuntimeError("连接时按了停止，手臂没有动")
+                w.hands.park()
+                self.world = w
                 self.snap()
                 self.say("机器人就绪。")
             elif self.world is None:
@@ -78,18 +84,19 @@ class Robot:
 
     def request_stop(self) -> bool:
         with self.lock:
+            self.stops += 1
             if self.busy:                        # stop only a running task; an idle stop must not cancel the next
                 self.stop = True
-                let_go = getattr(getattr(self.world, "hands", None), "stop", None)      # low-cost robot: the arm too
-                if let_go is not None:
-                    threading.Thread(target=self._let_go, args=(let_go,), daemon=True).start()
-            return self.busy
+            if self.let_go is not None:          # the real arm: also when another program moves it
+                threading.Thread(target=self._let_go, daemon=True).start()
+            return self.busy or self.let_go is not None
 
-    def _let_go(self, f) -> None:
+    def _let_go(self) -> None:
         try:
-            f()
+            self.let_go()
+            self.say("手臂已松开，充电已关。")
         except Exception as e:                                   # noqa: BLE001 - shown in the panel
-            self.say(f"控制板没有应答，手臂可能还在动，请断电：{e}")
+            self.say(f"⚠ 手臂可能还在动，请直接断电：{e}")
 
     def snap(self) -> None:
         img = self.world.see()
@@ -121,6 +128,9 @@ class Robot:
     def run_task(self, text: str, max_steps: int = 30) -> None:
         try:
             w = self.ensure_world()
+            if self.stop:
+                self.say("已停止。")
+                return
             getattr(w.hands, "resume", lambda: None)()           # a person pressed the button
             agent = Agent(w.hands, LLMBrain(self.provider), w.see, habit=getattr(w, "habit", None),
                           icon_reader=getattr(w, "icon_reader", True))
@@ -221,6 +231,8 @@ if __name__ == "__main__":
     ap.add_argument("--lite", metavar="地址", help="连接低成本版真机，例如 phonehand.local（口令放在环境变量 PHONEHAND_LITE_TOKEN）")
     args = ap.parse_args()
     if args.lite:
-        from .lite.run import world as _lite
+        from .lite.robot import LiteHands, Setup
+        from .lite.run import device, world as _lite
+        R.let_go = lambda: LiteHands(device(args.lite), Setup()).stop()
         R.make_world = lambda: _lite(args.lite)
     main(args.port)

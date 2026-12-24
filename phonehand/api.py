@@ -175,8 +175,9 @@ class PhoneRobot:
             while (left := end - time.monotonic()) > 0:
                 try:
                     renew()
-                except RuntimeError:                         # Wi-Fi lost for a moment: next time
-                    pass
+                except RuntimeError as e:                    # Wi-Fi lost for a moment: next time
+                    if type(e).__name__ == "Stopped":        # lite/robot.py: this program may not go on
+                        raise
                 time.sleep(min(left, 600.0))
 
     # ------------------------------------------------------------------ tasks
