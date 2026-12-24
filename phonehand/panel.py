@@ -80,7 +80,16 @@ class Robot:
         with self.lock:
             if self.busy:                        # stop only a running task; an idle stop must not cancel the next
                 self.stop = True
+                let_go = getattr(getattr(self.world, "hands", None), "stop", None)      # low-cost robot: the arm too
+                if let_go is not None:
+                    threading.Thread(target=self._let_go, args=(let_go,), daemon=True).start()
             return self.busy
+
+    def _let_go(self, f) -> None:
+        try:
+            f()
+        except Exception as e:                                   # noqa: BLE001 - shown in the panel
+            self.say(f"控制板没有应答，手臂可能还在动，请断电：{e}")
 
     def snap(self) -> None:
         img = self.world.see()

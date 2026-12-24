@@ -28,7 +28,10 @@ static bool charging = false, camOk = false;
 static SemaphoreHandle_t mtx;                     // guards everything below and the servo bus
 static std::vector<Step> plan;
 static size_t planAt = 0;
-static bool busy = false, armed = false, penDown = false, stopped = false, touched = false;
+static bool busy = false, armed = false, penDown = false, touched = false;
+static Permit permit;
+// survives a crash or watchdog reset, so that a program goes on after one; not a power cut or a brown-out
+RTC_NOINIT_ATTR static uint32_t rtcKey, rtcCheck;
 static int pos1 = -1, pos2 = -1, lagTicks = 0;
 static float volts = 0;
 static String fault;
@@ -146,11 +149,11 @@ static uint32_t bootId;
 static RecentIds ids;                              // the computer asks again when a reply got lost: never move twice
 template <class F> static void start(const JsonDocument &ask, F make) {     // plan from the arm's real position, then hand it to the task
   Lock l;
-  for (const char *k : {"id", "boot"})
+  for (const char *k : {"id", "boot", "key"})
     if (!ask[k].isNull() && !ask[k].is<uint32_t>()) return fail(400, String("not a whole number: ") + k);
   uint32_t id = ask["id"] | 0u;
   if ((ask["boot"] | bootId) != bootId) return fail(409, "board restarted");
-  if (stopped) return fail(409, "stopped");
+  if (!permit.ok(ask["key"] | 0u)) return fail(409, "stopped");
   if (ids.seen(id)) {
     JsonDocument d;
     d["ok"] = true;
@@ -192,6 +195,7 @@ static void hStatus() {
     d["busy"] = busy; d["armed"] = armed; d["pen_down"] = penDown;
     d["p1"] = pos1; d["p2"] = pos2; d["x"] = p.x; d["y"] = p.y;
     d["volts"] = volts; d["fault"] = fault; d["boot"] = bootId; d["touched"] = touched;
+    d["key"] = permit.key; d["stops"] = permit.stops;
   }
   d["ok"] = true;
   d["charging"] = charging; d["charge_state"] = guard_.why;
@@ -251,30 +255,40 @@ static void hPark() {
   if (!auth() || !body(d)) return;
   start(d, [&](Pt c, std::vector<Step> &o) { return plan_move(c, {PARK_X, PARK_Y}, cal, o); });
 }
-static void hStop() {                              // pen up first, then let the arm go limp, until /resume
+static void keep() { rtcKey = permit.key; rtcCheck = ~permit.key; }
+static void hStop() {                              // pen up first, then let the arm go limp; the coil goes off too
   if (!auth()) return;
   Lock l;
-  stopped = true;
+  permit.stop();
+  keep();
   fault = "stopped";
   pen(false);
   busy = false;
   relax();
+  charging = guard_.request(false, tempC, millis(), 1);
+  digitalWrite(PIN_CHARGE, charging);
   JsonDocument d;
   d["ok"] = true;
   reply(200, d);
 }
-static void hResume() {                            // somebody started a new command
-  if (!auth()) return;
-  Lock l;
-  if (stopped) fault = "";
-  stopped = false;
+static void hResume() {                            // a person started a new command: it gets the key
   JsonDocument d;
-  d["ok"] = true;
-  reply(200, d);
+  if (!auth() || !body(d)) return;
+  if (!d["stops"].is<uint32_t>() || !d["boot"].is<uint32_t>()) return fail(400, "missing number: stops, boot");
+  Lock l;
+  if (d["boot"].as<uint32_t>() != bootId || !permit.grant(esp_random(), d["stops"].as<uint32_t>())) return fail(409, "stopped");
+  keep();
+  if (!busy) fault = "";
+  JsonDocument r;
+  r["ok"] = true;
+  r["key"] = permit.key;
+  reply(200, r);
 }
 static void hCharge() {
   JsonDocument d;
   if (!auth() || !body(d)) return;
+  // a program shows its key; a person's `charge on` has none
+  if (!d["key"].isNull() && !permit.ok(d["key"] | 0u) && !(d["on"].is<bool>() && !d["on"].as<bool>())) return fail(409, "stopped");
   JsonDocument r;
   if (d["pause"].is<bool>()) {                     // off while the pen touches the screen
     charging = guard_.pause(d["pause"], tempC, millis());
@@ -375,6 +389,9 @@ void setup() {
   Serial1.begin(1000000, SERIAL_8N1, PIN_BUS_RX, PIN_BUS_TX);
   camOk = camera();
   WiFi.mode(WIFI_STA);
+  esp_reset_reason_t why = esp_reset_reason();
+  bool crash = why == ESP_RST_PANIC || why == ESP_RST_TASK_WDT || why == ESP_RST_INT_WDT || why == ESP_RST_WDT || why == ESP_RST_SW;
+  if (crash && rtcCheck == ~rtcKey) permit.key = rtcKey;                         // otherwise nobody may move the arm yet
   bootId = esp_random() | 1;                       // real randomness needs the radio
   WiFi.setSleep(false);
   WiFi.begin(WIFI_SSID, WIFI_PASS);

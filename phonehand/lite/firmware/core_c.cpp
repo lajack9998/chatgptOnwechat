@@ -28,6 +28,12 @@ int c_smooth(const float *xy, int n, int p1, int p2, const float *k) {
   for (int i = 0; i < n; i++) v.push_back({xy[3 * i], xy[3 * i + 1], xy[3 * i + 2] > 0});
   return plan_smooth(v, p1, p2, mk(k));
 }
+Permit *c_permit() { return new Permit; }
+void c_permit_free(Permit *p) { delete p; }
+int c_permit_ok(Permit *p, unsigned k) { return p->ok(k); }
+void c_permit_stop(Permit *p) { p->stop(); }
+int c_permit_grant(Permit *p, unsigned rnd, unsigned stops) { return p->grant(rnd, stops); }
+unsigned c_permit_get(Permit *p, int what) { return what ? p->stops : p->key; }
 RecentIds *c_ids() { return new RecentIds; }
 void c_ids_free(RecentIds *r) { delete r; }
 int c_ids_seen(RecentIds *r, unsigned id) { return r->seen(id); }

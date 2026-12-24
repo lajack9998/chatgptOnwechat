@@ -37,6 +37,11 @@ def lib():
         _lib.c_guard.restype = C.c_void_p
         _lib.c_guard_free.argtypes = [C.c_void_p]
         _lib.c_guard_step.argtypes = [C.c_void_p, C.c_int, C.c_float, C.c_uint, C.c_int]
+        _lib.c_permit.restype = C.c_void_p
+        _lib.c_permit_free.argtypes = _lib.c_permit_stop.argtypes = [C.c_void_p]
+        _lib.c_permit_ok.argtypes = [C.c_void_p, C.c_uint]
+        _lib.c_permit_grant.argtypes = [C.c_void_p, C.c_uint, C.c_uint]
+        _lib.c_permit_get.argtypes, _lib.c_permit_get.restype = [C.c_void_p, C.c_int], C.c_uint
         _lib.c_ids.restype = C.c_void_p
         _lib.c_ids_free.argtypes = [C.c_void_p]
         _lib.c_ids_seen.argtypes = _lib.c_ids_add.argtypes = [C.c_void_p, C.c_uint]
@@ -103,6 +108,29 @@ def parse_status(data: bytes, sid: int, n: int) -> Optional[List[int]]:
 
 def ntc_c(ratio: float) -> float:
     return float(lib().c_ntc(ratio))
+
+
+class Permit:
+    """The firmware's rule for who may move the arm."""
+
+    def __init__(self):
+        self._p = lib().c_permit()
+
+    key = property(lambda self: int(lib().c_permit_get(self._p, 0)))
+    stops = property(lambda self: int(lib().c_permit_get(self._p, 1)))
+
+    def ok(self, key: int) -> bool:
+        return bool(lib().c_permit_ok(self._p, key))
+
+    def stop(self) -> None:
+        lib().c_permit_stop(self._p)
+
+    def grant(self, rnd: int, stops: int) -> bool:
+        return bool(lib().c_permit_grant(self._p, rnd, stops))
+
+    def __del__(self):
+        if getattr(self, "_p", None):
+            _lib.c_permit_free(self._p)
 
 
 class RecentIds:

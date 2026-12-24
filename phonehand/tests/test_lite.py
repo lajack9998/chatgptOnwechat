@@ -279,14 +279,17 @@ def test_stop_holds_until_a_person_starts_something_new(robot):
     h = LiteHands(dev, s)
     h.park()
     n = len(dev.touches)
+    assert h.plug_charger().ok and dev.charging
     dev.post("/stop")
-    for f in (lambda: h.tap_native(500, 900), lambda: h.swipe(0, -20, 0, 20), lambda: (setattr(h, "parked", False), h.park())):
+    assert not dev.charging
+    for f in (lambda: h.tap_native(500, 900), lambda: h.swipe(0, -20, 0, 20), h.park,
+              lambda: (setattr(h, "parked", False), h.park()), h.plug_charger, h.keep_charging):
         with pytest.raises(Stopped, match="停止"):
             f()
-    assert len(dev.touches) == n
+    assert len(dev.touches) == n and not dev.charging
     # stopped while a movement runs: not reported as done
     real = dev.get
-    dev.post("/resume")
+    h.resume()
     dev.get = lambda p: (dev.touches and dev.post("/stop") if len(dev.touches) > n else None, real(p))[1]
     try:
         with pytest.raises(Stopped, match="可能已经点到"):
@@ -295,7 +298,59 @@ def test_stop_holds_until_a_person_starts_something_new(robot):
         dev.get = real
     h.resume()
     assert h.tap_native(500, 900).ok
-    h.park()
+    # stopped and started again by somebody else while this program waited for its tap: not reported as done
+    n = len(dev.touches) - 2
+    dev.get = lambda p: (dev.permit.stop() or dev.permit.grant(77, dev.permit.stops)
+                         if len(dev.touches) == n + 4 and h._key == dev.permit.key else None, real(p))[1]
+    try:
+        with pytest.raises(Stopped, match="可能已经点到"):
+            h.tap_native(500, 900)
+    finally:
+        dev.get = real
+    LiteHands(dev, s).park()
+
+
+def test_old_program_stays_out_after_a_power_cut_or_a_new_command(robot):
+    dev, s, _ = robot
+    a = LiteHands(dev, s)
+    a.park()
+    dev.power_cut()
+    n = len(dev.touches)
+    for _ in range(2):
+        with pytest.raises(Stopped, match="断过电"):
+            a.tap_native(500, 900)
+    b = LiteHands(dev, s)                                              # a person starts another command
+    assert b.tap_native(500, 900).ok
+    for _ in range(2):
+        with pytest.raises(Stopped):
+            a.park()
+        with pytest.raises(Stopped):
+            a.plug_charger()
+    assert a.unplug_charger().ok                                       # switching off is always allowed
+    assert len(dev.touches) == n + 2 and b.tap_native(500, 900).ok
+    b.park()
+
+
+def test_panel_stop_button_lets_go_of_the_arm():
+    import time as _t
+    from phonehand import panel
+    R = type(panel.R)() if hasattr(panel, "R") else None
+    n = []
+    R.world = type("W", (), {"hands": type("H", (), {"stop": lambda self: n.append(1)})()})()
+    assert not R.request_stop() and not n                              # nothing runs
+    R.busy = True
+    assert R.request_stop() and R.stop
+    _t.sleep(0.3)
+    assert n == [1]
+
+
+def test_late_request_for_the_key_does_not_undo_a_stop():
+    p = FW.Permit()
+    assert not p.ok(0) and p.grant(123456, 0) and p.ok(p.key)
+    old = p.key
+    p.stop()
+    assert not p.ok(old) and not p.ok(0) and not p.grant(99, 0)        # asked before the stop, arrives after it
+    assert p.grant(99, p.stops) and not p.ok(old)
 
 
 def test_failure_with_the_pen_down_is_not_a_plain_miss(robot):
@@ -331,7 +386,7 @@ def test_page_marks_do_not_hide_the_screen(robot, ratio, bars):
         dev = VirtualDevice(3, PhoneBody("n", w, ln, 9.5, bars=bars), 0.6)
         dev.tr, dev.cal = dev0.tr, dev0.cal
         dev._maps()
-        dev.post("/park")
+        LiteHands(dev, Setup(dev.cal)).park()
         p = V.PhoneProfile("n", 9.5)
         img = dev.frame()
         p.screen = V.find_screen(img, s0.eye, p.z)
@@ -517,7 +572,7 @@ def test_white_phone_on_dark_paper_is_not_taken_for_its_screen(robot):
     cv2.fillPoly(m, [s0.eye.to_px(q, L.DECK_Z + b.t).astype(np.int32)], 1)
     dev._static["bg"] = np.where(m[..., None] > 0, bg, (bg * 0.45).astype(np.uint8))
     dev.cal = dev0.cal
-    dev.post("/park")
+    LiteHands(dev, Setup(dev.cal)).park()
     img = dev.frame()
     prof = V.PhoneProfile("w", b.t)
     prof.screen = V.find_screen(img, s0.eye, prof.z)
@@ -604,7 +659,7 @@ def test_device_client():
         assert d.post("/move", {"x": 1, "y": 2})["ms"] == 5
         with pytest.raises(DeviceError, match="超出手臂范围"):
             d.post("/move", {"x": 500, "y": 2})
-        with pytest.raises(DeviceError, match="503"):
+        with pytest.raises(Lost, match="503"):                         # unknown what it said: ask again
             d.get("/cut")
         with pytest.raises(DeviceError, match="口令不对"):
             Device(host, "no").get("/status")

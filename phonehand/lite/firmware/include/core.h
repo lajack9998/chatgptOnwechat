@@ -185,6 +185,20 @@ struct RecentIds {
   void add(uint32_t id) { if (id) { v[at] = id; at = (at + 1) % 8; } }
 };
 
+// Who may move the arm.  A command started by a person gets a key (/resume); every movement shows it.  A stop, the
+// next command and a power cut make the old key worthless, so a program left running can never start the arm again.
+// `stops` tells a late or repeated request for a key that somebody pressed stop in the meantime.
+struct Permit {
+  uint32_t key = 0, stops = 0;
+  bool ok(uint32_t k) const { return k && k == key; }
+  void stop() { key = 0; stops++; }
+  bool grant(uint32_t rnd, uint32_t seen_stops) {
+    if (seen_stops != stops) return false;
+    key = rnd | 1;
+    return true;
+  }
+};
+
 // ---------------------------------------------------------------- charger guard
 // The computer decides WHEN to charge (it reads the battery level through the camera); this decides whether it
 // is ALLOWED: never with a missing sensor or a hot phone, and only for the time asked for (a computer that no

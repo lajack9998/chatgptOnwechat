@@ -11,6 +11,7 @@ import argparse
 import json
 import math
 import os
+import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
@@ -101,7 +102,7 @@ class VirtualDevice:
         self.guard, self.want, self.charging = FW.Guard(), False, False
         self.has_qi = True
         self.bar_hits = 0
-        self.ids, self.boot, self.stopped = FW.RecentIds(), 7, False
+        self.ids, self.boot, self.permit = FW.RecentIds(), 7, FW.Permit()
         self.touched = False
         a = (K.Q1_MID + 3.0, K.Q2_MID - 4.0)                     # put about in the middle pose by hand
         self.motor = np.array(K.from_steps(*K.to_steps(*a, self.cal), self.tr.cal))      # true gear angles
@@ -220,7 +221,8 @@ class VirtualDevice:
     def get(self, path: str) -> dict:
         p = self._pos()
         return {"ok": True, "busy": False, "servos": True, "camera": True, "p1": p[0], "p2": p[1], "fault": self.fault,
-                "charging": self.charging, "temp_c": self.temp, "touched": self.touched, "boot": self.boot}
+                "charging": self.charging, "temp_c": self.temp, "touched": self.touched, "boot": self.boot,
+                "key": self.permit.key, "stops": self.permit.stops}
 
     def post(self, path: str, d: Optional[dict] = None) -> dict:
         d = d or {}
@@ -229,10 +231,8 @@ class VirtualDevice:
                 e = DeviceError("board restarted (HTTP 409)")
                 e.why = "board restarted"
                 raise e
-            if self.stopped:
-                e = DeviceError("stopped (HTTP 409)")
-                e.why = "stopped"
-                raise e
+            if not self.permit.ok(d.get("key", 0)):
+                raise self._refuse()
             if self.ids.seen(d.get("id", 0)):                            # asked again: done already
                 return {"ok": True, "ms": 0}
             r = self._move(path, d)
@@ -240,6 +240,8 @@ class VirtualDevice:
             return r
         if path == "/config":
             self.cal = K.Cal(**{k: d.get(k, v) for k, v in self.cal.dict().items()})
+        elif path == "/charge" and "key" in d and d.get("on") is not False and not self.permit.ok(d["key"]):
+            raise self._refuse()
         elif path == "/charge" and "pause" in d:
             self.charging, self.charge_why = self.guard.pause(d["pause"], self.temp, self.t * 1000)
             self.phone.set_power(self.charging and self.has_qi, self.t)
@@ -247,12 +249,27 @@ class VirtualDevice:
             self.charging, self.charge_why = self.guard.step(bool(d["on"]), self.temp, self.t * 1000, d.get("minutes", L.LEASE_MIN))
             self.phone.set_power(self.charging and self.has_qi, self.t)
             return {"ok": self.charging == d["on"], "charging": self.charging, "charge_state": self.charge_why}
-        elif path in ("/stop", "/resume"):
-            self.stopped = path == "/stop"
-            self.fault = "stopped" if self.stopped else ""
+        elif path == "/stop":
+            self.permit.stop()
+            self.fault = "stopped"
+            self.charging, self.charge_why = self.guard.step(False, self.temp, self.t * 1000)
+        elif path == "/resume":
+            if d["boot"] != self.boot or not self.permit.grant(random.SystemRandom().randrange(1, 1 << 32), d["stops"]):
+                raise self._refuse()
+            self.fault = ""
+            return {"ok": True, "key": self.permit.key}
         else:
             raise DeviceError("not found (HTTP 404)")
         return {"ok": True}
+
+    def power_cut(self) -> None:
+        self.boot, self.ids, self.permit, self.guard = self.boot + 1, FW.RecentIds(), FW.Permit(), FW.Guard()
+
+    @staticmethod
+    def _refuse() -> DeviceError:
+        e = DeviceError("stopped (HTTP 409)")
+        e.why = "stopped"
+        return e
 
     def _move(self, path: str, d: dict) -> dict:
         if path == "/park":

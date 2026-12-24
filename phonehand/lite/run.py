@@ -21,7 +21,7 @@ import random
 import sys
 import time
 
-from .robot import WHY, Device, DeviceError, LiteWorld, Setup, Stopped, add_phone, calibrate_arm
+from .robot import WHY, Device, DeviceError, LiteHands, LiteWorld, Setup, Stopped, add_phone, calibrate_arm
 
 
 def device(host: str) -> Device:
@@ -64,7 +64,7 @@ def watch(w: LiteWorld, minutes=(5.0, 15.0)) -> None:
 
 
 def _minutes(s: str) -> int:
-    if not (s.isdigit() and 1 <= int(s) <= 360):
+    if not (s.isdecimal() and 1 <= int(s) <= 360):
         raise argparse.ArgumentTypeError("分钟数要在 1–360 之间")
     return int(s)
 
@@ -100,7 +100,7 @@ def main() -> None:
         if a.cmd == "status":
             print(json.dumps(dev.get("/status"), indent=1, ensure_ascii=False))
         elif a.cmd == "stop":
-            dev.post("/stop")
+            LiteHands(dev, Setup()).stop()
             print("手臂已松开，正在跑的任务会停下。再运行任何一条动作命令，手臂就会重新动起来")
         elif a.cmd == "servo-id":
             st = 1 if a.set == 2 else 2
@@ -110,7 +110,7 @@ def main() -> None:
                 r = dev.post("/servo_id", {"from": a.set, "to": a.set})        # it already has this number
             print("好了" if r["ok"] else "没有应答：检查接线和供电")
         elif a.cmd == "center":
-            dev.post("/stop")                                # the servos let go
+            LiteHands(dev, Setup()).stop()                   # the servos let go
             input("手臂已松开。用手摆成中间姿势，扶稳，按回车…")
             dev.post("/config", {"centre_servos": True})
             print("已记为中间位置")

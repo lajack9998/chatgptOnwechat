@@ -44,13 +44,13 @@ WHY = {"arm folded or bent the wrong way": "手臂折叠或弯反了：已松开
        "arm blocked, released": "手臂被挡住，已松开：移开障碍物再试",
        "servo bus lost": "舵机没有应答：检查接线和供电", "no answer from the arm servos": "舵机没有应答：检查接线和供电",
        "servos did not take the middle position": "舵机没有记住中间位置：检查接线后重试",
-       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对", "stopped": "已按停止命令松开手臂；要继续就重新运行命令", "board restarted": "控制板中途重启过（供电不足？）",
+       "target out of reach": "目标超出手臂范围", "busy": "上一个动作还没做完", "wrong token": "口令不对", "stopped": "已停止（有人按了停止、启动了别的命令，或控制板断过电）；要继续就重新运行命令", "board restarted": "控制板中途重启过（供电不足？）",
        "camera not found": "没找到摄像头", "no picture": "摄像头没有出图",
        "too hot, cooling": "手机太热，等降温", "temperature sensor fault": "温度传感器断线或短路", "time is up": "到时间自动停止"}
 
 
 class Stopped(ContactLost):
-    """Somebody ran `stop`: nothing moves until a person starts something new."""
+    """Somebody ran `stop` or another command, or the board had no power: this program may not move the arm any more."""
 
 
 class Device:
@@ -71,7 +71,9 @@ class Device:
             try:
                 body = e.read()[:300]
             except (OSError, http.client.HTTPException):
-                body = b""
+                raise Lost(f"{path}: 控制板的回答不完整（HTTP {e.code}）") from None
+            if e.code == 404:
+                raise DeviceError(f"控制板不认识 {path}：固件太旧，请重新烧录") from None
             try:
                 why = json.loads(body)["error"]
             except (ValueError, KeyError, TypeError):
@@ -160,6 +162,7 @@ class LiteHands:
         self.dev, self.s, self.look = dev, setup, look
         self.parked = False
         self._id = random.SystemRandom().randrange(1, 1 << 30)
+        self._key: Optional[int] = None    # the board's permission, see resume()
         self.pause_charge = False      # switch the coil off while the pen touches (if charging disturbs the touch screen)
 
     # ------------------------------------------------------------------ helpers
@@ -170,14 +173,14 @@ class LiteHands:
 
         Wi-Fi loses replies.  Every movement has a number: asking again with the same number never moves twice, and
         a lost look at the status is just repeated.  Raises ContactLost if the board stays silent or restarted."""
-        st = self._patient("/status")
-        if "error" in st:
-            return st["error"]
-        boot = st.get("boot")
+        try:
+            boot = self._check()["boot"]                    # not on a board that restarts while asking again
+        except ContactLost:
+            raise
+        except DeviceError as e:
+            return str(e)
         self._id = self._id % (1 << 30) + 1
-        d = dict(d or {}, id=self._id)
-        if boot is not None:
-            d["boot"] = boot                                # not on a board that restarted while asking again
+        d = dict(d or {}, id=self._id, boot=boot, key=self._key)
         r = self._patient(path, d)
         if "error" in r:
             return r["error"]
@@ -187,17 +190,17 @@ class LiteHands:
             st = self._patient("/status")
             if "error" in st:
                 raise ContactLost(self._lost(path, st["error"]))
-            if st.get("boot") != boot:
+            if st["key"] != self._key:
+                raise Stopped(self._lost(path, WHY["stopped"]))
+            if st["boot"] != boot:
                 raise ContactLost(self._lost(path, WHY["board restarted"]))
             if not st["busy"]:
                 f = st.get("fault") or ""
-                if f == "stopped":
-                    raise Stopped(self._lost(path, WHY[f]))
                 if f and st.get("touched"):                 # failed with the pen already down: not to be repeated
                     raise ContactLost(self._lost(path, WHY.get(f, f)))
                 return WHY.get(f, f)
             if self.dev.now() - t0 > 5:
-                self._patient("/stop", {})
+                self.stop()
                 raise Stopped(self._lost(path, "动作超时，已停止"))
             self.dev.sleep(0.05)
 
@@ -217,7 +220,8 @@ class LiteHands:
                 self.dev.sleep(0.5)
             except DeviceError as e:
                 if e.why in ("board restarted", "stopped"):
-                    raise (Stopped(WHY[e.why]) if e.why == "stopped" else ContactLost(self._lost(path, WHY[e.why]))) from None
+                    # refused at the first try: certainly not done.  Later: an earlier try may have been
+                    raise (Stopped if e.why == "stopped" else ContactLost)(self._lost(path, WHY[e.why]) if n else WHY[e.why]) from None
                 return {"error": str(e)}
 
     def _mm(self, u: float, v: float) -> np.ndarray:
@@ -252,7 +256,7 @@ class LiteHands:
         try:
             if self.pause_charge and self._patient("/status").get("charging"):
                 off = True
-                self._patient("/charge", {"pause": True})
+                self._patient("/charge", {"pause": True, "key": self._key})
                 self.dev.sleep(0.3)
         except ContactLost:
             raise
@@ -311,14 +315,32 @@ class LiteHands:
         return TapReport((float(a[0]), float(a[1])), ok=not bad, note=bad)
 
     def resume(self) -> None:
-        """A person starts something new: a `stop` is over."""
-        r = self._patient("/resume", {})
+        """A person starts something new: get the board's permission.  It ends a `stop` and every older program."""
+        st = self._patient("/status")
+        r = self._patient("/resume", {"stops": st["stops"], "boot": st["boot"]}) if "error" not in st else st
         if "error" in r:
             raise DeviceError(r["error"])
-        self.parked = False
+        self._key, self.parked = r["key"], False
+
+    def _check(self) -> dict:
+        """The board's status; raises Stopped if this program may not go on."""
+        if self._key is None:
+            self.resume()                                       # the first thing a newly started program does
+        st = self._patient("/status")
+        if "error" in st:
+            raise DeviceError(st["error"])
+        if st["key"] != self._key:
+            raise Stopped(WHY["stopped"])
+        return st
+
+    def stop(self) -> None:
+        """From another thread (the panel's button): let go of the arm now."""
+        self._patient("/stop", {})
 
     def park(self) -> None:
-        if not self.parked:
+        if self.parked:
+            self._check()
+        else:
             bad = self._run("/park")
             if bad:
                 raise DeviceError(f"手臂回不到停靠位：{bad}")
@@ -330,22 +352,26 @@ class LiteHands:
     def _charge(self, on: bool) -> TapReport:
         rep = TapReport((0.0, 0.0))
         try:
-            if on and self.dev.get("/status").get("charging"):
+            if on and self._check().get("charging"):
                 # the habit asks again although the coil is on: the phone does not show that it charges.  Reported
                 # as failed, so the habit waits some minutes instead of asking at every step
                 rep.ok, rep.note = False, "线圈本来就开着；手机没显示充电的话，检查线圈对位，或手机不支持无线充电"
                 return rep
-            r = self.dev.post("/charge", {"on": on})
+            r = self._patient("/charge", {"on": on, "key": self._key})
+            if "error" in r:
+                raise DeviceError(r["error"])
             rep.ok = bool(r["charging"]) == on
             rep.note = "" if rep.ok else f"充电没有打开：{WHY.get(r['charge_state'], r['charge_state'])}"
+        except Stopped:
+            raise
         except DeviceError as e:
             rep.ok, rep.note = False, str(e)
         return rep
 
     def keep_charging(self) -> bool:
         """Charging may go on: renew the board's time limit.  False if the coil is off."""
-        on = bool(self._patient("/status").get("charging"))
-        return on and bool(self._patient("/charge", {"on": True}).get("charging"))
+        on = bool(self._check().get("charging"))
+        return on and bool(self._patient("/charge", {"on": True, "key": self._key}).get("charging"))
 
     def plug_charger(self) -> TapReport:
         return self._charge(True)
