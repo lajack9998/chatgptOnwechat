@@ -1,0 +1,815 @@
+{
+ "seed": 0,
+ "phone_err": [
+  -1.4723875997011686,
+  -0.6996167625168961,
+  0.3461726632069022,
+  -0.6730188073511159,
+  -0.3664500623563882,
+  -0.8136046993986492
+ ],
+ "calib_err_steps": 5,
+ "tasks_ok": 3,
+ "tasks": 3,
+ "tap_err_mean_mm": 0.9621096764318405,
+ "tap_err_p95_mm": 1.810489146376124,
+ "tap_err_max_mm": 1.8601451304329084,
+ "stray_touches": 0,
+ "contact_s": {
+  "tap": {
+   "n": 14,
+   "median": 0.14,
+   "min": 0.08,
+   "max": 0.28
+  },
+  "home": {
+   "n": 2,
+   "median": 0.24,
+   "min": 0.24,
+   "max": 0.24
+  },
+  "swipe": {
+   "n": 1,
+   "median": 0.46,
+   "min": 0.46,
+   "max": 0.46
+  }
+ },
+ "peak_force_n": {
+  "tap": {
+   "n": 14,
+   "median": 0.47,
+   "p95": 0.6,
+   "max": 0.62
+  },
+  "home": {
+   "n": 2,
+   "median": 1.03,
+   "p95": 1.25,
+   "max": 1.28
+  },
+  "swipe": {
+   "n": 1,
+   "median": 1.04,
+   "p95": 1.04,
+   "max": 1.04
+  }
+ },
+ "fist_glass_min_mm": 6.18,
+ "fist_glass_at": [
+  6.24,
+  "digits",
+  [
+   -12.2,
+   8.1,
+   7.7,
+   2.7,
+   0.5,
+   26.1,
+   13.2
+  ]
+ ],
+ "hands_overlap_max_mm": 0.0,
+ "hands_overlap_at": null,
+ "grip": {
+  "squeezes": 96,
+  "max_use": 0.646,
+  "all_held": true,
+  "worst": [
+   "tap",
+   7.3553859202714165,
+   46.93153364632238
+  ]
+ },
+ "results": [
+  {
+   "task": "\u7528\u8ba1\u7b97\u5668\u7b97 12+7 / compute 12+7 on the calculator",
+   "success": true,
+   "agent_done": true,
+   "steps": 8,
+   "tap_err_mm": [
+    1.703,
+    1.031,
+    1.86,
+    0.824,
+    1.127,
+    0.521,
+    0.578
+   ],
+   "stray_touches": 0,
+   "step_scores": [
+    {
+     "downs": 1,
+     "err_mm": 1.703159063156073,
+     "stray": 0,
+     "drag_px": 0.5605890340139937,
+     "contact_s": 0.14,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "fingertip not measured reliably",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.58
+    },
+    {
+     "downs": 1,
+     "err_mm": 1.0314007905407625,
+     "stray": 0,
+     "drag_px": 2.861504850178485,
+     "contact_s": 0.12,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "fingertip not measured reliably",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.44
+    },
+    {
+     "downs": 1,
+     "err_mm": 1.8601451304329084,
+     "stray": 0,
+     "drag_px": 1.4828946144233581,
+     "contact_s": 0.1,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.59
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.8236195459435967,
+     "stray": 0,
+     "drag_px": 0.7806170602990317,
+     "contact_s": 0.16,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "fingertip not measured reliably",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.5
+    },
+    {
+     "downs": 1,
+     "err_mm": 1.1269707337305435,
+     "stray": 0,
+     "drag_px": 0.5849707031688502,
+     "contact_s": 0.14,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.48
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.5205555300464688,
+     "stray": 0,
+     "drag_px": 5.612417403168278,
+     "contact_s": 0.2,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "fingertip not measured reliably",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.57
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.5784337265460887,
+     "stray": 0,
+     "drag_px": 1.2666256111620278,
+     "contact_s": 0.16,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.62
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "contact_s": null,
+     "kind": "done",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": null
+    }
+   ],
+   "phone_log": [
+    "open Calculator",
+    "calc C",
+    "calc 1",
+    "calc 2",
+    "calc +",
+    "calc 7",
+    "calc ="
+   ],
+   "steps_detail": [
+    {
+     "action": {
+      "action": "tap",
+      "x": 185.0,
+      "y": 415.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Calculator",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [
+      2.463304207405738,
+      0.48186526361413157,
+      0.8593644825817485,
+      1.1256959232801889
+     ],
+     "t_s": 744.7281959056854
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 170.0,
+      "y": 2085.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap C",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [
+      2.115990328861028,
+      0.41124944686858866
+     ],
+     "t_s": 32.02313756942749
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 170.0,
+      "y": 1785.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap 1",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.23204250246064437,
+      0.639258431108507,
+      0.5214246841371462
+     ],
+     "t_s": 17.51522946357727
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 450.0,
+      "y": 1785.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap 2",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [
+      0.6848767145212227,
+      0.48317562878203957
+     ],
+     "t_s": 17.535502672195435
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 1010.0,
+      "y": 2085.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap +",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      2.1467251228313224,
+      0.822604729963312,
+      0.06722998105135668,
+      0.8215206259772561,
+      0.26479065089592396
+     ],
+     "t_s": 20.85128355026245
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 170.0,
+      "y": 1185.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap 7",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [
+      2.071564589732871,
+      0.7465735892612447
+     ],
+     "t_s": 23.089128732681274
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 730.0,
+      "y": 2085.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap =",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.7696335203691498,
+      0.4856471363776928,
+      0.7004006860736766,
+      0.39419137127142256
+     ],
+     "t_s": 19.089775800704956
+    },
+    {
+     "action": {
+      "action": "done",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "plan complete",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [],
+     "t_s": 7.033868789672852
+    }
+   ]
+  },
+  {
+   "task": "\u7ed9 Bob \u53d1\u6d88\u606f hi / send the message 'hi' to Bob",
+   "success": true,
+   "agent_done": true,
+   "steps": 7,
+   "tap_err_mm": [
+    0.298,
+    1.679,
+    1.784,
+    0.648,
+    0.493
+   ],
+   "stray_touches": 0,
+   "step_scores": [
+    {
+     "downs": 1,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "contact_s": 0.24,
+     "kind": "home",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 1.28
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.29765389817879623,
+     "stray": 0,
+     "drag_px": 1.0128987106607328,
+     "contact_s": 0.08,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.45
+    },
+    {
+     "downs": 1,
+     "err_mm": 1.6788443291139543,
+     "stray": 0,
+     "drag_px": 0.500577820496403,
+     "contact_s": 0.12,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.43
+    },
+    {
+     "downs": 1,
+     "err_mm": 1.783751308807086,
+     "stray": 0,
+     "drag_px": 0.870754449371292,
+     "contact_s": 0.14,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.47
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.647513154255086,
+     "stray": 0,
+     "drag_px": 4.586387356727955,
+     "contact_s": 0.28,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.31
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.4928145811509938,
+     "stray": 0,
+     "drag_px": 0.837361770325606,
+     "contact_s": 0.2,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.49
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "contact_s": null,
+     "kind": "done",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": null
+    }
+   ],
+   "phone_log": [
+    "home gesture",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi"
+   ],
+   "steps_detail": [
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.621214725528716,
+      0.7877064953911037,
+      0.3748538487411342,
+      0.6739536438156313,
+      0.34463319974756107
+     ],
+     "t_s": 13.988057136535645
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 455.0,
+      "y": 415.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Messages",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      1.3830466340159018,
+      0.4206541939270431,
+      0.2589303328226114
+     ],
+     "t_s": 11.951850175857544
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 589.5,
+      "y": 620.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Bob",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.3338197446012397,
+      0.7899933986866634,
+      0.62643411235794,
+      0.2336152249339824
+     ],
+     "t_s": 13.536935329437256
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 705.0,
+      "y": 2005.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap h",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.43621795531779867,
+      0.8185989635909627,
+      1.156671742150234,
+      0.3369573410401492
+     ],
+     "t_s": 14.094309329986572
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 883.0,
+      "y": 1795.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap i",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.4362898528075453,
+      0.7151849047942828,
+      0.5088312153674969
+     ],
+     "t_s": 16.125889778137207
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 1009.0,
+      "y": 1550.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Send",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.04065809524789347,
+      0.9278584718296864,
+      0.8285372470846152,
+      0.3140759439884235
+     ],
+     "t_s": 14.488662004470825
+    },
+    {
+     "action": {
+      "action": "done",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "plan complete",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [],
+     "t_s": 4.3927953243255615
+    }
+   ]
+  },
+  {
+   "task": "\u6253\u5f00\u6df1\u8272\u6a21\u5f0f / turn on dark mode in Settings",
+   "success": true,
+   "agent_done": true,
+   "steps": 5,
+   "tap_err_mm": [
+    0.871,
+    0.054
+   ],
+   "stray_touches": 0,
+   "step_scores": [
+    {
+     "downs": 1,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "contact_s": 0.24,
+     "kind": "home",
+     "hand_ok": true,
+     "note": "fingertip not measured reliably",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.78
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.8707771648115482,
+     "stray": 0,
+     "drag_px": 8.623250785182762,
+     "contact_s": 0.14,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.36
+    },
+    {
+     "downs": 1,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "contact_s": 0.46,
+     "kind": "swipe",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 1.04
+    },
+    {
+     "downs": 1,
+     "err_mm": 0.053896513331865514,
+     "stray": 0,
+     "drag_px": 12.79276140785657,
+     "contact_s": 0.14,
+     "kind": "tap",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": 0.38
+    },
+    {
+     "downs": 0,
+     "err_mm": null,
+     "stray": 0,
+     "drag_px": null,
+     "contact_s": null,
+     "kind": "done",
+     "hand_ok": true,
+     "note": "",
+     "hands_overlap_mm": 0.0,
+     "peak_force_n": null
+    }
+   ],
+   "phone_log": [
+    "home gesture",
+    "open Settings",
+    "toggle dark_mode"
+   ],
+   "steps_detail": [
+    {
+     "action": {
+      "action": "home",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "go home first",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "fingertip not measured reliably",
+     "hover_err_mm": [
+      2.667021881543907,
+      0.7930495128815236,
+      0.6357784239457555
+     ],
+     "t_s": 30.42190456390381
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 725.0,
+      "y": 415.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Settings",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      1.23043964604773,
+      0.7370015063259884,
+      0.9944332718928008,
+      0.6083191573806198,
+      0.9491741609958698,
+      0.13995452252274038
+     ],
+     "t_s": 18.461183547973633
+    },
+    {
+     "action": {
+      "action": "swipe",
+      "x": 589.5,
+      "y": 1789.1999999999998,
+      "x2": 589.5,
+      "y2": 1022.4000000000001,
+      "thought": "scroll to find Dark mode",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.1470940570749888,
+      0.2970081135818044
+     ],
+     "t_s": 13.541958808898926
+    },
+    {
+     "action": {
+      "action": "tap",
+      "x": 589.5,
+      "y": 2187.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "tap Dark mode",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [
+      0.045813136590578514,
+      0.2591705790759247
+     ],
+     "t_s": 13.676308155059814
+    },
+    {
+     "action": {
+      "action": "done",
+      "x": 0.0,
+      "y": 0.0,
+      "x2": 0.0,
+      "y2": 0.0,
+      "thought": "plan complete",
+      "battery": null,
+      "charging": null,
+      "dialog": null
+     },
+     "ok": true,
+     "note": "",
+     "hover_err_mm": [],
+     "t_s": 4.7393364906311035
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,625 @@
+{
+ "seed": 1,
+ "tasks_ok": 6,
+ "tasks": 6,
+ "plug_requests": 3,
+ "unplug_requests": 3,
+ "magnet_captures": 3,
+ "break_aways": 3,
+ "dropped": false,
+ "min_level": 0.343,
+ "final_level": 0.974,
+ "charging_now": false,
+ "cable_state": "docked",
+ "consistent": true,
+ "events": [
+  {
+   "t": 20.56,
+   "clock_h": 12.86,
+   "action": "plug_charger",
+   "why": "plug: battery 43% <= personal threshold 45%",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "attached",
+   "powered_after": true,
+   "level_after": 0.463
+  },
+  {
+   "t": 37.4,
+   "clock_h": 13.56,
+   "action": "unplug_charger",
+   "why": "unplug: top-up to 88% is enough",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "docked",
+   "powered_after": false,
+   "level_after": 0.879
+  },
+  {
+   "t": 79.7,
+   "clock_h": 20.7,
+   "action": "plug_charger",
+   "why": "plug: opportunistic top-up at 71%",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "attached",
+   "powered_after": true,
+   "level_after": 0.707
+  },
+  {
+   "t": 92.78,
+   "clock_h": 21.24,
+   "action": "unplug_charger",
+   "why": "unplug: top-up to 94% is enough",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "docked",
+   "powered_after": false,
+   "level_after": 0.909
+  },
+  {
+   "t": 157.22,
+   "clock_h": 41.71,
+   "action": "plug_charger",
+   "why": "plug: opportunistic top-up at 49%",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "attached",
+   "powered_after": true,
+   "level_after": 0.562
+  },
+  {
+   "t": 176.2,
+   "clock_h": 55.24,
+   "action": "unplug_charger",
+   "why": "unplug: morning, took the phone off the charger at 100%",
+   "hand_ok": true,
+   "note": "",
+   "cable_after": "docked",
+   "powered_after": false,
+   "level_after": 0.974
+  }
+ ],
+ "task_log": [
+  {
+   "day": 0,
+   "clock_h": 14.07,
+   "task": "用计算器算 12+7 / compute 12+7 on the calculator",
+   "ok": true,
+   "steps": [
+    {
+     "action": "tap",
+     "x": 185,
+     "y": 415,
+     "ok": true,
+     "note": "",
+     "thought": "tap Calculator"
+    },
+    {
+     "action": "tap",
+     "x": 170,
+     "y": 2085,
+     "ok": true,
+     "note": "",
+     "thought": "tap C"
+    },
+    {
+     "action": "plug_charger",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "plug: battery 43% <= personal threshold 45%"
+    },
+    {
+     "action": "tap",
+     "x": 170,
+     "y": 1785,
+     "ok": true,
+     "note": "",
+     "thought": "tap 1"
+    },
+    {
+     "action": "tap",
+     "x": 450,
+     "y": 1785,
+     "ok": true,
+     "note": "",
+     "thought": "tap 2"
+    },
+    {
+     "action": "unplug_charger",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "unplug: top-up to 88% is enough"
+    },
+    {
+     "action": "tap",
+     "x": 1010,
+     "y": 2085,
+     "ok": true,
+     "note": "",
+     "thought": "tap +"
+    },
+    {
+     "action": "tap",
+     "x": 170,
+     "y": 1185,
+     "ok": true,
+     "note": "",
+     "thought": "tap 7"
+    },
+    {
+     "action": "tap",
+     "x": 730,
+     "y": 2085,
+     "ok": true,
+     "note": "",
+     "thought": "tap ="
+    },
+    {
+     "action": "done",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "plan complete"
+    }
+   ],
+   "phone_log": [
+    "open Calculator",
+    "calc C",
+    "cable attached",
+    "charging started 34%",
+    "calc 1",
+    "calc 2",
+    "cable detached",
+    "calc +",
+    "calc 7",
+    "calc ="
+   ]
+  },
+  {
+   "day": 0,
+   "clock_h": 17.71,
+   "task": "给 Bob 发消息 hi / send the message 'hi' to Bob",
+   "ok": true,
+   "steps": [
+    {
+     "action": "tap",
+     "x": 455,
+     "y": 415,
+     "ok": true,
+     "note": "",
+     "thought": "tap Messages"
+    },
+    {
+     "action": "tap",
+     "x": 590,
+     "y": 620,
+     "ok": true,
+     "note": "",
+     "thought": "tap Bob"
+    },
+    {
+     "action": "tap",
+     "x": 705,
+     "y": 2005,
+     "ok": true,
+     "note": "",
+     "thought": "tap h"
+    },
+    {
+     "action": "tap",
+     "x": 883,
+     "y": 1795,
+     "ok": true,
+     "note": "",
+     "thought": "tap i"
+    },
+    {
+     "action": "tap",
+     "x": 1009,
+     "y": 1550,
+     "ok": true,
+     "note": "",
+     "thought": "tap Send"
+    },
+    {
+     "action": "done",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "plan complete"
+    }
+   ],
+   "phone_log": [
+    "open Calculator",
+    "calc C",
+    "cable attached",
+    "charging started 34%",
+    "calc 1",
+    "calc 2",
+    "cable detached",
+    "calc +",
+    "calc 7",
+    "calc =",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi"
+   ]
+  },
+  {
+   "day": 0,
+   "clock_h": 21.51,
+   "task": "打开深色模式 / turn on dark mode in Settings",
+   "ok": true,
+   "steps": [
+    {
+     "action": "tap",
+     "x": 725,
+     "y": 415,
+     "ok": true,
+     "note": "",
+     "thought": "tap Settings"
+    },
+    {
+     "action": "unplug_charger",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "unplug: top-up to 94% is enough"
+    },
+    {
+     "action": "swipe",
+     "x": 590,
+     "y": 1789,
+     "ok": true,
+     "note": "",
+     "thought": "scroll to find Dark mode"
+    },
+    {
+     "action": "tap",
+     "x": 590,
+     "y": 2141,
+     "ok": true,
+     "note": "",
+     "thought": "tap Dark mode"
+    },
+    {
+     "action": "done",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "plan complete"
+    }
+   ],
+   "phone_log": [
+    "open Calculator",
+    "calc C",
+    "cable attached",
+    "charging started 34%",
+    "calc 1",
+    "calc 2",
+    "cable detached",
+    "calc +",
+    "calc 7",
+    "calc =",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi",
+    "cable attached",
+    "charging started 60%",
+    "open Settings",
+    "cable detached",
+    "toggle dark_mode"
+   ]
+  },
+  {
+   "day": 1,
+   "clock_h": 32.71,
+   "task": "用计算器算 12+7 / compute 12+7 on the calculator",
+   "ok": true,
+   "steps": [
+    {
+     "action": "tap",
+     "x": 185,
+     "y": 415,
+     "ok": true,
+     "note": "",
+     "thought": "tap Calculator"
+    },
+    {
+     "action": "tap",
+     "x": 170,
+     "y": 2085,
+     "ok": true,
+     "note": "",
+     "thought": "tap C"
+    },
+    {
+     "action": "tap",
+     "x": 170,
+     "y": 1785,
+     "ok": true,
+     "note": "",
+     "thought": "tap 1"
+    },
+    {
+     "action": "tap",
+     "x": 450,
+     "y": 1785,
+     "ok": true,
+     "note": "",
+     "thought": "tap 2"
+    },
+    {
+     "action": "tap",
+     "x": 1010,
+     "y": 2085,
+     "ok": true,
+     "note": "",
+     "thought": "tap +"
+    },
+    {
+     "action": "tap",
+     "x": 170,
+     "y": 1185,
+     "ok": true,
+     "note": "",
+     "thought": "tap 7"
+    },
+    {
+     "action": "tap",
+     "x": 730,
+     "y": 2085,
+     "ok": true,
+     "note": "",
+     "thought": "tap ="
+    },
+    {
+     "action": "done",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "plan complete"
+    }
+   ],
+   "phone_log": [
+    "open Calculator",
+    "calc C",
+    "cable attached",
+    "charging started 34%",
+    "calc 1",
+    "calc 2",
+    "cable detached",
+    "calc +",
+    "calc 7",
+    "calc =",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi",
+    "cable attached",
+    "charging started 60%",
+    "open Settings",
+    "cable detached",
+    "toggle dark_mode",
+    "open Calculator",
+    "calc C",
+    "calc 1",
+    "calc 2",
+    "calc +",
+    "calc 7",
+    "calc ="
+   ]
+  },
+  {
+   "day": 1,
+   "clock_h": 37.25,
+   "task": "给 Bob 发消息 hi / send the message 'hi' to Bob",
+   "ok": true,
+   "steps": [
+    {
+     "action": "tap",
+     "x": 455,
+     "y": 415,
+     "ok": true,
+     "note": "",
+     "thought": "tap Messages"
+    },
+    {
+     "action": "tap",
+     "x": 590,
+     "y": 620,
+     "ok": true,
+     "note": "",
+     "thought": "tap Bob"
+    },
+    {
+     "action": "tap",
+     "x": 705,
+     "y": 2005,
+     "ok": true,
+     "note": "",
+     "thought": "tap h"
+    },
+    {
+     "action": "tap",
+     "x": 883,
+     "y": 1795,
+     "ok": true,
+     "note": "",
+     "thought": "tap i"
+    },
+    {
+     "action": "tap",
+     "x": 1009,
+     "y": 1550,
+     "ok": true,
+     "note": "",
+     "thought": "tap Send"
+    },
+    {
+     "action": "done",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "plan complete"
+    }
+   ],
+   "phone_log": [
+    "open Calculator",
+    "calc C",
+    "cable attached",
+    "charging started 34%",
+    "calc 1",
+    "calc 2",
+    "cable detached",
+    "calc +",
+    "calc 7",
+    "calc =",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi",
+    "cable attached",
+    "charging started 60%",
+    "open Settings",
+    "cable detached",
+    "toggle dark_mode",
+    "open Calculator",
+    "calc C",
+    "calc 1",
+    "calc 2",
+    "calc +",
+    "calc 7",
+    "calc =",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi"
+   ]
+  },
+  {
+   "day": 1,
+   "clock_h": 42.14,
+   "task": "关闭深色模式 / turn off dark mode in Settings",
+   "ok": true,
+   "steps": [
+    {
+     "action": "tap",
+     "x": 725,
+     "y": 415,
+     "ok": true,
+     "note": "fingertip not measured reliably",
+     "thought": "tap Settings"
+    },
+    {
+     "action": "swipe",
+     "x": 590,
+     "y": 1789,
+     "ok": true,
+     "note": "",
+     "thought": "scroll to find Dark mode"
+    },
+    {
+     "action": "tap",
+     "x": 590,
+     "y": 2149,
+     "ok": true,
+     "note": "",
+     "thought": "tap Dark mode"
+    },
+    {
+     "action": "done",
+     "x": 0,
+     "y": 0,
+     "ok": true,
+     "note": "",
+     "thought": "plan complete"
+    }
+   ],
+   "phone_log": [
+    "calc 1",
+    "calc 2",
+    "cable detached",
+    "calc +",
+    "calc 7",
+    "calc =",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi",
+    "cable attached",
+    "charging started 60%",
+    "open Settings",
+    "cable detached",
+    "toggle dark_mode",
+    "open Calculator",
+    "calc C",
+    "calc 1",
+    "calc 2",
+    "calc +",
+    "calc 7",
+    "calc =",
+    "open Messages",
+    "type h",
+    "type i",
+    "send Bob: hi",
+    "cable attached",
+    "charging started 41%",
+    "open Settings",
+    "toggle dark_mode"
+   ]
+  }
+ ],
+ "habit_log": [
+  "plug: battery 43% <= personal threshold 45%",
+  "unplug: top-up to 88% is enough",
+  "plug: opportunistic top-up at 71%",
+  "unplug: top-up to 94% is enough",
+  "plug: opportunistic top-up at 49%",
+  "unplug: morning, took the phone off the charger at 100%"
+ ],
+ "cable_log": [
+  "pinched the head (docked, offset 0.7 mm, along the pad faces 0.6 mm)",
+  "magnet captured (gap -0.4 mm, lateral 1.5 mm, 4 deg)",
+  "released -> attached",
+  "pinched the head (attached, offset 2.3 mm, along the pad faces 0.5 mm)",
+  "broke away (pulled 2.1 mm, lateral 0.7 mm)",
+  "released -> docked",
+  "pinched the head (docked, offset 0.7 mm, along the pad faces 0.6 mm)",
+  "magnet captured (gap 0.5 mm, lateral 1.4 mm, 3 deg)",
+  "released -> attached",
+  "pinched the head (attached, offset 2.4 mm, along the pad faces 1.1 mm)",
+  "broke away (pulled 2.3 mm, lateral 0.7 mm)",
+  "released -> docked",
+  "pinched the head (docked, offset 0.7 mm, along the pad faces 0.6 mm)",
+  "magnet captured (gap 0.4 mm, lateral 1.5 mm, 2 deg)",
+  "released -> attached",
+  "pinched the head (attached, offset 1.9 mm, along the pad faces 0.8 mm)",
+  "broke away (pulled 2.5 mm, lateral 0.5 mm)",
+  "released -> docked"
+ ],
+ "sim_time_s": 176.2,
+ "battery_clock_h": 43.24,
+ "overnight_charges": 0,
+ "stray_touches": 0,
+ "max_pad_slip_mm": 1.98,
+ "slid_out_of_pinch": 0,
+ "plugs_done": 3,
+ "unplugs_done": 3,
+ "fumbles": 0,
+ "hand_reports_true": true,
+ "pass": true
+}

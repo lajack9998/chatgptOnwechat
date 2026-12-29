@@ -1,0 +1,12 @@
+{
+ "vol_tol_mm3": 0.5,
+ "collisions": [],
+ "n_collisions": 0,
+ "clearances": {
+  "capstan_flange_to_bar_mm": 1.2,
+  "row0_bar_to_front_wall_mm": 1.2,
+  "outer_servo_to_bay_wall_mm": 5.95,
+  "rear_servo_to_rear_wall_mm": 1.5,
+  "capstan_to_deck_mm": 0.8
+ }
+}
