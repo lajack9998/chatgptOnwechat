@@ -28,6 +28,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Tuple
 
+from . import sts3215 as SV
+
 HAND_LENGTH = 189.0   # wrist crease to middle fingertip
 HAND_BREADTH = 86.0   # across the MCP heads incl. skin
 
@@ -264,16 +266,17 @@ class ServoSpec:
     endian: str                        # protocol byte order of 16-bit registers
 
 
-STS3215 = ServoSpec("Feetech STS3215 (7.4 V)", (45.2, 24.7, 35.0), 55.0, 19.5, 7.4, 6.5, 4096, "little")
+# case only, label plate to rear plateau; the real shape with its steps, horn and plugs: model/sts3215.py
+STS3215 = ServoSpec("Feetech STS3215 (7.4 V)", (45.4, 24.8, 34.7), 55.0, 19.5, 7.4, 6.5, 4096, "little")
 SCS0009 = ServoSpec("Feetech SCS0009", (23.2, 12.1, 25.25), 13.0, 2.3, 6.0, 0.8, 1024, "big")
 # 12 V high-torque STS3215 (the variant the LeRobot SO-101 follower arm uses): same case, bus and
 # protocol, ~30 kg.cm stall; both shoulders run it from a separate 12 V rail
-STS3215_HV = ServoSpec("Feetech STS3215 (12 V, 30 kg.cm)", (45.2, 24.7, 35.0), 55.0, 30.0, 12.0, 10.0, 4096, "little")
+STS3215_HV = ServoSpec("Feetech STS3215 (12 V, 30 kg.cm)", (45.4, 24.8, 34.7), 55.0, 30.0, 12.0, 10.0, 4096, "little")
 
 
 @dataclass
 class ForearmSpec:
-    length: float = 281.0             # wrist centre to elbow end (adult forearm 255-275 mm; +6 mm for the sheath
+    length: float = 283.5             # wrist centre to elbow end (adult forearm 255-275 mm; the rest is for the sheath
                                       # stops in front of the first servo row, see cad.arm_parts.forearm_deck)
     width: float = 86.0
     height: float = 64.0
@@ -282,14 +285,14 @@ class ForearmSpec:
     capstan_r: float = 10.0           # tendon capstan radius on STS3215 horns
     wall: float = 2.4
     row_pitch: float = 47.0
-    row0_x: float = -66.5             # x of the first servo row centre (forearm frame): behind the tray front
+    row0_x: float = -68.5             # x of the first servo row centre (forearm frame): behind the tray front
                                       # wall (x -34.4), the fork screw bosses and the row-0 sheath stops
     col_pitch: float = 26.5
     split_x: float = -166.0           # front / rear tray joint (both halves fit a 256 mm bed)
-    floor_z: float = -32.0
-    servo_shaft_offset: float = 10.5  # STS3215 output shaft is offset from the body centre along L
-    horn_d: float = 22.0              # stock round horn; capstan recess
-    horn_pcd: float = 14.0            # 4 x M2 on the stock horn (verify on your servos)
+    floor_z: float = -36.6            # 7.7 mm under the servos: their plugs and wires are on the rear
+    servo_shaft_offset: float = SV.SHAFT_OFF     # 12.5: STS3215 output shaft from the case centre along L
+    horn_d: float = SV.HORN_D         # 19.95: the metal horn
+    horn_pcd: float = SV.HORN_PCD     # 14: its 4 x M3 threads
     pushrod_horn_r: float = 7.5        # wrist deviation pushrod horn: torque ratio 1.56-2.5, transmission <= 43 deg
 
 

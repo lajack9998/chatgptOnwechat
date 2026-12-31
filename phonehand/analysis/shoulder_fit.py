@@ -1,6 +1,6 @@
 """Shoulder module fit: the powered 2-DOF shoulder (both arms) assembled from the CAD and swept over its joint range.
 
-Parts in place: column, yaw housing, yaw STS3215 (body box + stock horn), yaw pinion, turret, retainer, pitch
+Parts in place: column, yaw housing, yaw STS3215 (cad/sts.py: real case, horn, plugs), yaw pinion, turret, retainer, pitch
 STS3215 (body + horn) on its plate, pitch pinion on its stand-off hub, the 8 mm pitch shaft, spacers, saddle,
 roll wedge and the whole forearm (trays, covers, fork, deck, servos, capstans) on it.  Three groups move
 differently: fixed (column, housing, yaw servo, yaw pinion), turret (yaw), arm (yaw + pitch).  For every yaw
@@ -23,6 +23,7 @@ import numpy as np
 
 from ..cad import arm_parts as A
 from ..cad.lib import box, cyl_y, cyl_z
+from ..cad import sts as STS
 from ..model import params as P
 from ..model import scene as SC
 from ..model.kinematics import rx, ry, rz, tr
@@ -30,7 +31,6 @@ from ..model.kinematics import rx, ry, rz, tr
 VOL_TOL = 1.0          # mm^3 between groups
 MESH_TOL = 6.0         # mm^3 at a gear mesh (involute flanks touching, tessellated)
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "out")
-SL, SW, SH = P.STS3215.body
 
 
 def _man(tm):
@@ -63,15 +63,14 @@ def _union(ms):
 
 def fixed_group(col_h: float):
     H = A.SH_HOUSING_H
-    xc = A._yaw_servo_xc()
     parts = {
         "column": _xf(_cq_mesh(f"col{col_h}", A.stand_column(col_h)), tr(0, 0, -col_h)),
         "yaw_housing": _cq_mesh("housing", A.shoulder_yaw_housing()),
-        "yaw_servo": _cq_mesh("yaw_servo", box(xc - SL / 2, xc + SL / 2, -SW / 2, SW / 2, H - 4.0 - SH, H - 4.0)),
-        "yaw_horn": _cq_mesh("yaw_horn", cyl_z(P.FOREARM.horn_d / 2, H - 4.0, H - 4.0 + A.HORN_ABOVE_CASE, x=A.CENTRE_D)),
+        "yaw_servo": _xf(_cq_mesh("servo", STS.servo(horn=False)), A.yaw_servo_T()),
+        "yaw_horn": _xf(_cq_mesh("horn", STS.horn_solid()), A.yaw_servo_T()),
     }
-    T = tr(A.CENTRE_D, 0, H - 4.0 + A.HORN_ABOVE_CASE + 1.8)
-    base = _cq_mesh("pinion_yaw", A.pinion())
+    T = tr(A.CENTRE_D, 0, A.YAW_HORN_Z)
+    base = _cq_mesh("pinion_yaw", A.yaw_pinion())
     pins = _Pins(_xf(base, T @ rz(a)) for a in PHASES)
     pins.base, pins.T = base, T
     return parts, pins
@@ -80,17 +79,14 @@ def fixed_group(col_h: float):
 def turret_group():
     jl = A.BEARING_6807[2] - 0.3
     AH = A.TURRET_AXIS_H
-    xc = A._pitch_servo_xc()
-    y1 = A.PITCH_PLATE_Y[1]
-    horn_top = y1 - A.HORN_ABOVE_CASE
     parts = {
         "turret": _cq_mesh("turret", A.shoulder_turret()),
         "retainer": _xf(_cq_mesh("retainer", A.yaw_retainer()), tr(0, 0, -jl - 3.0)),
-        "pitch_servo": _cq_mesh("pitch_servo", box(xc - SL / 2, xc + SL / 2, y1, y1 + SH, AH - SW / 2, AH + SW / 2)),
-        "pitch_horn": _cq_mesh("pitch_horn", cyl_y(P.FOREARM.horn_d / 2, horn_top, y1, x=-A.CENTRE_D, z=AH)),
+        "pitch_servo": _xf(_cq_mesh("servo", STS.servo(horn=False)), A.pitch_servo_T()),
+        "pitch_horn": _xf(_cq_mesh("horn", STS.horn_solid()), A.pitch_servo_T()),
     }
-    T = tr(-A.CENTRE_D, 0, AH) @ tr(0, horn_top - 1.8, 0) @ rx(90.0)
-    base = _cq_mesh("pinion_pitch", A.pinion(A.pitch_pinion_stand()))
+    T = A.pitch_servo_T()
+    base = _cq_mesh("pinion_pitch", A.pitch_pinion())
     pins = _Pins(_xf(base, T @ rz(a)) for a in PHASES)
     pins.base, pins.T = base, T
     return parts, pins
@@ -111,7 +107,7 @@ def arm_group(side: str, phi: float):
     if side == "right":
         roll = SC.RIGHT_ROLL
         parts["wedge"] = _xf(_cq_mesh("wedge_r", A.roll_wedge(roll)), tr(0, 0, SC.SADDLE_TOP))
-        F = tr(0, 0, SC.SADDLE_TOP + SC.wedge_mid(roll)) @ rx(roll) @ tr(225.0, 0.0, 32.0)
+        F = tr(0, 0, SC.SADDLE_TOP + SC.wedge_mid(roll)) @ rx(roll) @ tr(225.0, 0.0, -P.FOREARM.floor_z)
     else:
         roll = SC.build_scene().left_cfg[5]
         parts["wedge"] = _xf(_cq_mesh("wedge_l", A.roll_wedge_left(roll, SC.LEFT_FACE_Z)), tr(0, 0, SC.SADDLE_TOP))
@@ -161,63 +157,93 @@ def _common(a, b) -> float:
     return float((a ^ b).volume())
 
 
-def sweep(side: str, col_h: float, yaws=(-45.0, 0.0, 45.0), q_pitch=None) -> dict:
-    if side == "right":
-        base = SC.RIGHT_STAND[4]
-        rng = SC.SHOULDER_PITCH
-    else:
-        base = SC.build_scene().left_cfg[4]
-        rng = SC.LEFT_SHOULDER_PITCH
-    if q_pitch is None:
-        q_pitch = np.arange(-40.0, 40.01, 2.5)
+Q_PITCH = tuple(float(q) for q in np.arange(-40.0, 40.01, 2.5))
+YAWS = (-45.0, 0.0, 45.0)
+CHUNKS = 4
+
+
+def _base(side: str) -> float:
+    return SC.RIGHT_STAND[4] if side == "right" else SC.build_scene().left_cfg[4]
+
+
+def static_overlaps(col_h: float) -> List[tuple]:
+    """Within the turret group and the fixed group: their parts must not overlap each other either (a servo's
+    spline stands in its horn by design)."""
     fixed, yaw_pins = fixed_group(col_h)
     tur, pitch_pins = turret_group()
-    yaw_pin, pitch_pin = yaw_pins[0], pitch_pins[0]
-    rows = []
-    # within the turret group and the fixed group: their parts must not overlap each other either
     static = []
     for grp in (fixed, tur):
         ks = list(grp)
         for i in range(len(ks)):
             for j in range(i + 1, len(ks)):
+                if ks[i].endswith("_servo") and ks[j].endswith("_horn"):
+                    continue
                 v = _common(grp[ks[i]], grp[ks[j]])
                 if v > VOL_TOL:
                     static.append((ks[i], ks[j], round(v, 1)))
-    for k, v in fixed.items():
-        vv = _common(v, yaw_pin) if k != "yaw_horn" else 0.0
-        if vv > VOL_TOL:
-            static.append((k, "pinion_yaw", round(vv, 1)))
-    for k, v in tur.items():
-        vv = _common(v, pitch_pin) if k != "pitch_horn" else 0.0
-        if vv > VOL_TOL:
-            static.append((k, "pinion_pitch", round(vv, 1)))
+    for grp, pin, nm in ((fixed, yaw_pins[0], "yaw"), (tur, pitch_pins[0], "pitch")):
+        for k, v in grp.items():
+            vv = _common(v, pin)
+            if vv > VOL_TOL:
+                static.append((k, f"pinion_{nm}", round(vv, 1)))
+    return static
+
+
+def yaw_part(col_h: float, yaws=YAWS) -> List[dict]:
+    """Turret against the column side at every yaw, and the yaw gear mesh."""
+    fixed, yaw_pins = fixed_group(col_h)
+    tur, pitch_pins = turret_group()
     fixed_u = _union(fixed.values())
+    out = []
     for yaw in yaws:
         Ty = tr(0, 0, A.SH_HOUSING_H) @ rz(yaw)
         tur_w = {k: _xf(v, Ty) for k, v in tur.items()}
-        pp_w = _xf(pitch_pin, Ty)
-        pps_w = [_xf(p, Ty) for p in pitch_pins]
-        yaw_mesh = _best_mesh(tur_w["turret"], yaw_pins, lambda a: _xf(yaw_pins.base, yaw_pins.T @ rz(a)))
-        t_vs_f = {k: _common(v, fixed_u) for k, v in tur_w.items()}
-        t_vs_f["pinion_pitch"] = _common(pp_w, fixed_u)
-        tur_u = _union(list(tur_w.values()) + [pp_w])
-        for q in q_pitch:
-            arm = {k: _xf(v, Ty) for k, v in arm_group(side, base + float(q)).items()}
-            hits = {}
+        vs = {k: _common(v, fixed_u) for k, v in tur_w.items()}
+        vs["pinion_pitch"] = _common(_xf(pitch_pins[0], Ty), fixed_u)
+        out.append({"yaw": yaw, "yaw_mesh": round(_best_mesh(tur_w["turret"], yaw_pins, lambda a: _xf(yaw_pins.base, yaw_pins.T @ rz(a))), 2),
+                    "turret_vs_fixed": {k: round(v, 1) for k, v in vs.items() if v > VOL_TOL}})
+    return out
+
+
+def pitch_part(side: str, col_h: float, qs, yaws=YAWS) -> List[dict]:
+    """The arm at these pitch angles: against the turret (the same at every yaw) and against the column side at
+    every yaw; the pitch gear mesh."""
+    base = _base(side)
+    fixed, _ = fixed_group(col_h)
+    tur, pitch_pins = turret_group()
+    fixed_u, tur_u, pp = _union(fixed.values()), _union(tur.values()), pitch_pins[0]
+    rows = []
+    for q in qs:
+        arm = arm_group(side, base + float(q))
+        near = {}
+        for k, v in arm.items():
+            b = _common(v, tur_u) if k != "shaft" else 0.0
+            c = _common(v, pp) if k != "saddle" else 0.0
+            if b > VOL_TOL:
+                near[f"{k}-turret"] = round(b, 1)
+            if c > VOL_TOL:
+                near[f"{k}-pinion_pitch"] = round(c, 1)
+        mesh = _best_mesh(arm["saddle"], pitch_pins, lambda a: _xf(pitch_pins.base, pitch_pins.T @ rz(a)))
+        for yaw in yaws:
+            Ty = tr(0, 0, A.SH_HOUSING_H) @ rz(yaw)
+            hits = dict(near)
             for k, v in arm.items():
-                a = _common(v, fixed_u)
-                b = _common(v, _union([x for kk, x in tur_w.items()]))
-                c = _common(v, pp_w) if k != "saddle" else 0.0
+                a = _common(_xf(v, Ty), fixed_u)
                 if a > VOL_TOL:
                     hits[f"{k}-fixed"] = round(a, 1)
-                if b > VOL_TOL and not (k in ("shaft",)):
-                    hits[f"{k}-turret"] = round(b, 1)
-                if c > VOL_TOL:
-                    hits[f"{k}-pinion_pitch"] = round(c, 1)
-            pitch_mesh = _best_mesh(arm["saddle"], pps_w, lambda a, Ty=Ty: _xf(pitch_pins.base, Ty @ pitch_pins.T @ rz(a)))
-            rows.append({"yaw": yaw, "q_pitch": float(q), "hits": hits, "pitch_mesh": round(pitch_mesh, 2),
-                         "yaw_mesh": round(yaw_mesh, 2),
-                         "turret_vs_fixed": {k: round(v, 1) for k, v in t_vs_f.items() if v > VOL_TOL}})
+            rows.append({"yaw": yaw, "q_pitch": float(q), "hits": hits, "pitch_mesh": round(mesh, 2)})
+    return rows
+
+
+def sweep(side: str, col_h: float, yaws=YAWS, q_pitch=None, parts=None) -> dict:
+    """parts = (static overlaps, yaw rows, pitch rows) when they were computed elsewhere (run)."""
+    rng = SC.SHOULDER_PITCH if side == "right" else SC.LEFT_SHOULDER_PITCH
+    base = _base(side)
+    static, yrows, rows = parts or (static_overlaps(col_h), yaw_part(col_h, yaws),
+                                    pitch_part(side, col_h, Q_PITCH if q_pitch is None else q_pitch, yaws))
+    by_yaw = {r["yaw"]: r for r in yrows}
+    for r in rows:
+        r.update(yaw_mesh=by_yaw[r["yaw"]]["yaw_mesh"], turret_vs_fixed=by_yaw[r["yaw"]]["turret_vs_fixed"])
     free = sorted({r["q_pitch"] for r in rows} - {r["q_pitch"] for r in rows if r["hits"] or r["turret_vs_fixed"]
                                                     or r["pitch_mesh"] > MESH_TOL})
     # the contiguous collision-free interval around q = 0
@@ -243,8 +269,14 @@ def sweep(side: str, col_h: float, yaws=(-45.0, 0.0, 45.0), q_pitch=None) -> dic
 
 def run() -> dict:
     from ..cad.build import LEFT_COLUMN_H, RIGHT_COLUMN_H
-    return {"right": sweep("right", RIGHT_COLUMN_H), "left": sweep("left", LEFT_COLUMN_H)}
-
+    import multiprocessing as mp
+    sides = {"right": RIGHT_COLUMN_H, "left": LEFT_COLUMN_H}
+    with mp.get_context("spawn").Pool(4) as pool:
+        st = {s: (pool.apply_async(static_overlaps, (h,)), pool.apply_async(yaw_part, (h,))) for s, h in sides.items()}
+        pr = {s: [pool.apply_async(pitch_part, (s, h, Q_PITCH[k::CHUNKS])) for k in range(CHUNKS)] for s, h in sides.items()}
+        got = {s: (st[s][0].get(), st[s][1].get(), sorted((r for j in pr[s] for r in j.get()), key=lambda r: (r["yaw"], r["q_pitch"])))
+               for s in sides}
+    return {s: sweep(s, h, parts=got[s]) for s, h in sides.items()}
 
 if __name__ == "__main__":
     import argparse

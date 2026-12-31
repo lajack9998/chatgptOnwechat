@@ -5,8 +5,9 @@
  "clearances": {
   "capstan_flange_to_bar_mm": 1.2,
   "row0_bar_to_front_wall_mm": 1.2,
-  "outer_servo_to_bay_wall_mm": 5.95,
-  "rear_servo_to_rear_wall_mm": 1.5,
-  "capstan_to_deck_mm": 0.8
+  "outer_servo_to_bay_wall_mm": 5.9,
+  "rear_servo_to_rear_wall_mm": 1.9,
+  "capstan_to_deck_mm": 0.5,
+  "wires_under_servo_mm": 2.6
  }
 }

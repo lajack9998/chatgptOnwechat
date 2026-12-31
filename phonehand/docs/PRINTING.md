@@ -36,7 +36,7 @@ PA12-CF 打印前要 80 °C 烘干 8 h，PETG 65 °C 烘干 4 h，TPU 50 °C 烘
 | 指甲 nail（PLA） | 0.08 mm | — | 100 % | 平面朝下 |
 | 掌壳 | 0.16 mm | 4 | 30 % gyroid | 分型面朝下 |
 | 前臂托盘 / 盖板 | 0.24 mm | 3 | 20 % gyroid | 托盘开口朝上，盖板外表面朝下 |
-| 绞盘 capstan（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 舵盘凹槽朝上（平的顶面朝下） |
+| 绞盘 capstan（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 舵盘圆台朝上（有沉头孔的顶面朝下） |
 | 肩部鞍座 shoulder_saddle（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 相对模型翻过来：大平面朝下（按模型方向只有一个齿尖着床） |
 | 肩部偏航壳体 shoulder_yaw_housing（PETG） | 0.16 mm | 4 | 30 % gyroid | 相对模型翻过来：大平面朝下 |
 | 肩部转塔 / 小齿轮 / 垫圈 / 挡圈（PA12-CF） | 0.16 mm | 4 | 30 % gyroid | 齿轮端面朝下；其余见 BOM.csv |

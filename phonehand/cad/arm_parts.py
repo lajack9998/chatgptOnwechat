@@ -11,11 +11,14 @@ import cadquery as cq
 import numpy as np
 
 from ..model import params as P
+from ..model import sts3215 as SV
 from .lib import BIG, box, cyl_x, cyl_y, cyl_z, involute_gear, place, rod, rrect_loft, sector_y, union_all
 
 FA = P.FOREARM
 W = P.WRIST
 SL, SW, SH = P.STS3215.body
+M3_CLR_R, M3_CSK_R = 1.6, 3.0           # horn screws: M3 countersunk, ISO 7046 / 10642
+BOSS_R = 9.7                           # what stands on a servo's horn (disc 19.95)
 S9 = P.SCS0009.body
 
 
@@ -110,8 +113,9 @@ def wrist_windows(x0: float, x1: float) -> List[cq.Workplane]:
 
 # ----------------------------------------------------------------------------- forearm trays
 # Layout (forearm frame, mm):  fork flange x -32..-26 | tray front wall -34.4..-32 | fork screw bosses to -38.4 |
-# row-0 sheath stops -43.1..-36.1 | 5 servo rows at row0_x - 47 k (body 45.2 long, 1.8 mm between rows for a
-# 1.2 mm rib) | rear wall.  Below the parting plane the bay is a flat-floored box (inner +-44.8): the outer
+# row-0 sheath stops -42.6..-35.6 | 5 servo rows at row0_x - 47 k (body 45.4 long, 1.6 mm between rows for a
+# 1.2 mm rib) | rear wall.  The servos stand 7.7 mm above the floor (servo_cradles): their bus plugs and the
+# wires are on the underside.  Below the parting plane the bay is a flat-floored box (inner +-44.8): the outer
 # servo columns (|y| <= 38.85) clear the side walls by 6 mm, which hold the screw columns (|y| 42.5).  Above,
 # the cover is a squarer super-ellipse (n = 6) that clears the outer capstans' flanges.  A 2.5 mm deck across
 # the servo tops clamps every servo, carries the sheath stops of all capstans and ties both tray halves.
@@ -120,14 +124,14 @@ FLANGE_HALF_Y = 46.0
 BAY_IN = 44.8                         # lower bay inner half-width
 BAY_OUT = BAY_IN + FA.wall
 BAY_TOP = 12.0                        # the lower bay's box section ends here (cover skirt above the parting plane)
-COL_Y = 42.5                          # screw columns in the bay side walls (servo faces at |y| 38.85)
+COL_Y = 42.5                          # screw columns in the bay side walls (servo faces at |y| 38.9)
 COL_R = 3.2
 FORK_SCREWS = [(y, z) for y in (-41.5, 41.5) for z in (-22.0, 2.0)]
-DECK_T = 2.5                          # deck plate on the servo tops (z SERVO_TOP .. +2.5; capstans 0.8 above)
+DECK_T = 3.0                          # deck plate on the servo tops (z SERVO_TOP .. +3; capstans 0.5 above)
 BAR_T = 7.0                           # sheath-stop bar thickness along x
-BAR_DX = 23.9                         # bar rear face at row_x + BAR_DX: 1.2 mm in front of the capstan flange
-                                      # (row_x + 22.7); the row-0 bar ends 1.2 mm behind the front wall
-GROOVE_Z = (CAPSTAN_Z0 + 3.4, CAPSTAN_Z0 + 9.0)     # capstan groove mid-planes (low: +r strand, high: -r strand)
+BAR_DX = 25.9                         # bar rear face at row_x + BAR_DX: 1.2 mm in front of the capstan flange
+                                      # (row_x + 24.7); the row-0 bar ends 1.2 mm behind the front wall
+GROOVE_Z = (CAPSTAN_Z0 + 4.3, CAPSTAN_Z0 + 9.9)     # capstan groove mid-planes (low: +r strand, high: -r strand)
 BAR_TOP = GROOVE_Z[1] + 3.2 + 1.5
 SPLICE_Y = (-30.0, 30.0)              # floor splice lugs at the tray split (bolt axis y, z)
 SPLICE_Z = FA.floor_z - 3.5
@@ -141,12 +145,12 @@ def row_x(row: int) -> float:
 
 
 def deck_columns() -> List[Tuple[float, float]]:
-    return [(row_x(r) + 12.0, s * COL_Y) for r in range(FA.rows) for s in (-1, 1)]
+    return [(row_x(r) + 14.0, s * COL_Y) for r in range(FA.rows) for s in (-1, 1)]
 
 
 # The cover is split 41 mm in front of the tray split, so the rear cover bridges the tray joint as a bolted
 # splice (its columns at split_x + 8 / - 5.5 sit in the front and the rear tray): the two tray halves are held
-# by the rear cover and the deck together, not by the 2.5 mm deck alone.  Every piece still fits a 256 mm bed.
+# by the rear cover and the deck together, not by the 3 mm deck alone.  Every piece still fits a 256 mm bed.
 COVER_SPLIT_X = FA.split_x + 41.0
 
 
@@ -172,8 +176,7 @@ def forearm_outer() -> cq.Workplane:
     st = [(TRAY_FRONT_X, 90.0, 60.0, 0.0), (-90.0, 92.0, 64.0, 0.0), (-170.0, 92.0, 66.0, 0.0),
           (REAR_X, 88.0, 62.0, 0.0)]
     bay = box(REAR_X, TRAY_FRONT_X, -BAY_OUT, BAY_OUT, FA.floor_z, BAY_TOP).edges("|X").fillet(4.0)
-    # flat underside at the floor plane: the 66 mm stations would otherwise bulge 1 mm below it, into the
-    # roll wedge the floor rests on (only the stand pads go below)
+    # flat underside at the floor plane (only the stand pads and the splice lugs go below)
     return rrect_loft(st, n=6.0).union(bay).cut(box(-BIG, BIG, -BIG, BIG, -BIG, FA.floor_z))
 
 
@@ -202,19 +205,39 @@ def forearm_cavity() -> List[cq.Workplane]:
 
 
 def servo_cradles() -> List[cq.Workplane]:
-    """Locating ribs on the floor, 12 mm high: transverse ribs between the rows (1.2 thick in the 1.8 mm gap),
-    longitudinal ribs between the columns and outside the outer columns (0.3 mm per side)."""
-    adds = []
+    """What the servos stand in: locating ribs between the rows (1.2 thick in the 1.6 mm gap), between the columns
+    and outside the outer columns (0.25-0.3 mm per side), and under every servo two rails (its rear plateau) and
+    ledges on the ribs beside its plugs (its rear face), 7.7 mm above the floor.  The bus plugs sit between the
+    ledges, the wires run between and beside the rails and through windows in the ribs."""
     z0 = FA.floor_z + 2.4
+    z_plate, z_tabs = CAPSTAN_Z0 - SV.REAR_PLATE, CAPSTAN_Z0 - SV.REAR_TABS
+    top = z_tabs + 9.0
+    ribs, wins = [], []
+    ys = [k * FA.col_pitch for k in (-1, 0, 1)]
     for row in range(FA.rows):
         xr = row_x(row) + 23.5
-        adds.append(box(xr - 0.6, xr + 0.6, -BAY_IN, BAY_IN, z0, z0 + 12.0))
-    for yb in (-FA.col_pitch / 2, FA.col_pitch / 2):
-        adds.append(box(REAR_X, TRAY_FRONT_X, yb - 0.6, yb + 0.6, z0, z0 + 12.0))
-    yo = FA.col_pitch + SW / 2 + 0.3
-    for s in (-1, 1):
-        adds.append(box(REAR_X, TRAY_FRONT_X, min(s * yo, s * (yo + 1.2)), max(s * yo, s * (yo + 1.2)), z0, z0 + 12.0))
-    return adds
+        ribs.append(box(xr - 0.6, xr + 0.6, -BAY_IN, BAY_IN, z0, top))
+        wins += [box(xr - 2, xr + 2, y - 5.0, y + 5.0, z0, z_plate - 0.7) for y in ys]
+    yo = FA.col_pitch + SW / 2 + 0.9
+    lines = (-yo, -FA.col_pitch / 2, FA.col_pitch / 2, yo)
+    for yb in lines:
+        ribs.append(box(REAR_X, TRAY_FRONT_X, yb - 0.6, yb + 0.6, z0, top))
+    for row in range(FA.rows):
+        xs = row_x(row) + FA.servo_shaft_offset               # the shafts of this row
+        wins += [box(xs - 5.0, xs + 6.0, yb - 2, yb + 2, z0, z_plate - 0.7) for yb in lines[1:3]]
+    out = [union_all(ribs)]
+    for w in wins:
+        out[0] = out[0].cut(w)
+    for row in range(FA.rows):
+        xs = row_x(row) + FA.servo_shaft_offset
+        for y in ys:
+            if (row, int(round(y / FA.col_pitch)) + 1) == (4, 1):
+                continue                                      # the electronics board's slot
+            for s in (1, -1):
+                out.append(box(xs - 29.5, xs - 19.5, y + s * 7.0 - 2.0, y + s * 7.0 + 2.0, z0, z_plate))
+                y0, y1 = sorted((y + s * 10.4, y + s * (SW / 2 + 0.6)))
+                out.append(box(xs - 18.0, xs - 8.0, y0, y1, z0, z_tabs))
+    return out
 
 
 def forearm_body() -> cq.Workplane:
@@ -272,11 +295,12 @@ def forearm_parts() -> Dict[str, cq.Workplane]:
 
 
 def forearm_deck() -> cq.Workplane:
-    """One plate across all servo tops (z SERVO_TOP .. +2.5): presses every servo onto the floor ribs, screws
-    into the ten deck columns, ties the two tray halves and carries the sheath-stop bars.  Each bar stands in
-    front of a capstan row (1.2 mm clear of the capstan flange) and holds an M5 heat-set insert per strand at
-    the strand's groove height, for a hollow barrel adjuster that takes the Bowden sheath (tension adjust).
-    The row-0 bar stops short of the wrist-deviation pushrod.  Printed flat, bars up."""
+    """One plate across all servo tops (z SERVO_TOP .. +3): presses every servo's front face onto its rails and
+    ledges (pockets clear the label plates, which stand 1.1 mm higher), screws into the ten deck columns, ties the
+    two tray halves and carries the sheath-stop bars.  Each bar stands in front of a capstan row (1.2 mm clear of
+    the capstan flange) and holds an M5 heat-set insert per strand at the strand's groove height, for a hollow
+    barrel adjuster that takes the Bowden sheath (tension adjust).  The row-0 bar stops short of the
+    wrist-deviation pushrod.  Printed bars up."""
     z0, z1 = SERVO_TOP, SERVO_TOP + DECK_T
     x_front = TRAY_FRONT_X - FA.wall - 0.5
     x_rear = REAR_X + FA.wall + 0.5
@@ -298,7 +322,9 @@ def forearm_deck() -> cq.Workplane:
             d = d.cut(cyl_x(P.TENDON_HOLE / 2 + 0.3, xb - 5, xb + 1, y=y, z=z))
     for name, (r, c) in P.CAPSTANS.items():
         sx, sy = shaft_xy(r, c)
-        d = d.cut(cyl_z(FA.horn_d / 2 + 0.5, z0 - 1, z1 + 1, x=sx, y=sy))  # horn passes through
+        d = d.cut(cyl_z(FA.horn_d / 2 + 0.6, z0 - 1, z1 + 1, x=sx, y=sy))  # horn passes through
+        d = d.cut(box(sx - SV.PLATE_A[1] - 1.0, sx, sy - SV.PLATE_HB - 0.5, sy + SV.PLATE_HB + 0.5,
+                      z0 - 1, CAPSTAN_Z0 - SV.PLATE + 0.3))                # label plate
     for (x, y) in deck_columns():
         d = d.cut(cyl_z(1.7, z0 - 1, BIG, x=x, y=y))                       # M3 x 8 into the column insert
     for (x, y) in cover_columns():
@@ -309,21 +335,32 @@ def forearm_deck() -> cq.Workplane:
 
 
 # ----------------------------------------------------------------------------- capstan
-def capstan() -> cq.Workplane:
-    """Two-groove capstan on the stock round horn: a 1.2 mm skirt with a horn recess locates it on the horn
-    (4 x M2 into the horn, centre screw through)."""
-    r = FA.capstan_r
-    c = cyl_z(r + 2.2, -1.2, 1.2).union(cyl_z(r, 1.2, 5.6)).union(cyl_z(r + 2.2, 5.6, 6.8)) \
-        .union(cyl_z(r, 6.8, 11.2)).union(cyl_z(r + 2.2, 11.2, 12.4))
-    c = c.cut(cyl_z(FA.horn_d / 2 + 0.2, -2.0, 0.0))                      # horn recess, 1.2 deep
-    c = c.cut(cyl_z(1.7, -2, 20))                                       # horn screw access
-    c = c.cut(cyl_z(3.2, 9.0, 20))
+def horn_screws(wp: cq.Workplane, z_top: float, deg0: float = 45.0) -> cq.Workplane:
+    """4 x M3 countersunk from z_top down into the horn's threads (PCD 14), and the bore that passes the horn's
+    own centre screw (its head, 5.6 mm wide, stands 2 mm above the horn).  Horn face = z 0."""
+    wp = wp.cut(cyl_z(3.1, -1, z_top + 40))
     for k in range(4):
-        a = math.radians(45 + 90 * k)
+        a = math.radians(deg0 + 90 * k)
         x, y = FA.horn_pcd / 2 * math.cos(a), FA.horn_pcd / 2 * math.sin(a)
-        c = c.cut(cyl_z(1.1, -2, 20, x=x, y=y)).cut(cyl_z(2.1, 9.5, 20, x=x, y=y))
+        h = M3_CSK_R - M3_CLR_R
+        tool = cq.Workplane("XZ").polyline([(0, -1), (M3_CLR_R, -1), (M3_CLR_R, z_top - h), (M3_CSK_R, z_top),
+                                            (M3_CSK_R, z_top + 40), (0, z_top + 40)]).close().revolve(360, (0, 0, 0), (0, 1, 0))
+        wp = wp.cut(tool.translate((x, y, 0)))
+    return wp
+
+
+CAPSTAN_FLANGES = ((0.7, 2.1), (6.5, 7.7), (12.1, 13.3))      # z above the horn face
+
+
+def capstan() -> cq.Workplane:
+    """Two-groove capstan standing on the servo's metal horn (z 0 = horn face) on a 0.7 mm boss: 4 x M3 x 16
+    countersunk through it into the horn (13.3 mm of plastic + the 2.5 mm horn), with the horn's own centre screw
+    in place under the bore."""
+    r = FA.capstan_r
+    c = union_all([cyl_z(BOSS_R, 0, 1.0), cyl_z(r, 1.0, 13.3)] + [cyl_z(r + 2.2, a, b) for a, b in CAPSTAN_FLANGES])
+    c = horn_screws(c, CAPSTAN_FLANGES[-1][1])
     # cable anchors: radial hole at each groove mid-height + vertical M3 grub-screw clamp
-    for z, ang in ((3.4, 0.0), (9.0, 180.0)):
+    for z, ang in ((GROOVE_Z[0] - CAPSTAN_Z0, 0.0), (GROOVE_Z[1] - CAPSTAN_Z0, 180.0)):
         a = math.radians(ang)
         c = c.cut(rod((0.0, 0.0, z), ((r + 3) * math.cos(a), (r + 3) * math.sin(a), z), 0.65))
         xg, yg = 6.2 * math.cos(a), 6.2 * math.sin(a)
@@ -331,16 +368,15 @@ def capstan() -> cq.Workplane:
     return c
 
 
+PUSHROD_HORN_T = 3.1               # horn face to the ball stud's seat: the ball centre at z 17 (motion/tendon.py)
+
+
 def pushrod_horn() -> cq.Workplane:
-    h = cyl_z(FA.horn_d / 2 + 2, 0, 4.0).union(
-        box(0, FA.pushrod_horn_r + 4, -5, 5, 0, 4.0))
-    h = h.cut(cyl_z(FA.horn_d / 2 + 0.2, -1, 1.2))
-    h = h.cut(cyl_z(1.7, -1, 5))
-    for k in range(4):
-        a = math.radians(45 + 90 * k)
-        h = h.cut(cyl_z(1.1, -1, 5, x=FA.horn_pcd / 2 * math.cos(a), y=FA.horn_pcd / 2 * math.sin(a)))
-    h = h.cut(cyl_z(1.25, -1, 5, x=FA.pushrod_horn_r))                  # M3 ball stud (tapped)
-    return h
+    """Lever of the wrist deviation on the wrist_b horn: 4 x M3 x 6 countersunk (3.1 mm of plastic + the horn)."""
+    t = PUSHROD_HORN_T
+    h = cyl_z(BOSS_R, 0, 1.0).union(cyl_z(11.5, 0.7, t)).union(box(0, FA.pushrod_horn_r + 4, -5, 5, 0.7, t))
+    h = horn_screws(h, t)
+    return h.cut(cyl_z(1.25, -1, 5, x=FA.pushrod_horn_r))               # M3 ball stud (tapped; not past the underside)
 
 
 # ----------------------------------------------------------------------------- elbow stand
@@ -389,20 +425,21 @@ GEAR_M = P.SHOULDER.gear_module                     # module 2: the 48 mm centre
 PINION_T = P.SHOULDER.pinion_teeth                  # body clear of the bearing boss
 GEAR_T = PINION_T * int(round(P.SHOULDER.ratio))
 CENTRE_D = GEAR_M * (PINION_T + GEAR_T) / 2        # 48 mm, 3:1 reduction
-SH_HOUSING_H = 45.0
+SH_HOUSING_H = 49.0
 TURRET_AXIS_H = 62.0                                # pitch axis above the housing top
 SH_PIN_Z = -7.5                                     # M4 cross bolt through the column and the housing spigot
 BEARING_6807 = (35.0, 47.0, 7.0)
 RACE_IN_LAND_R = 19.6                               # turret land / retainer: on the inner race only (OD ~38.5)
 RACE_OUT_LEDGE_R = 21.6                             # housing ledge under the outer race only (ID ~43.5)
-HORN_ABOVE_CASE = 4.5                               # STS3215 stock horn top above the case top face
-PINION_HUB_R = FA.horn_d / 2 + 2.0
+SERVO_PLATE_T = 4.0                                 # both shoulder servos screw onto a 4 mm plate from behind it
+PINION_HUB_R = 11.5
 YAW_GEAR_Z = (2.6, 11.5)                           # turret-frame z of the 36T yaw gear face
-SERVO_TAB_DX = SL / 2 - 3.5                         # tab screw holes from the body centre along L
-SERVO_TAB_DY = 8.0
+YAW_HORN_Z = SH_HOUSING_H - SERVO_PLATE_T + SV.TABS  # horn face: the case's front face is under the lid
+YAW_PINION_Z = SH_HOUSING_H + 2.3                   # the yaw pinion's teeth start here
 SECTOR_Y = (9.2, 16.2)                              # saddle sector's face (spring arm plates end at y 9)
 PITCH_GEAR_Y = (9.3, 17.3)                          # pitch pinion's teeth (engaged over the sector's 7 mm)
-PITCH_PLATE_Y = (27.0, 31.0)                        # pitch servo plate: servo case top on its +y face
+PITCH_PLATE_Y = (27.0, 27.0 + SERVO_PLATE_T)        # pitch servo plate: the case's front face on its +y face
+PITCH_HORN_Y = PITCH_PLATE_Y[1] - SV.TABS           # 28.2: horn face, inside the plate's opening
 
 
 def _yaw_servo_xc() -> float:
@@ -410,11 +447,38 @@ def _yaw_servo_xc() -> float:
     return CENTRE_D + FA.servo_shaft_offset
 
 
+def servo_plate_cut() -> cq.Workplane:
+    """What an STS3215 needs in a plate SERVO_PLATE_T thick that its front face is screwed to.  Servo frame (z along
+    the shaft, 0 = horn face, far end toward -x); the plate spans z -TABS .. -TABS + T.  Label plate pocket, opening
+    for the pinion's hub, 4 x M2 x 6 self-tapping into the case (heads sunk 1.4)."""
+    z0 = -SV.TABS
+    c = box(-SV.PLATE_A[1] - 0.6, 0, -SV.PLATE_HB - 0.4, SV.PLATE_HB + 0.4, z0 - 1, -SV.PLATE + 0.3)
+    c = c.union(cyl_z(PINION_HUB_R + 0.8, z0 - 1, z0 + SERVO_PLATE_T + 1))
+    for a, b in SV.FRONT_HOLES:
+        for y in (-b, b):
+            c = c.union(cyl_z(1.1, z0 - 1, z0 + SERVO_PLATE_T + 1, x=-a, y=y))
+            c = c.union(cyl_z(2.1, z0 + SERVO_PLATE_T - 1.4, z0 + SERVO_PLATE_T + 1, x=-a, y=y))
+    return c
+
+
+def yaw_servo_T():
+    """STS3215 frame (cad/sts.py) -> yaw housing frame: shaft up at x = CENTRE_D, case away from the yaw axis."""
+    from ..model.kinematics import rz, tr
+    return tr(CENTRE_D, 0, YAW_HORN_Z) @ rz(180.0)
+
+
+def pitch_servo_T():
+    """STS3215 frame -> turret frame: shaft along -y on the pitch axis' height, at x = -CENTRE_D, case toward -x."""
+    from ..model.kinematics import rx, tr
+    return tr(-CENTRE_D, PITCH_HORN_Y, TURRET_AXIS_H) @ rx(90.0)
+
+
 def shoulder_yaw_housing() -> cq.Workplane:
     """Fixed on the column: 6807 bearing seat on the yaw axis + yaw STS3215 driving a 12T pinion.
 
     The yaw servo hangs from the lid with its shaft up at x = CENTRE_D (48 mm) and its body reaching away from
-    the yaw axis (nearest case face 36 mm from the axis, the bearing boss ends at 28 mm).  The 6807's outer race
+    the yaw axis (nearest case face 38 mm from the axis, the bearing boss ends at 28 mm); 5 mm stay free under its
+    plugs for the wires.  The 6807's outer race
     sits on a ledge (r >= 21.6, clear of the inner race); below it a pocket leaves room for the turret's
     retainer disc.  The spigot is cross-bolted (M4) to the column so the servo's reaction cannot spin it."""
     xc = _yaw_servo_xc()
@@ -427,11 +491,7 @@ def shoulder_yaw_housing() -> cq.Workplane:
     h = h.union(cyl_z(28.0, SH_HOUSING_H - 12.0, SH_HOUSING_H))          # bearing boss
     h = h.cut(cyl_z(BEARING_6807[1] / 2 + 0.025, SH_HOUSING_H - BEARING_6807[2], SH_HOUSING_H + 1))
     h = h.cut(cyl_z(RACE_OUT_LEDGE_R, SH_HOUSING_H - 12.0, SH_HOUSING_H))   # retainer pocket under the ledge
-    xs = CENTRE_D
-    h = h.cut(cyl_z(PINION_HUB_R + 1.0, SH_HOUSING_H - 5, SH_HOUSING_H + 1, x=xs))   # horn + pinion hub opening
-    for dx in (-SERVO_TAB_DX, SERVO_TAB_DX):
-        for dy in (-SERVO_TAB_DY, SERVO_TAB_DY):
-            h = h.cut(cyl_z(1.6, SH_HOUSING_H - 5, SH_HOUSING_H + 1, x=xc + dx, y=dy))
+    h = h.cut(place(servo_plate_cut(), yaw_servo_T()))
     h = h.cut(cyl_y(4.0, -BIG, -30, x=xc, z=12.0))                       # bus cable
     return h
 
@@ -462,7 +522,7 @@ def shoulder_turret() -> cq.Workplane:
     jl = BEARING_6807[2] - 0.3
     t = cyl_z(BEARING_6807[0] / 2 - 0.05, -jl, 0.0)                    # journal in the bearing bore
     t = t.union(cyl_z(RACE_IN_LAND_R, 0.0, 1.5))                       # land on the inner race
-    # the gear face starts above the yaw pinion's horn hub (r 13 around the pinion axis, up to z 2.3): its
+    # the gear face starts above the yaw pinion's hub (r 11.5 around the pinion axis, up to z 2.3): its
     # tooth tips pass 10 mm from the pinion axis; a disc inside the pinion's reach (r 30 < 34) joins it to the land
     gear = involute_gear(GEAR_M, GEAR_T, YAW_GEAR_Z[1] - YAW_GEAR_Z[0]).translate((0, 0, YAW_GEAR_Z[0]))
     t = t.union(gear).union(cyl_z(30.0, 1.5, YAW_GEAR_Z[0] + 0.01))
@@ -487,10 +547,7 @@ def shoulder_turret() -> cq.Workplane:
     y0, y1 = PITCH_PLATE_Y
     t = t.union(box(px0, px1, y0, y1, 14.0, TURRET_AXIS_H + SW / 2 + 4.0))
     t = t.union(box(px0, px1, y1, y1 + 3.0, 14.0, 20.0))                # foot along the outrigger
-    t = t.cut(cyl_y(PINION_HUB_R + 1.0, y0 - 1, y1 + 1, x=-CENTRE_D, z=TURRET_AXIS_H))
-    for dx in (-SERVO_TAB_DX, SERVO_TAB_DX):
-        for dz in (-SERVO_TAB_DY, SERVO_TAB_DY):
-            t = t.cut(cyl_y(1.6, y0 - 1, y1 + 1, x=xc + dx, z=TURRET_AXIS_H + dz))
+    t = t.cut(place(servo_plate_cut(), pitch_servo_T()))
     # gravity-compensation spring anchor: clevis + 3 mm pin at spring_A
     ax, az = P.SHOULDER.spring_A
     for s in (1, -1):
@@ -544,26 +601,21 @@ def _rx90():
     return rx(-90.0)
 
 
-def pinion(stand: float = 0.0) -> cq.Workplane:
-    """12T m2 pinion on the STS3215's stock round horn (horn in a recess, 4 x M2 through counterbores from
-    the gear face).  `stand`: length of hub between the horn and the teeth (the pitch pinion reaches past the
-    cheek to the sector).  Frame: z along the shaft away from the servo, z = -1.8 at the horn's top face."""
-    p = involute_gear(GEAR_M, PINION_T, 8.0).translate((0, 0, stand))
-    p = p.union(cyl_z(PINION_HUB_R, -3.0, stand + 0.01))
-    p = p.cut(cyl_z(FA.horn_d / 2 + 0.2, -4, -1.8))
-    p = p.cut(cyl_z(1.7, -4, stand + 9))
-    for k in range(4):
-        a = math.radians(45 + 90 * k)
-        x, y = FA.horn_pcd / 2 * math.cos(a), FA.horn_pcd / 2 * math.sin(a)
-        p = p.cut(cyl_z(1.1, -4, stand + 9, x=x, y=y))
-        p = p.cut(cyl_z(2.1, -0.8, stand + 9, x=x, y=y))               # M2 head / driver access
-    return p
+def pinion(stand: float = 0.0, sink: float = 0.0) -> cq.Workplane:
+    """12T m2 pinion standing on the STS3215's metal horn: 4 x M3 countersunk from the gear's face into the horn's
+    threads, under four of the teeth (the gear is thickest there); `sink`: their heads this far below the face.
+    `stand`: hub length between the horn and the teeth.  Frame: z along the shaft away from the servo, 0 = horn face."""
+    p = involute_gear(GEAR_M, PINION_T, 8.0).translate((0, 0, stand)).union(cyl_z(PINION_HUB_R, 0.0, stand + 0.01))
+    return horn_screws(p, stand + 8.0 - sink, deg0=0.0)
 
 
-def pitch_pinion_stand() -> float:
-    """Hub length that puts the pitch pinion's teeth at PITCH_GEAR_Y."""
-    horn_top = PITCH_PLATE_Y[1] - HORN_ABOVE_CASE        # y of the horn's top face
-    return (horn_top - 1.8) - PITCH_GEAR_Y[1]           # pinion z points to -y
+def yaw_pinion() -> cq.Workplane:
+    return pinion(YAW_PINION_Z - YAW_HORN_Z)                      # 3.5 + 8 + the 2.5 mm horn: M3 x 14
+
+
+def pitch_pinion() -> cq.Workplane:
+    stand = PITCH_HORN_Y - PITCH_GEAR_Y[1]                        # pinion z points to -y
+    return pinion(stand, sink=stand + 8.0 - 17.5)                 # 17.5 + the 2.5 mm horn: M3 x 20
 
 
 def roll_wedge(roll_deg: float) -> cq.Workplane:

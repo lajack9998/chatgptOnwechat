@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Tuple
 
 from .model import params as P
+from .model import sts3215 as SV
 
 FA = P.FOREARM
 SL, SW, SH = P.STS3215.body
@@ -18,8 +19,8 @@ def shaft_xy(row: int, col: int) -> Tuple[float, float]:
     return x + FA.servo_shaft_offset, y        # shaft towards the wrist end of each servo
 
 
-SERVO_TOP = FA.floor_z + 2.4 + SH                 # z of servo top face
-CAPSTAN_Z0 = SERVO_TOP + 4.5                       # horn thickness ~4.5
+CAPSTAN_Z0 = 9.9                                   # outer face of the servos' horns
+SERVO_TOP = CAPSTAN_Z0 - SV.TABS                   # 7.1: the servos' front faces the deck presses on
 
 
 # fingertip nail / pad (must match cad.hand_parts: PAD_T, NAIL_T, NAIL_FLAT, body_tip)

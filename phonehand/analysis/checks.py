@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import json
 import math
+import multiprocessing as mp
 import os
+import time
 from typing import Dict, List, Tuple
 
 import numpy as np
@@ -455,7 +457,7 @@ def _shoulder_checks(side: str, arm_g: float, hand_g: float, tau_rated: float) -
         cfg = SC.build_scene().left_cfg
         base, roll = cfg[4], cfg[5]
     d_arm, d_hand = 0.225 - 0.135, 0.225 + 0.070
-    h = (SC.SADDLE_TOP + SC.wedge_mid(roll) + 32.0 * math.cos(math.radians(roll))) / 1000
+    h = (SC.SADDLE_TOP + SC.wedge_mid(roll) + (-P.FOREARM.floor_z if side == "right" else SC.LEFT_FACE_Z) * math.cos(math.radians(roll))) / 1000
     rng = SC.SHOULDER_PITCH if side == "right" else SC.LEFT_SHOULDER_PITCH
     phis = np.linspace(base + rng[0], base + rng[1], 71)
     tau_rated = S.servo.rated_kgcm * G / 100
@@ -858,22 +860,37 @@ def workcell_contact_checks() -> List[dict]:
 
 
 # =============================================================================== report
+def _timed(job: tuple):
+    """One independent block of the checks, by module and function name (runs in its own process)."""
+    import importlib
+    t0 = time.time()
+    f = getattr(importlib.import_module(f"phonehand.analysis.{job[0]}"), job[1])
+    r = f(load_parts()) if job[1] in ("printability", "force_checks") else f(*job[2:])
+    print(f"  {'.'.join(map(str, job))}: {time.time() - t0:.0f} s", flush=True)
+    return r
+
+
 def run_all(skip_reach: bool = False) -> dict:
-    from . import interference as INT
-    parts = load_parts()
+    from . import reach
+    bands = [("reach", "coverage_band", d, k) for d in reversed(reach.DIGITS) for k in range(reach.CHUNKS)]
+    jobs = [("checks", "printability")] + ([] if skip_reach else bands)
+    jobs += [("life_checks", "hold_checks"), ("life_checks", "charging_checks"), ("checks", "workcell_contact_checks"),
+             ("checks", "force_checks"), ("checks", "grip_checks"), ("checks", "rom_fidelity"),
+             ("checks", "tendon_checks"), ("checks", "precision_checks"), ("interference", "run"), ("forearm_fit", "run")]
+    with mp.get_context("spawn").Pool(4) as pool:                # independent of each other
+        got = dict(zip(jobs, pool.map(_timed, jobs, chunksize=1)))
     groups = {
-        "printability": printability(parts),
-        "rom": rom_fidelity(),
-        "tendon": tendon_checks(),
-        "force": force_checks(parts),
-        "precision": precision_checks(),
-        "grip": grip_checks(),
-        "workcell": workcell_contact_checks(),
+        "printability": got["checks", "printability"],
+        "rom": got["checks", "rom_fidelity"],
+        "tendon": got["checks", "tendon_checks"],
+        "force": got["checks", "force_checks"],
+        "precision": got["checks", "precision_checks"],
+        "grip": got["checks", "grip_checks"],
+        "workcell": got["checks", "workcell_contact_checks"],
     }
-    from .life_checks import charging_checks, hold_checks
-    groups["hold"] = hold_checks()
-    groups["charging"] = charging_checks()
-    it = INT.run()
+    groups["hold"] = got["life_checks", "hold_checks"]
+    groups["charging"] = got["life_checks", "charging_checks"]
+    it = got["interference", "run"]
     inter = []
     for d in it["digits"]:
         inter.append(item(f"interference/{d['digit']}_self_and_palm", not d["collisions"], len(d["collisions"]), 0,
@@ -890,11 +907,10 @@ def run_all(skip_reach: bool = False) -> dict:
                        "guard_rejected_poses": f'{tv["guard_rejected_poses"]}/{tv["poses"]}'},
                       "every mesh-colliding thumb pose is rejected by motion/collision.py (missed = 0)",
                       json.dumps(tv["guard_missed"][:4])))
-    from .forearm_fit import run as forearm_fit
-    ff = forearm_fit()
+    ff = got["forearm_fit", "run"]
     inter.append(item("interference/forearm_bay_fit", ff["n_collisions"] == 0,
                       {"collisions": ff["n_collisions"], **ff["clearances"]},
-                      "14 servo bodies, horns, capstan and pushrod-horn swept envelopes, pushrod over the deviation "
+                      "14 servos (real shape, plugs, wires, way in), horns, capstan and pushrod-horn swept envelopes, pushrod over the deviation "
                       "stroke, fork screws and the roll wedge vs trays, covers, deck and fork: 0 overlaps > 0.5 mm^3",
                       json.dumps(ff["collisions"][:6])))
     sf_path = os.path.join(OUT, "shoulder_fit.json")
@@ -917,8 +933,7 @@ def run_all(skip_reach: bool = False) -> dict:
         inter.append(item("interference/shoulder_sweep", False, "missing", "run python -m phonehand.analysis.shoulder_fit"))
     groups["interference"] = inter
     if not skip_reach:
-        from .reach import coverage_maps
-        cm = coverage_maps()
+        cm = reach.merge_bands([got[b] for b in bands])
         ri = cm["right_index"]
         miss = [(round(u, 1), round(v, 1)) for i, v in enumerate(ri["v"]) for j, u in enumerate(ri["u"]) if not ri["grid"][i][j]]
         sw, sh = P.PHONE.screen

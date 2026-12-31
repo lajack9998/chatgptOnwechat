@@ -13,7 +13,7 @@ import numpy as np
 
 from .kinematics import (D2R, MIRROR, FingerKin, HandKin, HandPose, IKResult, ThumbKin, apply, rx, ry, rz,
                          solve_pad_ik, tr)
-from .params import BUMPER_WALL, EYES, FINGERS, GRIP, PHONE, THUMB, WRIST
+from .params import BUMPER_WALL, EYES, FINGERS, FOREARM, GRIP, PHONE, THUMB, WRIST
 
 PHONE_TILT = 35.0          # screen tilted up from horizontal (deg), like a phone held in front of the chest
 PHONE_H = 208.4            # screen-centre height above the table (eyes / right arm layout)
@@ -43,7 +43,7 @@ WEDGE_MID = 4.0 + 30.0 * np.tan(np.radians(abs(RIGHT_ROLL)))   # mid thickness o
 def right_forearm(pivot_w: np.ndarray, yaw: float, pitch: float, roll: float) -> np.ndarray:
     """pivot (pitch axis centre, on the yaw axis) -> saddle -> roll wedge -> forearm ventral face."""
     return (tr(*pivot_w) @ rz(yaw) @ ry(-pitch) @ tr(0, 0, SADDLE_TOP + wedge_mid(roll)) @ rx(roll)
-            @ tr(225.0, 0.0, 32.0))
+            @ tr(225.0, 0.0, -FOREARM.floor_z))
 
 
 # ----------------------------------------------------------------------------- left (holding) arm
@@ -201,7 +201,7 @@ def build_scene() -> Scene:
     return sc
 
 
-RIGHT_STAND = (-328.0, 193.4, 170.3, -10.8, -6.9, RIGHT_ROLL)   # pivot x, y, z, yaw, pitch, roll (analysis/placement.py)
+RIGHT_STAND = (-328.9, 191.3, 166.3, -10.8, -6.9, RIGHT_ROLL)   # pivot x, y, z, yaw, pitch, roll (analysis/placement.py)
 
 # pointing fist: the thumb wraps across the front of the curled middle/ring fingers (pad on their middle
 # phalanges), as in a person tapping with the index; it stays inside the fist envelope, clear of the glass and

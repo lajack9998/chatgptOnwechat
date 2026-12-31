@@ -1,7 +1,7 @@
 """Screen reach of the operating digits (left thumb, right index) and right-stand placement search."""
 from __future__ import annotations
 
-from typing import Dict, Tuple
+from typing import Dict, Sequence
 
 import numpy as np
 
@@ -23,12 +23,39 @@ def screen_grid(nu: int = 7, nv: int = 14, margin: float = 3.0):
     return us, vs
 
 
+DIGITS = ("left_thumb", "right_index")
+CHUNKS = 5                            # the grid's rows are worked off in this many independent bands per digit
+
+
 def coverage_maps(sc=None, nu: int = 7, nv: int = 14) -> Dict[str, dict]:
     """IK-verified coverage of the screen for the left thumb and the right index finger."""
+    return merge_bands([coverage_band(d, k, sc, nu, nv) for d in DIGITS for k in range(CHUNKS)], nu, nv)
+
+
+def merge_bands(bands: Sequence[dict], nu: int = 7, nv: int = 14) -> Dict[str, dict]:
+    us, vs = screen_grid(nu, nv)
+    out: Dict[str, dict] = {}
+    for d in DIGITS:
+        grid = np.zeros((nv, nu), bool)
+        sols, assists = {}, {}
+        for b in bands:
+            if b["digit"] == d:
+                for i, row in b["rows"].items():
+                    grid[i] = row
+                sols.update(b["solutions"])
+                assists.update(b["left_wrist_assist"])
+        out[d] = {"coverage": float(grid.mean()), "direct_coverage": float(grid.mean()) - len(assists) / grid.size,
+                  "grid": grid.tolist(), "u": us.tolist(), "v": vs.tolist(), "solutions": sols, "left_wrist_assist": assists}
+    union = np.array(out["left_thumb"]["grid"]) | np.array(out["right_index"]["grid"])
+    out["union_coverage"] = float(union.mean())
+    return out
+
+
+def coverage_band(digit: str, band: int, sc=None, nu: int = 7, nv: int = 14) -> dict:
+    """One band of grid rows for one digit (each band starts from the standard seeds)."""
     sc = sc or S.build_scene()
     us, vs = screen_grid(nu, nv)
     sn = sc.screen_normal()
-    out = {}
     tlo, thi = HandKin("left").thumb.limits
     rlo, rhi = S.right_index_limits()
     jobs = {
@@ -39,12 +66,14 @@ def coverage_maps(sc=None, nu: int = 7, nv: int = 14) -> Dict[str, dict]:
                                                        (0, 10, 0, 15, 0, 30, 40), (0, -10, 0, -15, 0, 30, 40), (20, -15, 30, 10, 5, 50, 70),
                                                        (-20, 15, -30, -10, -5, 10, 10)]]),
     }
-    for name, (fk, lo, hi, extra, seeds) in jobs.items():
-        grid = np.zeros((len(vs), len(us)), bool)
+    for name, (fk, lo, hi, extra, seeds) in [(digit, jobs[digit])]:
+        rows = {}
         sols = {}
         assists = {}
         prev = None
-        for i, v in enumerate(vs):
+        for i in np.array_split(np.arange(nv), CHUNKS)[band].tolist():
+            v = vs[i]
+            rows[i] = [False] * nu
             for j, u in enumerate(us):
                 tgt = sc.screen_point(u, v)
                 sd = ([prev] if prev is not None else []) + seeds
@@ -68,17 +97,13 @@ def coverage_maps(sc=None, nu: int = 7, nv: int = 14) -> Dict[str, dict]:
                             r = r3
                             assists[(round(float(u), 2), round(float(v), 2))] = off
                             break
-                grid[i, j] = r.ok
+                rows[i][j] = bool(r.ok)
                 if r.ok:
                     prev = r.q
                     sols[(round(float(u), 2), round(float(v), 2))] = [round(float(x), 2) for x in r.q]
-        out[name] = {"coverage": float(grid.mean()), "direct_coverage": float(grid.mean()) - len(assists) / grid.size,
-                     "grid": grid.tolist(), "u": us.tolist(), "v": vs.tolist(),
-                     "solutions": {f"{k[0]},{k[1]}": v for k, v in sols.items()},
-                     "left_wrist_assist": {f"{k[0]},{k[1]}": list(v) for k, v in assists.items()}}
-    union = np.array(out["left_thumb"]["grid"]) | np.array(out["right_index"]["grid"])
-    out["union_coverage"] = float(union.mean())
-    return out
+        return {"digit": name, "rows": rows, "solutions": {f"{k[0]},{k[1]}": v for k, v in sols.items()},
+                "left_wrist_assist": {f"{k[0]},{k[1]}": list(v) for k, v in assists.items()}}
+    raise ValueError(digit)
 
 
 if __name__ == "__main__":

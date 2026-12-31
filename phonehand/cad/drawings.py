@@ -48,7 +48,7 @@ def key_dims(name: str) -> List[str]:
         d.append("Hinge pin holes 2.9 (press) along each yoke's abduction axis")
     if name == "capstan":
         d.append(f"Drum r = {P.FOREARM.capstan_r} mm, two grooves (flexor / extensor), M3 grub clamps")
-        d.append(f"Horn recess D{P.FOREARM.horn_d}, 4 x M2 on PCD {P.FOREARM.horn_pcd} - VERIFY against your horn")
+        d.append(f"Stands on the STS3215 metal horn (D{P.FOREARM.horn_d}): 4 x M3 x 16 countersunk on PCD {P.FOREARM.horn_pcd:g}, bore 6.2 over the horn screw")
     if name.startswith("pinion") or name.startswith("shoulder"):
         S = P.SHOULDER
         d.append(f"Gears: module {S.gear_module:g}, 20 deg pressure angle, {S.pinion_teeth}T : {3 * S.pinion_teeth}T (3:1), "

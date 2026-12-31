@@ -12,9 +12,11 @@ import argparse
 import csv
 import json
 import math
+import multiprocessing as mp
 import os
 import shutil
 import time
+from functools import lru_cache
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -114,9 +116,9 @@ def part_defs() -> List[PartDef]:
                          orient="open side up (tray) / outer face down (cover)", fill=0.35,
                          settings="0.24 mm layers, 3 walls, 20% gyroid"))
     d += [
-        PartDef("forearm_deck", A.forearm_deck, "PETG", 1, "arm", True, orient="plate down, sheath-stop bars up",
+        PartDef("forearm_deck", A.forearm_deck, "PETG", 1, "arm", True, orient="plate down, sheath-stop bars up (the label-plate pockets bridge 15 mm)",
                 fill=0.6, settings="0.2 mm layers, 4 walls, 40% gyroid (inserts in the bars)"),
-        PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn recess up (flat top down)", fill=0.9),
+        PartDef("capstan", A.capstan, "PA12-CF", 13, "arm", False, orient="horn boss up (flat top down)", fill=0.9),
         PartDef("pushrod_horn", A.pushrod_horn, "PA12-CF", 1, "arm", False, settings="0.16 mm layers, 4 walls, 100% infill", orient="upside down vs the model (no overhangs that way)", fill=1.0),
         # both arms hang from identical powered 2-DOF shoulders (the holding arm is not on a fixed stand)
         PartDef("stand_base", A.stand_base, "PETG", 2, "shoulders", False, fill=0.35),
@@ -128,8 +130,8 @@ def part_defs() -> List[PartDef]:
         PartDef("roll_wedge", lambda: A.roll_wedge(SC.RIGHT_ROLL), "PETG", 1, "shoulders", False, fill=0.5),
         PartDef("roll_wedge_left", lambda: A.roll_wedge_left(SC.build_scene().left_cfg[5], SC.LEFT_FACE_Z), "PETG", 1,
                 "shoulders", False, orient="saddle face down", fill=0.35),
-        PartDef("pinion_yaw", A.pinion, "PA12-CF", 2, "shoulders", False, orient="gear face down", fill=1.0),
-        PartDef("pinion_pitch", lambda: A.pinion(A.pitch_pinion_stand()), "PA12-CF", 2, "shoulders", False,
+        PartDef("pinion_yaw", A.yaw_pinion, "PA12-CF", 2, "shoulders", False, orient="gear face down", fill=1.0),
+        PartDef("pinion_pitch", A.pitch_pinion, "PA12-CF", 2, "shoulders", False,
                 orient="gear face down", fill=1.0),
         PartDef("yaw_retainer", A.yaw_retainer, "PA12-CF", 2, "shoulders", False, fill=1.0),
         PartDef("pitch_spacer_sector", lambda: A.pitch_spacer(A.PITCH_SPACERS["pitch_spacer_sector"]), "PA12-CF", 2,
@@ -190,6 +192,40 @@ def mirror_mesh(m: trimesh.Trimesh) -> trimesh.Trimesh:
     return mm
 
 
+def _build_part(job: Tuple[str, bool]) -> Tuple[str, dict]:
+    """One part: solid, STL (both sides if chiral), STEP."""
+    name, fast = job
+    pd = next(p for p in part_defs() if p.name == name)
+    t0 = time.time()
+    wp = pd.build()
+    sols = wp.solids().vals()
+    valid = all(s.isValid() for s in sols)
+    mesh = to_mesh(wp, fine=not fast)
+    if pd.chiral:
+        files = {"right": f"stl/right/{pd.name}.stl", "left": f"stl/left/{pd.name}.stl"}
+        mesh.export(os.path.join(OUT, files["right"]))
+        mirror_mesh(mesh).export(os.path.join(OUT, files["left"]))
+    else:
+        files = {"common": f"stl/common/{pd.name}.stl"}
+        mesh.export(os.path.join(OUT, files["common"]))
+    if not fast:
+        cq.exporters.export(wp, os.path.join(OUT, "step", f"{pd.name}.step"))
+        if pd.chiral:
+            cq.exporters.export(wp.mirror("XZ"), os.path.join(OUT, "step", f"{pd.name}_left.step"))
+    vol = sum(s.Volume() for s in sols)
+    bb = mesh.bounds
+    info = {
+        "material": pd.material, "qty": pd.qty, "group": pd.group, "chiral": pd.chiral,
+        "solids": len(sols), "valid": valid, "watertight": bool(mesh.is_watertight),
+        "volume_mm3": round(vol, 1), "bbox_mm": [round(float(x), 1) for x in (bb[1] - bb[0])],
+        "mass_g_est": round(vol / 1000.0 * DENSITY[pd.material] * pd.fill, 1),
+        "settings": pd.settings, "orient": pd.orient, "files": files, "build_s": round(time.time() - t0, 1),
+    }
+    print(f"  {pd.name:24s} solids={len(sols)} valid={valid} wt={mesh.is_watertight} "
+          f"bbox={info['bbox_mm']} {info['build_s']}s", flush=True)
+    return name, info
+
+
 def build_parts(fast: bool = False, only: Optional[List[str]] = None) -> Dict[str, dict]:
     os.makedirs(OUT, exist_ok=True)
     if not only:
@@ -198,37 +234,14 @@ def build_parts(fast: bool = False, only: Optional[List[str]] = None) -> Dict[st
             shutil.rmtree(os.path.join(OUT, sub), ignore_errors=True)
     for sub in ("stl/right", "stl/left", "stl/common", "step"):
         os.makedirs(os.path.join(OUT, sub), exist_ok=True)
-    info = {}
-    for pd in part_defs():
-        if only and pd.name not in only:
-            continue
-        t0 = time.time()
-        wp = pd.build()
-        sols = wp.solids().vals()
-        valid = all(s.isValid() for s in sols)
-        mesh = to_mesh(wp, fine=not fast)
-        if pd.chiral:
-            files = {"right": f"stl/right/{pd.name}.stl", "left": f"stl/left/{pd.name}.stl"}
-            mesh.export(os.path.join(OUT, files["right"]))
-            mirror_mesh(mesh).export(os.path.join(OUT, files["left"]))
-        else:
-            files = {"common": f"stl/common/{pd.name}.stl"}
-            mesh.export(os.path.join(OUT, files["common"]))
-        if not fast:
-            cq.exporters.export(wp, os.path.join(OUT, "step", f"{pd.name}.step"))
-            if pd.chiral:
-                cq.exporters.export(wp.mirror("XZ"), os.path.join(OUT, "step", f"{pd.name}_left.step"))
-        vol = sum(s.Volume() for s in sols)
-        bb = mesh.bounds
-        info[pd.name] = {
-            "material": pd.material, "qty": pd.qty, "group": pd.group, "chiral": pd.chiral,
-            "solids": len(sols), "valid": valid, "watertight": bool(mesh.is_watertight),
-            "volume_mm3": round(vol, 1), "bbox_mm": [round(float(x), 1) for x in (bb[1] - bb[0])],
-            "mass_g_est": round(vol / 1000.0 * DENSITY[pd.material] * pd.fill, 1),
-            "settings": pd.settings, "orient": pd.orient, "files": files, "build_s": round(time.time() - t0, 1),
-        }
-        print(f"  {pd.name:24s} solids={len(sols)} valid={valid} wt={mesh.is_watertight} "
-              f"bbox={info[pd.name]['bbox_mm']} {info[pd.name]['build_s']}s", flush=True)
+    names = [pd.name for pd in part_defs() if not only or pd.name in only]
+    if len(names) > 3:                            # a few parts at a time; the slow palm halves first
+        with mp.get_context("spawn").Pool(3) as pool:
+            order = sorted(names, key=lambda n: not n.startswith("palm"))
+            done = dict(pool.imap_unordered(_build_part, [(n, fast) for n in order], chunksize=1))
+    else:
+        done = dict(_build_part((n, fast)) for n in names)
+    info = {n: done[n] for n in names}
     pj = os.path.join(OUT, "parts.json")
     if only and os.path.exists(pj):
         # a partial rebuild updates the entries of the parts it built and keeps the others
@@ -244,11 +257,11 @@ def load(name: str, side: str = "common") -> trimesh.Trimesh:
     return trimesh.load(os.path.join(OUT, "stl", sub, f"{name}.stl"))
 
 
-def servo_box(spec=P.STS3215) -> trimesh.Trimesh:
-    L, W, Hh = spec.body
-    b = trimesh.creation.box((L, W, Hh))
-    b.apply_translation((0, 0, Hh / 2))
-    return b
+@lru_cache(maxsize=1)
+def servo_mesh() -> trimesh.Trimesh:
+    """The STS3215 with horn and plugs (cad/sts.py): z along the shaft, 0 at the horn face, case toward -x."""
+    from .sts import servo
+    return to_mesh(servo(), fine=False)
 
 
 def phone_mesh() -> Tuple[trimesh.Trimesh, trimesh.Trimesh]:
@@ -332,7 +345,7 @@ def forearm_items(side: str, F: np.ndarray, wrist_dev: float) -> List[Placed]:
     put(load("wrist_ring", "right"), F @ (Mx @ rz(-wrist_dev) @ Mx), PALETTE["dark"], "wrist_ring")
     for name, (row, col) in P.CAPSTANS.items():
         x, y = A.slot_center(row, col)
-        put(servo_box(), F @ tr(x, y, A.FA.floor_z + 2.4), PALETTE["servo"], f"servo_{name}", "purchased")
+        put(servo_mesh(), F @ tr(*A.shaft_xy(row, col), A.CAPSTAN_Z0), PALETTE["servo"], f"servo_{name}", "purchased")
         sx, sy = A.shaft_xy(row, col)
         if name == "wrist_b":
             put(load("pushrod_horn"), F @ tr(sx, sy, A.CAPSTAN_Z0) @ rz(DEV_HORN_PHASE if sy > 0 else -DEV_HORN_PHASE),
@@ -409,8 +422,10 @@ def stand_items(sc, q) -> List[Placed]:
         put(col_name, bT @ tr(0, 0, 12.0), PALETTE["bone"])
         hT = bT @ tr(0, 0, 12.0 + col_h) @ rz(yaw)
         put("shoulder_yaw_housing", hT, PALETTE["dark"])
+        put("servo_shoulder_yaw", hT @ A.yaw_servo_T(), PALETTE["servo"], servo_mesh())
         tT = hT @ tr(0, 0, A.SH_HOUSING_H) @ rz(q_yaw)
         put("shoulder_turret", tT, PALETTE["accent"])
+        put("servo_shoulder_pitch", tT @ A.pitch_servo_T(), PALETTE["servo"], servo_mesh())
         pT = tT @ tr(0, 0, A.TURRET_AXIS_H) @ ry(-(pitch + q_pitch))
         put("shoulder_saddle", pT, PALETTE["dark"])
         put(wedge, pT @ tr(0, 0, SC.SADDLE_TOP), PALETTE["orange"])
