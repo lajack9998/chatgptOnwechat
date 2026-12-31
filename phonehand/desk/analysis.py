@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import multiprocessing as mp
 import os
 from typing import Dict, List, Sequence, Tuple
 
@@ -27,20 +28,11 @@ from ..model.charger import HEAD_FACE_D as CH_HEAD_FACE
 from . import build as Bd
 from . import kin as K
 from . import params as D
+from .near import nearest
 
 CLEAR = 0.3            # mm: closest allowed approach (the cheeks run 0.5 mm off the link walls by design)
 RATED_NM = D.SERVO.rated_kgcm * 0.0981
 STALL_NM = D.SERVO.stall_kgcm * 0.0981
-
-
-def _group(items: Sequence["Bd.Item"], names: Sequence[str]) -> trimesh.Trimesh:
-    ms = []
-    for it in items:
-        if it.name in names:
-            m = it.mesh.copy()
-            m.apply_transform(it.T)
-            ms.append(m)
-    return trimesh.util.concatenate(ms)
 
 
 def _case_items(which: str, q) -> List["Bd.Item"]:
@@ -52,7 +44,7 @@ def _case_items(which: str, q) -> List["Bd.Item"]:
     return it
 
 
-PROX = {2: ["base_foot", "servo_J1", "shoulder", "shoulder_lid", "servo_J2"],
+PROX = {2: ["base_foot", "base_pad", "servo_J1", "shoulder", "shoulder_lid", "servo_J2"],
         3: ["upper_arm", "upper_arm_lid", "servo_upper_arm"],
         4: ["forearm", "forearm_lid", "servo_forearm"]}
 DIST = {2: ["upper_arm", "upper_arm_lid", "servo_upper_arm", "cap"],
@@ -75,10 +67,7 @@ def joint_rom(which: str = "holder") -> Dict[int, Tuple[float, float]]:
                 # caps of the joint's own fork belong to the distal side; caps of other joints are left out
                 d_items = [x for x in items if x.name in DIST[j] and (x.name != "cap" or _cap_joint(x, items) == j)]
                 p_items = [x for x in items if x.name in PROX[j]]
-                cm = trimesh.collision.CollisionManager()
-                cm.add_object("p", _group(p_items, PROX[j]))
-                dmin = cm.min_distance_single(_group(d_items, DIST[j]))
-                if dmin < CLEAR:
+                if nearest([(x.mesh, x.T) for x in p_items], [(x.mesh, x.T) for x in d_items], CLEAR) < CLEAR:
                     break
                 last = sgn * a + (90 if j == 2 else 0)
             lims.append(last)
@@ -97,25 +86,21 @@ def desk_collisions(items: Sequence["Bd.Item"], skip_pairs=()) -> List[Tuple[str
     holder arm and the desk, and between the cable head + its sleeve and everything but the two fingertip pads
     (which squeeze the sleeve's flag on purpose: see grip_contact; the fingertips' printed cores are checked).
     The drawn cable itself is schematic and left out.  Returns pairs closer than CLEAR."""
-    groups: Dict[str, List[trimesh.Trimesh]] = {}
+    cm: Dict[str, List[Tuple[trimesh.Trimesh, np.ndarray]]] = {}
     for it in items:
-        if it.name in ("base_foot", "servo_J1", "cable"):    # bolted to the plate / schematic drape
+        if it.name in ("base_foot", "base_pad", "servo_J1", "cable"):    # bolted to the plate / schematic drape
             continue
-        m = it.mesh.copy()
-        m.apply_transform(it.T)
+        m = (it.mesh, it.T)
         key = it.group if it.group in ("operator", "phone", "cable") else ("holder" if it.group == "holder" else "desk")
-        groups.setdefault(key, []).append(m)
+        cm.setdefault(key, []).append(m)
         if key == "operator" and it.name not in ("index_pad", "thumb_pad"):
-            groups.setdefault("operator_body", []).append(m)
-    cm = {k: trimesh.util.concatenate(v) for k, v in groups.items()}
+            cm.setdefault("operator_body", []).append(m)
     bad = []
     for a, b in (("operator", "holder"), ("operator", "phone"), ("operator", "desk"), ("holder", "desk"),
                  ("cable", "holder"), ("cable", "phone"), ("cable", "desk"), ("cable", "operator_body")):
         if (a, b) in skip_pairs or a not in cm or b not in cm:
             continue
-        m = trimesh.collision.CollisionManager()
-        m.add_object(b, cm[b])
-        d = m.min_distance_single(cm[a])
+        d = nearest(cm[a], cm[b], CLEAR)
         if d < CLEAR:
             bad.append((a, b, round(float(d), 2)))
     return bad
@@ -411,10 +396,42 @@ def holder_envelope(n: int = 400, seed: int = 0) -> dict:
             "full_reach_vs_rated": round(t_reach / RATED_NM, 2)}
 
 
+def _tap_grid(rows: Sequence[float]) -> List[dict]:
+    """Every tap point in these columns of the grid: pose, tilt, gravity torque, whole-desk collisions."""
+    qh, Tp = Bd.hold_pose()
+    n, yp, xp, c = Tp[:3, 2], Tp[:3, 1], Tp[:3, 0], Tp[:3, 3]
+    sh = P.PHONE.screen[1]
+    m_hand, com_hand = Bd.hand_mass_com("tap")
+    static_tap = [x for x in Bd.desk_items("rest") if x.group != "operator"]
+    out = []
+    for i in rows:
+        for j in np.linspace(-sh / 2 + 4, sh / 2 - 4, 9):
+            p = c + xp * i + yp * j
+            r = Bd.tap_q(p, n, yp, hover=3.0)                               # hovering 3 mm off the glass
+            d = {"at": (round(float(i), 1), round(float(j), 1)), "tilt": r.tilt_err, "ok": r.ok, "why": r.why, "bad": []}
+            if r.ok:
+                d["torque"] = float(np.abs(K.gravity_torques(r.q, m_hand, com_hand, "op")).max())
+                d["bad"] = desk_collisions(static_tap + Bd.arm_items("operator", r.q, K.base_T("operator")))
+            out.append(d)
+    return out
+
+
+def _call(job: Tuple[str, tuple]):
+    return globals()[job[0]](*job[1])
+
+
 def main() -> dict:
+    sw = P.PHONE.screen[0]
+    cols = [float(x) for x in np.linspace(-sw / 2 + 4, sw / 2 - 4, 5)]
+    with mp.get_context("spawn").Pool(3) as pool:        # the slow, independent parts side by side
+        jobs = [pool.apply_async(_call, (j,)) for j in [("joint_rom", ("operator",)), ("joint_rom", ("holder",))]
+                + [("_tap_grid", ([x],)) for x in cols] + [("holder_envelope", ())]]
+        got = [j.get() for j in jobs]
+    return _summary(got[1], got[0], [d for g in got[2:7] for d in g], got[7])
+
+
+def _summary(rom: dict, rom_op: dict, grid: List[dict], envelope: dict) -> dict:
     res: dict = {"servo_rated_Nm": round(RATED_NM, 3), "servo_stall_Nm": round(STALL_NM, 3)}
-    rom = joint_rom("holder")
-    rom_op = joint_rom("operator")
     res["joint_range_deg"] = {f"J{j}": {"holder": rom[j], "operator": rom_op[j]} for j in rom}
     res["joint_limits_used_deg"] = {f"J{i + 1}": list(l) for i, l in enumerate(D.ARM.lim)}
     for j in (2, 3, 4):
@@ -441,27 +458,15 @@ def main() -> dict:
                    "self_collisions": {ps: hand_self_check(ps) for ps in ("tap", "pinch", "open", "rest")},
                    "screw_access_blocked": {ps: screw_access(ps) for ps in ("rest", "pinch")},
                    "spool_walls": spool_walls()}
-    pts, fails, tilts, torques, coll = [], [], [], [], []
-    static_tap = [x for x in Bd.desk_items("rest") if x.group != "operator"]
-    for i in np.linspace(-sw / 2 + 4, sw / 2 - 4, 5):
-        for j in np.linspace(-sh / 2 + 4, sh / 2 - 4, 9):
-            p = c + xp * i + yp * j
-            r = Bd.tap_q(p, n, yp, hover=3.0)                               # hovering 3 mm off the glass
-            pts.append((round(float(i), 1), round(float(j), 1)))
-            tilts.append(r.tilt_err)
-            if not r.ok:
-                fails.append({"at_mm": pts[-1], "why": r.why})
-                continue
-            torques.append(np.abs(K.gravity_torques(r.q, m_hand, com_hand, "op")).max())
-            items = static_tap + Bd.arm_items("operator", r.q, K.base_T("operator"))
-            bad = desk_collisions(items)
-            if bad:
-                coll.append({"at_mm": pts[-1], "pairs": bad})
+    pts, tilts = [d["at"] for d in grid], [d["tilt"] for d in grid]
+    fails = [{"at_mm": d["at"], "why": d["why"]} for d in grid if not d["ok"]]
+    torques = [d["torque"] for d in grid if d["ok"]]
+    coll = [{"at_mm": d["at"], "pairs": d["bad"]} for d in grid if d["bad"]]
     res["tap_grid"] = {"points": len(pts), "unreachable": fails, "tilt_max_deg": round(max(tilts), 1),
                        "tilt_mean_deg": round(float(np.mean(tilts)), 1),
                        "torque_max_Nm": round(float(max(torques)), 3) if torques else None,
                        "collisions": coll}
-    res["holder_envelope"] = holder_envelope()
+    res["holder_envelope"] = envelope
     # plug and dock
     out = {"grasp_side_phi_deg": [Bd.GRASP[0], round(math.degrees(Bd.GRASP[1]), 1)]}
     for nm, ho in (("plug_pre", 12.0), ("plug_seated", 0.0)):

@@ -21,30 +21,32 @@ from dataclasses import dataclass, field
 from typing import Dict, Tuple
 
 from ..model import params as P
+from ..model import sts3215 as SV
 
 SERVO = P.STS3215_HV                     # J1..J5 of both arms
 HAND_SERVO = P.SCS0009                   # the operator hand's two index drives
-SHAFT_OFF = P.FOREARM.servo_shaft_offset  # 10.5: STS3215 output shaft from the body centre, along L
-HORN_D = P.FOREARM.horn_d                # 22
-HORN_PCD = P.FOREARM.horn_pcd            # 14 (4 x M2)
-HORN_FACE = 5.0                          # horn outer face beyond the servo case face (spline + 3 mm horn)
-SL, SW, SH = SERVO.body                  # 45.2 x 24.7 x 35.0 (shaft along H)
+SHAFT_OFF = SV.SHAFT_OFF                 # 12.5: STS3215 output shaft from the body centre, along L
+HORN_D = SV.HORN_D                       # 19.95
+HORN_PCD = SV.HORN_PCD                   # 14 (4 x M3 threads)
+SL, SW = SV.L, SV.W                      # the case; its depths along the shaft: model/sts3215.py
+BOSS_R, BOSS = 9.7, 1.0                  # what turns with a horn stands on it on a boss this high: the horn's face is
+                                         # only 1.7 mm above the case, so the case's front wall needs the room
 
 WALL = 2.4                               # shell wall
-LINK_HW = SH / 2 + HORN_FACE - 0.5       # 22.0: link half width (y); the horn face stands 0.5 mm proud of it
+LINK_HW = 22.0                           # link wall on the horn side (y)
+LINK_IW = 24.0                           # ... and on the other side: the servo's plugs and wires need more room there
 LINK_HH = 19.5                           # link half height (z): servo pocket corner (17.3 from the axis) + wall
 ROUND_R = 19.5                           # round end radius around a joint axis (= LINK_HH)
 CHEEK_T = 4.0                            # fork cheek thickness (y)
 CHEEK_R = 24.0                           # fork cheek radius around the joint axis
-CHEEK_IN = SH / 2 + HORN_FACE            # 22.5: cheek inner face sits on the horn face, 0.5 mm off the link wall
+CHEEK_IN = LINK_HW + 0.5                 # 22.5: cheek inner face, 0.5 mm off the link wall; its boss sits on the horn
 CHEEK_OUT = CHEEK_IN + CHEEK_T           # 26.5
-CAP_D, CAP_T = 44.0, 3.0                 # dark snap-on joint caps over the cheek screws
+IDLER_IN, IDLER_OUT = LINK_IW + 0.5, LINK_IW + 0.5 + CHEEK_T      # 24.5, 28.5: the cheek on the bearing side
+HORN_Y = CHEEK_IN - BOSS                 # 21.5: horn face
+CAP_D, CAP_T = 44.0, 4.0                 # dark snap-on joint caps over the cheek screws
 FORK_CLEAR = 3.0                         # fork bridge starts ROUND_R + FORK_CLEAR from the axis
 U_LEN = 88.0                             # forearm: its cheeks run out this far before the bridge (deep elbow fold)
 BRG = (4.0, 9.0, 4.0, 10.5, 0.6)         # F684ZZ flanged bearing: bore, OD, width, flange OD, flange t
-
-
-J1_HORN_IN = 1.0                         # the J1 horn stands this far into the turntable's locating recess
 
 
 @dataclass
@@ -52,8 +54,8 @@ class ArmSpec:
     H2: float = 92.0                     # J2 axis height above the plate
     L2: float = 116.0                    # J2 -> J3 (upper arm)
     L3: float = 135.0                    # J3 -> J4 (forearm)
-    L4: float = 62.0                     # J4 -> J5 flange face (wrist)
-    foot_top: float = 46.0               # turntable underside (the J1 horn stands 1 mm into its recess: HORN_TOP)
+    L4: float = 67.0                     # J4 -> J5 flange face (wrist); the horn is BOSS lower
+    foot_top: float = 46.0               # turntable underside (its boss sits on the J1 horn, 1 mm lower)
     turntable_t: float = 6.0
     turntable_r: float = 32.0
     # joint limits (deg) - the CAD collision sweep in desk.analysis confirms them

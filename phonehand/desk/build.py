@@ -23,6 +23,7 @@ import numpy as np
 import trimesh
 
 from ..cad import arm_parts as AP
+from ..cad import sts as STS
 from ..cad.build import DENSITY, phone_mesh, to_mesh
 from ..model import charger as CH
 from ..model import params as P
@@ -37,7 +38,8 @@ OUT = os.path.join(ROOT, "out", "desk")
 # name: (material, qty per arm-set, used on, print settings, orientation)
 PRINT = {
     "desk_base_foot": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "flange down"),
-    "desk_shoulder": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "turntable down; tree supports in the horn recess"),
+    "desk_base_pad": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 60%", "flat, tunnel down"),
+    "desk_shoulder": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "turntable down; supports under the disc (it stands on the 1 mm horn boss)"),
     "desk_shoulder_lid": ("PETG", 2, "both arms", "0.2 mm, 3 walls, 30%", "outer face down"),
     "desk_upper_arm": ("PETG", 2, "both arms", "0.2 mm, 4 walls, 30% gyroid", "on its side (horn cheek down); the link body stands 4.5 mm off the bed: tree supports under it"),
     "desk_upper_arm_lid": ("PETG", 2, "both arms", "0.2 mm, 3 walls, 30%", "outer face down"),
@@ -64,7 +66,7 @@ PRINT = {
     "desk_thumb_pad": ("SILICONE-MAG", 1, "operator hand", "cast, not printed: magnetic silicone in the pad mold (docs/TOUCH.md), 100%", "-"),
     "desk_thumb_nail": ("PLA", 1, "operator hand", "0.08 mm, 100%", "flat face down"),
     "desk_thumb_pad_mold": ("PLA", 1, "tooling", "0.12 mm, 3 walls, 30%; sand the cavity, mold release", "open top up"),
-    "desk_wrist_hub": ("PA12-CF", 1, "operator hand", "0.12 mm, 4 walls, 100%", "flat, counterbores up"),
+    "desk_wrist_hub": ("PA12-CF", 1, "operator hand", "0.12 mm, 4 walls, 100%", "flat, horn boss up"),
     "desk_spool": ("PA12-CF", 2, "operator hand", "0.08 mm, 100%", "SLS/MJF PA12 if you can (no support). FDM: hub down, with support under both flanges (the lower overhangs the hub by 1.0 mm, the upper the groove core by 2.25 mm), which sits in the 1.3 mm groove the line runs in - sand the groove floor smooth; warm to 130-140 C in an oven (PA12 melts at ~178 C) and press onto the servo spline (forms the teeth)"),
     "desk_riser": ("PETG", 1, "operator arm", "0.2 mm, 4 walls, 30% gyroid", "flat"),
     "desk_dock": ("PETG", 1, "desk", "0.2 mm, 3 walls, 25%", "base down"),
@@ -76,7 +78,7 @@ FILL = 0.5
 
 # purchased parts: (item, spec, qty, unit mass / note, supplier hint)
 PURCHASED = [
-    ("Bus servo", "Feetech STS3215 12 V (30 kg.cm), with 25T horn and screws", 10, "55 g", "Feetech / LeRobot SO-101 kits"),
+    ("Bus servo", "Feetech STS3215 12 V (30 kg.cm), with its metal output horn (4 x M3) and centre screw; the rear horn stays off", 10, "55 g", "Feetech / LeRobot SO-101 kits"),
     ("Mini servo", "Feetech SCS0009 (index finger: MCP loop, PIP loop), 6 V; the spool is held on its spline by an M2 x 8 pan screw (check the shaft's tapped depth; M2 x 6 if it is under 4 mm)", 2, "13 g", "Feetech"),
     ("Buck converter", "6.0 V 2 A (SCS0009 from the 12 V supply), with a bus power-injection splice", 1, "", "docs/WIRING.md"),
     ("Tendon", "UHMWPE braided line 0.50 mm (PE #4)", 1, "1 m", "two loops, ~0.2 m each, plus spare for re-rigging; pre-stretch it (2 kg, 24 h) before cutting"),
@@ -100,11 +102,14 @@ PURCHASED = [
     ("Power supply", "12 V 5 A DC adapter, 5.5 x 2.1 mm", 1, "", ""),
     ("Servo cables", "3-pin bus cables 200 mm (5 per arm) + 400 mm (2)", 12, "", ""),
     ("Bearing", "F684ZZ flanged, 4 x 9 x 4 mm", 6, "", "idler side of J2..J4, per arm 3"),
-    ("Shoulder screw", "M4 x 6 shoulder (or M4 x 12 socket head as axle)", 6, "", ""),
-    ("Heat-set insert", "M4 x 4 short (CAD hole 5.6 mm)", 6, "", "idler in each link wall"),
-    ("Screw", "M2 x 8 pan (lids, servo cases)", 82, "", ""),
-    ("Screw", "M2 x 6 pan (horn through the fork cheek: 7.6 mm from seat to case; J2-J4 of both arms, J5 of the holder)", 28, "", ""),
-    ("Screw", "M2 x 8 pan (J1 turntable horns x 8, the wrist hub onto the J5 horn x 4: 4.2 mm under the head; the two spools onto the SCS0009 shafts x 2, in place of the stock horn screws)", 14, "", ""),
+    ("Shoulder screw", "shoulder 4 mm x 5 mm, thread M3 x 5..6, head 7 x 3 mm or smaller (axle of the bearing side)", 6, "", "J2..J4 of both arms"),
+    ("Heat-set insert", "M3 x 4 (CAD hole 4.0 mm)", 6, "", "bearing side of each link wall, 0.4 mm below the surface"),
+    ("Screw", "M2 x 8 pan (the 8 lids)", 32, "", ""),
+    ("Screw", "M2 x 6 pan, self-tapping for plastic (PA2.0; servo cases: J1 4, J2-J4 2 each, J5 4 per arm)", 28, "", "often supplied with the servos"),
+    ("Screw", "M3 x 8 countersunk, ISO 7046 / 10642 (fork cheeks onto the J2-J4 horns)", 24, "", ""),
+    ("Screw", "M3 x 6 pan or socket head, head <= 6 mm (clamp rail and wrist hub onto the J5 horns)", 8, "", "not longer: 1.8 mm of room behind the horn"),
+    ("Screw", "M3 x 8 pan or socket head, head <= 6 mm (J1 turntables onto their horns)", 8, "", ""),
+    ("Screw", "M2 x 8 pan (the two spools onto the SCS0009 shafts, in place of the stock horn screws)", 2, "", ""),
     ("Screw", "M4 x 16 socket head (holder foot, dock, mast base through the plate)", 12, "", "with nut"),
     ("Screw", "M4 x 45 socket head (riser through the plate)", 4, "", "with nut"),
     ("Screw", "M4 x 10 socket head (operator foot into the riser inserts)", 4, "", ""),
@@ -196,13 +201,17 @@ def servo_mesh(spec=D.SERVO, horn: bool = True) -> trimesh.Trimesh:
     """Servo in its axis frame: shaft along +y, origin on the shaft axis at mid case, case along x behind."""
     key = "servo_" + spec.model + ("" if horn else "_case")
     if key not in _CACHE:
+        if spec is D.SERVO:                      # real shape, y = 0 in the link's middle plane (horn face at HORN_Y)
+            m = to_mesh(STS.servo(horn=horn), fine=False)
+            m.apply_transform(K.tr(0, D.HORN_Y, 0) @ K.rotx(-math.pi / 2))
+            _CACHE[key] = m
+            return m
         L, W, H = spec.body
-        off = D.SHAFT_OFF if spec is D.SERVO else 5.9
         b = trimesh.creation.box((L, H, W))
-        b.apply_translation((-off, 0, 0))
-        hz = trimesh.creation.cylinder(radius=(D.HORN_D / 2 if spec is D.SERVO else 5.0), height=3.0, sections=40)
+        b.apply_translation((-5.9, 0, 0))
+        hz = trimesh.creation.cylinder(radius=5.0, height=3.0, sections=40)
         hz.apply_transform(K.rotx(-math.pi / 2))
-        hz.apply_translation((0, H / 2 + D.HORN_FACE - 1.5, 0))
+        hz.apply_translation((0, H / 2 + 3.5, 0))
         _CACHE[key] = trimesh.util.concatenate([b, hz]) if horn else b
     return _CACHE[key]
 
@@ -224,7 +233,8 @@ def arm_items(which: str, q: Sequence[float], B: np.ndarray, with_payload: bool 
     W, G, DK = D.WHITE, D.GREY, D.DARK
     sv = (0.10, 0.10, 0.12)
     it = [Item(part_mesh("desk_base_foot"), B, W, "base_foot", which),
-          Item(servo_mesh(), B @ K.tr(0, 0, A.foot_top + D.J1_HORN_IN - D.HORN_FACE - D.SH / 2) @ K.rotx(math.pi / 2), sv, "servo_J1", which),
+          Item(servo_mesh(), B @ K.tr(0, 0, A.foot_top - D.BOSS - D.HORN_Y) @ K.rotx(math.pi / 2), sv, "servo_J1", which),
+          Item(part_mesh("desk_base_pad"), B, G, "base_pad", which),
           Item(part_mesh("desk_shoulder"), F[0], W, "shoulder", which),
           Item(part_mesh("desk_shoulder_lid"), F[0], W, "shoulder_lid", which)]
     zt = A.foot_top + A.turntable_t
@@ -236,11 +246,10 @@ def arm_items(which: str, q: Sequence[float], B: np.ndarray, with_payload: bool 
         it.append(Item(servo_mesh(), Tl @ K.tr(L), sv, "servo_" + nm, which))
     it.append(Item(part_mesh("desk_wrist"), F[3], W, "wrist", which))
     it.append(Item(part_mesh("desk_wrist_lid"), F[3], W, "wrist_lid", which))
-    face = A.L4 - D.HORN_FACE
-    it.append(Item(servo_mesh(), F[3] @ K.tr(face - D.SH / 2) @ R_SERVO_J5, sv, "servo_J5", which))
+    it.append(Item(servo_mesh(), F[3] @ K.tr(A.L4 - D.BOSS - D.HORN_Y) @ R_SERVO_J5, sv, "servo_J5", which))
     for Tl in (F[1], F[2], F[3]):
         it.append(Item(part_mesh("desk_joint_cap"), Tl @ K.tr(0, D.CHEEK_OUT, 0) @ K.rotx(-math.pi / 2), DK, "cap", which))
-        it.append(Item(part_mesh("desk_joint_cap"), Tl @ K.tr(0, -D.CHEEK_OUT, 0) @ K.rotx(math.pi / 2), DK, "cap", which))
+        it.append(Item(part_mesh("desk_joint_cap"), Tl @ K.tr(0, -D.IDLER_OUT, 0) @ K.rotx(math.pi / 2), DK, "cap", which))
     Ff = F[4]
     if which == "holder":
         Cl = D.CLAMP

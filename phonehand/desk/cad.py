@@ -3,8 +3,8 @@
 Every link is modelled in its own frame: origin on its proximal joint axis, x along the link, y = joint axis,
 z = "up" at zero angles.  The servo of the next joint sits in the link's distal end (shaft along y, case
 centre SHAFT_OFF behind the axis), dropped in from below and held by a screwed lid; the next link's fork
-cheeks straddle that end: one cheek is screwed to the servo horn (4 x M2 on the horn's PCD), the other turns on
-an F684 flanged bearing over an M4 shoulder screw into a heat-set insert in the link wall.  Dark round caps
+cheeks straddle that end: one cheek is screwed to the servo horn (4 x M3 on the horn's PCD), the other turns on
+an F684 flanged bearing over a shoulder screw (4 mm x 5, M3 thread) into a heat-set insert in the link wall.  Dark round caps
 snap over both cheeks (they hide the screws, like the reference pictures).
 """
 from __future__ import annotations
@@ -18,13 +18,15 @@ import numpy as np
 from ..cad.lib import box, cyl_x, cyl_y, cyl_z, involute_gear, place, rod, union_all
 from ..model import charger as CH
 from ..model import params as P
+from ..model import sts3215 as SV
 from . import params as D
 from .kin import rotx, roty, rotz, tr
 
 A = D.ARM
 CLR = 0.2                                     # servo pocket clearance per side
 M2_TAP, M2_CLR, M2_HEAD = 1.7, 2.3, 4.2
-M3_TAP, M3_CLR, M3_HEAD = 2.6, 3.4, 6.0
+M3_TAP, M3_CLR, M3_HEAD = 2.6, 3.4, 6.2
+M3_INSERT = 4.0                               # M3 x 4 heat-set insert (OD ~4.5)
 M4_CLR, M4_HEAD, M4_INSERT = 4.5, 8.0, 5.6
 
 
@@ -37,48 +39,94 @@ def _rbox(x0, x1, y0, y1, z0, z1, r):
 
 
 # ----------------------------------------------------------------------------- generic pieces
+def _cone_y(r0: float, r1: float, y0: float, y1: float, x: float, z: float) -> cq.Workplane:
+    """Cone along y, radius r0 at y0 to r1 at y1 (y1 > y0)."""
+    return cq.Workplane(obj=cq.Solid.makeCone(r0, r1, y1 - y0, pnt=cq.Vector(x, y0, z), dir=cq.Vector(0, 1, 0)))
+
+
+PK0, PK1 = SV.FAR + CLR, SV.NEAR + CLR        # servo pocket from the joint axis: toward the far end, toward the near end
+PKW = SV.W / 2 + CLR
+BULK = 5.6                                    # solid across the link behind the pocket: the inner lid screws stand in it
+LID_X = (-PK0 - 2.4, PK1 + 2.0)               # lid screws, from the joint axis
+WIRE_Y = -(D.LINK_IW - 1.6)                   # inner face of the wall over the plugs' wires (-22.4)
+
+
+def servo_pocket() -> cq.Workplane:
+    """Room for the servo in a link's distal end (joint axis = y through the origin, case toward -x), open toward
+    -z: the servo goes in from there with its horn off and both cables plugged in."""
+    y = lambda depth: D.HORN_Y - depth                                                # noqa: E731
+    top, lo = PKW, -D.LINK_HH - 6
+    p = box(-PK0, PK1, y(SV.REAR_TABS) - CLR, y(SV.TABS) + 0.15, lo, top)
+    p = p.union(box(-SV.PLATE_A[1] - 1.0, 0, y(SV.TABS) - 1, y(SV.PLATE) + CLR, lo, SV.PLATE_HB + 0.4))     # label plate
+    p = p.union(box(-SV.REAR_PLATE_A[1] - 1.0, -SV.REAR_PLATE_A[0] + 1.0, y(SV.REAR_PLATE) - CLR, y(SV.REAR_TABS) + 1,
+                    lo, SV.REAR_PLATE_HB + 0.5))
+    p = p.union(box(-3.3, 3.3, y(SV.POST) - 0.3, 0, lo, 0)).union(cyl_y(3.3, y(SV.POST) - 0.3, 0))           # rear post
+    p = p.union(cyl_y(D.HORN_D / 2 + 1.0, 0, D.LINK_HW + 1))                                             # horn opening
+    p = p.union(box(-3.4, 3.4, y(SV.TABS) - 1, D.LINK_HW + 1, lo, 0))                     # the bare spline passes here
+    # the plugs, and behind them the wires turning toward the arm's base
+    return p.union(box(-SV.PLUG_A[1] - 0.6, -SV.PLUG_A[0] + 0.6, WIRE_Y, y(SV.REAR_TABS) + 1, lo, SV.PLUG_HB + 0.5))
+
+
 def servo_end(L: float, x_start: float) -> Tuple[cq.Workplane, cq.Workplane, cq.Workplane]:
     """Distal servo end of a link (x from x_start to the round end around (L, 0, 0)).
 
     Returns (shell, lid cutter, servo pocket) so callers can add their own proximal part first."""
-    hw, hh = D.LINK_HW, D.LINK_HH
-    outer = _rbox(x_start, L, -hw, hw, -hh, hh, 6.0).union(cyl_y(D.ROUND_R, -hw, hw, x=L))
-    cx = L - D.SHAFT_OFF                           # servo case centre
-    pocket = box(cx - D.SL / 2 - CLR, cx + D.SL / 2 + CLR, -D.SH / 2 - CLR, D.SH / 2 + CLR,
-                 -D.SW / 2 - CLR, D.SW / 2 + CLR)
-    # horn opening (+y wall) and the idler insert (-y wall)
-    pocket = pocket.union(cyl_y(D.HORN_D / 2 + 1.0, 0, hw + 1, x=L))
-    pocket = pocket.union(cyl_y(M4_INSERT / 2, -hw - 1, 0, x=L))
-    # the output spline stands 2 mm proud of the case: a slot down from the horn opening lets it pass when the
-    # servo is pushed up into the pocket from the lid side
-    pocket = pocket.union(box(L - 4.0, L + 4.0, D.SH / 2 - 0.5, hw + 1, -D.SW / 2 - CLR - 0.5, 0))
-    lid_cut = box(cx - D.SL / 2 - CLR, cx + D.SL / 2 + CLR + 8.0, -hw - 1, hw + 1, -hh - 5, -D.SW / 2 - CLR)
+    hw, iw, hh = D.LINK_HW, D.LINK_IW, D.LINK_HH
+    outer = _rbox(x_start, L, -iw, hw, -hh, hh, 6.0).union(cyl_y(D.ROUND_R, -iw, hw, x=L))
+    # the next link's boss slides over the end on its way to the horn: 0.7 mm deep track
+    outer = outer.cut(box(L, L + 30, hw - 0.7, hw + 1, -D.BOSS_R - 0.4, D.BOSS_R + 0.4))
+    # bearing side: M3 heat-set insert for the shoulder screw, whose shoulder ends on it
+    outer = outer.cut(cyl_y(M3_INSERT / 2, -iw - 1, -iw + 5.8, x=L)).cut(cyl_y(2.5, -iw - 1, -iw + 0.4, x=L))
+    pocket = servo_pocket().translate((L, 0, 0))
+    lid_cut = box(L - PK0 - BULK, L + PK1 + 9.0, -iw - 1, hw + 1, -hh - 5, -PKW)
     return outer, lid_cut, pocket
+
+
+def lid_holes(body: cq.Workplane, lid: cq.Workplane, L: float) -> Tuple[cq.Workplane, cq.Workplane]:
+    """4 x M2 x 8 up into the link (tap holes in the body, clearance + head seat 1.6 mm deep in the lid)."""
+    zt = -PKW
+    for x, ys in ((L + LID_X[0], (-14.5, 17.0)), (L + LID_X[1], (-17.0, 17.0))):
+        for y in ys:
+            body = body.cut(cyl_z(M2_TAP / 2, zt - 0.1, zt + 7.5, x=x, y=y))
+            lid = lid.cut(cyl_z(M2_CLR / 2, -D.LINK_HH - 6, zt + 0.1, x=x, y=y))
+            lid = lid.cut(cyl_z(M2_HEAD / 2, -D.LINK_HH - 6, zt - 1.6, x=x, y=y))
+    return body, lid
+
+
+def case_screws(body: cq.Workplane, L: float) -> cq.Workplane:
+    """2 x M2 x 6 self-tapping through the horn-side wall into the case's own front holes (upper pair)."""
+    for a, b in SV.FRONT_HOLES:
+        body = body.cut(cyl_y(M2_CLR / 2, 0, D.LINK_HW + 1, x=L - a, z=b))
+        body = body.cut(cyl_y(M2_HEAD / 2, D.LINK_HW - 1.4, D.LINK_HW + 1, x=L - a, z=b))
+    return body
+
+
+def horn_boss_y(y0: float) -> cq.Workplane:
+    """The boss under a cheek: from the horn's face to the cheek's inner face y0."""
+    return cyl_y(D.BOSS_R, y0 - D.BOSS, y0 + 0.01)
 
 
 def fork(x_bridge: float) -> cq.Workplane:
     """Proximal fork around the parent's joint axis at the origin: two cheeks + a bridge into the beam."""
     ci, co, r, hh = D.CHEEK_IN, D.CHEEK_OUT, D.CHEEK_R, D.LINK_HH
-    parts = []
-    for s in (1, -1):
-        y0, y1 = sorted((s * ci, s * co))
-        cheek = cyl_y(r, y0, y1).union(box(0, x_bridge + 8, y0, y1, -hh, hh))
-        parts.append(cheek)
-    parts.append(_rbox(x_bridge, x_bridge + 8, -co, co, -hh, hh, 4.0))
+    parts = [horn_boss_y(ci)]
+    for y0, y1 in ((ci, co), (-D.IDLER_OUT, -D.IDLER_IN)):
+        parts.append(cyl_y(r, y0, y1).union(box(0, x_bridge + 8, y0, y1, -hh, hh)))
+    parts.append(_rbox(x_bridge, x_bridge + 8, -D.IDLER_OUT, co, -hh, hh, 4.0))
     f = union_all(parts)
-    # horn side (+y): 4 x M2 on the horn PCD + the horn's centre screw access, and the cap recess
+    # horn side (+y): 4 x M3 x 8 countersunk on the horn PCD (5 mm of plastic + the 2.5 mm horn), and room for the
+    # horn's centre screw
     for k in range(4):
         a = math.radians(45 + 90 * k)
         x, z = D.HORN_PCD / 2 * math.cos(a), D.HORN_PCD / 2 * math.sin(a)
-        f = f.cut(cyl_y(M2_CLR / 2, ci - 1, co + 1, x=x, z=z)).cut(cyl_y(M2_HEAD / 2, co - 1.4, co + 1, x=x, z=z))
-    f = f.cut(cyl_y(3.2, ci - 1, co + 1))
-    # idler side (-y): F684 bearing pocket on the inner face, M4 shoulder screw head on the outer face
+        f = f.cut(cyl_y(M3_CLR / 2, ci - 2, co + 1, x=x, z=z)).cut(_cone_y(M3_CLR / 2, M3_HEAD / 2, co - 1.5, co + 0.01, x, z))
+    f = f.cut(cyl_y(3.2, ci - 2, co + 1))
+    # bearing side (-y): F684 pocket from the inner face (its flange keeps it in), open outside for the screw's head
     bore, od, w, fod, ft = D.BRG
-    f = f.cut(cyl_y(od / 2 + 0.05, -ci - w, -ci + 0.1)).cut(cyl_y(fod / 2 + 0.1, -ci - ft, -ci + 0.1))
-    f = f.cut(cyl_y(M4_CLR / 2 + 0.5, -co - 1, -ci)).cut(cyl_y(M4_HEAD / 2, -co - 1, -co + 2.0))
+    ci, co = D.IDLER_IN, D.IDLER_OUT
+    f = f.cut(cyl_y(od / 2 + 0.05, -co - 1, -ci + 0.1)).cut(cyl_y(fod / 2 + 0.1, -ci - ft, -ci + 0.1))
     # cap recesses on both outer faces (press-fit ring of the cap)
-    for s in (1, -1):
-        y0, y1 = sorted((s * (co - 1.2), s * (co + 1)))
+    for y0, y1 in ((D.CHEEK_OUT - 1.2, D.CHEEK_OUT + 1), (-co - 1, -co + 1.2)):
         f = f.cut(cyl_y(15.2, y0, y1).cut(cyl_y(12.8, y0 - 1, y1 + 1)))
     return f
 
@@ -90,56 +138,66 @@ def link(L: float, name: str, xb: float = D.ROUND_R + D.FORK_CLEAR) -> Dict[str,
     upper arm (narrower than the gap between the cheeks) nests between them when the elbow folds deep."""
     outer, lid_cut, pocket = servo_end(L, xb)
     body = outer.union(fork(xb))
-    # cable cavity from the bridge to the pocket, exits under the bridge (bus cable to the previous servo)
-    cav = _rbox(xb + 6, L - D.SHAFT_OFF - D.SL / 2, -D.LINK_HW + D.WALL, D.LINK_HW - D.WALL,
-                -D.LINK_HH + D.WALL, D.LINK_HH - D.WALL, 3.0)
-    body = body.cut(cav).cut(pocket).cut(cyl_z(4.5, -D.LINK_HH - 1, 0, x=xb + 14))
-    lid = body.intersect(lid_cut)
-    body = body.cut(lid_cut)
-    # lid screws: 4 x M2 up into the side walls (tap holes in the body, clearance + head in the lid)
-    cx = L - D.SHAFT_OFF
-    zt = -D.SW / 2 - CLR
-    for x in (cx - D.SL / 2 + 5, cx + D.SL / 2 + 3):
-        for y in (-(D.LINK_HW - 2.5), D.LINK_HW - 2.5):
-            body = body.cut(cyl_z(M2_TAP / 2, zt - 0.1, zt + 9, x=x, y=y))
-            lid = lid.cut(cyl_z(M2_CLR / 2, -D.LINK_HH - 6, zt + 0.1, x=x, y=y))
-            lid = lid.cut(cyl_z(M2_HEAD / 2, -D.LINK_HH - 6, -D.LINK_HH + 1.6, x=x, y=y))
-    # servo case screws: 2 x M2 through the horn-side wall into the case far end
-    for z in (-D.SW / 2 + 4, D.SW / 2 - 4):
-        body = body.cut(cyl_y(M2_CLR / 2, D.SH / 2, D.LINK_HW + 1, x=cx - D.SL / 2 + 4, z=z))
+    x_bulk = L - PK0 - BULK
+    long = x_bulk - xb > 14.0                      # room for a cavity between the bridge and the servo
+    if long:
+        body = body.cut(_rbox(xb + 6, x_bulk, WIRE_Y, D.LINK_HW - D.WALL, -D.LINK_HH + D.WALL, D.LINK_HH - D.WALL, 3.0))
+        body = body.cut(cyl_z(4.5, -D.LINK_HH - 1, 0, x=xb + 14))        # both bus cables out under the bridge
+    # wires from the plugs along the -y wall into the cavity (upper arm) or the U-channel (forearm)
+    body = body.cut(box(x_bulk - 1 if long else xb - 9, L - SV.PLUG_A[0], WIRE_Y, WIRE_Y + 4.4, -SV.PLUG_HB, SV.PLUG_HB))
+    body = body.cut(pocket)
+    lid = outer.union(fork(xb)).intersect(lid_cut)
+    if long:
+        lid = lid.cut(cyl_z(4.5, -D.LINK_HH - 1, 0, x=xb + 14))
+    lid = lid.cut(box(-1, xb - 0.01, -60, 60, -60, 60))
+    body = case_screws(body.cut(lid_cut.cut(box(-1, xb, -60, 60, -60, 60))), L)
+    body, lid = lid_holes(body, lid, L)
     return {name: body, name + "_lid": lid}
 
 
 def joint_cap() -> cq.Workplane:
-    """Dark round joint cap (modelled lying flat, ring down): 44 x 3 mm disc + press-fit ring into the cheek."""
+    """Dark round joint cap (modelled lying flat, ring down): 44 x 4 mm disc + press-fit ring into the cheek; the
+    pocket in the middle clears the shoulder screw's head (7 x 3 mm) on the bearing side."""
     disc = cyl_z(D.CAP_D / 2, 0, D.CAP_T).edges(">Z").fillet(1.2)
     ring = cyl_z(15.0, -1.1, 0).cut(cyl_z(13.0, -2, 1))
-    return disc.union(ring)
+    return disc.union(ring).cut(cyl_z(4.2, -2, 3.2))
 
 
 # ----------------------------------------------------------------------------- base
 def base_foot() -> cq.Workplane:
-    """Round pedestal with the J1 servo standing in it (shaft up on the arm axis), open underneath, 4 x M4
-    into the base plate.  Plate top = z 0."""
-    top = A.foot_top - 2.0                       # 2 mm under the turntable
-    ped = cyl_z(38.0, 0, top).edges(">Z").fillet(6.0)
+    """Pedestal with the J1 servo standing in it (shaft up on the arm axis), open underneath, 4 x M4 into the base
+    plate.  The servo goes in from below, plugs first in its rear sockets; 4 x M2 x 6 self-tapping from the top hold
+    it, and the printed pad under it (base_pad) takes the arm's weight.  Plate top = z 0."""
+    top = A.foot_top - 0.6                       # 0.6 mm under the turntable
+    ped = cyl_z(38.0, 0, top).union(box(-SV.FAR - 5.0, 0, -18.0, 18.0, 0, top).edges("|Z and <X").fillet(6.0))
+    ped = ped.edges(">Z").fillet(4.0)
     flange = cyl_z(46.0, 0, 5.0).edges(">Z").fillet(2.0)
     f = ped.union(flange)
-    z_case_top = A.foot_top + D.J1_HORN_IN - D.HORN_FACE      # horn face 1 mm into the turntable recess
-    cx = -D.SHAFT_OFF
-    f = f.cut(box(cx - D.SL / 2 - CLR, cx + D.SL / 2 + CLR, -D.SW / 2 - CLR, D.SW / 2 + CLR, -1, z_case_top))
-    f = f.cut(cyl_z(D.HORN_D / 2 + 1.5, z_case_top - 1, top + 1))
-    f = f.cut(cyl_z(31.0, -1, z_case_top - 10).cut(box(cx - D.SL / 2 - 6, cx + D.SL / 2 + 6, -D.SW / 2 - 6, D.SW / 2 + 6, -2, 60)))
-    for x in (cx - D.SL / 2 + 4, cx + D.SL / 2 - 4):
-        for y in (-D.SW / 2 + 4, D.SW / 2 - 4):
-            if math.hypot(x, y) > D.HORN_D / 2 + 3:
-                f = f.cut(cyl_z(M2_CLR / 2, z_case_top - 1, top + 1, x=x, y=y)).cut(cyl_z(M2_HEAD / 2, top - 1.6, top + 1, x=x, y=y))
+    h = A.foot_top - D.BOSS                                    # horn face
+    zt = h - SV.TABS + 0.1
+    f = f.cut(cyl_z(31.0, -1, h - 15).cut(box(-PK0 - 4, PK1 + 4, -PKW - 4, PKW + 4, -2, 60)))
+    f = f.cut(box(-PK0, PK1, -PKW, PKW, -1, zt))
+    f = f.cut(box(-SV.PLATE_A[1] - 0.5, 0, -SV.PLATE_HB - 0.4, SV.PLATE_HB + 0.4, zt - 1, h - SV.PLATE + CLR))
+    f = f.cut(cyl_z(D.HORN_D / 2 + 1.0, zt - 1, top + 1))
+    for a, b in SV.FRONT_HOLES:
+        for y in (-b, b):
+            f = f.cut(cyl_z(M2_CLR / 2, zt - 1, top + 1, x=-a, y=y)).cut(cyl_z(M2_HEAD / 2, top - 1.4, top + 1, x=-a, y=y))
     for k in range(4):
         a = math.radians(45 + 90 * k)
         x, y = 41.0 * math.cos(a), 41.0 * math.sin(a)
-        f = f.cut(cyl_z(M4_CLR / 2, -1, 6, x=x, y=y)).cut(cyl_z(M4_HEAD / 2, 3.0, 40, x=x, y=y))
-    f = f.cut(box(-46, -30, -5, 5, -1, 4.0))     # bus cable exit
-    return f
+        f = f.cut(cyl_z(M4_CLR / 2, -1, 6, x=x, y=y)).cut(cyl_z(M4_HEAD / 2, 3.0, 60, x=x, y=y))
+    return f.cut(box(-47, -30, -7, 7, -1, 6.0))  # bus cables out
+
+
+PAD_X = (-34.8, -19.0)
+
+
+def base_pad() -> cq.Workplane:
+    """Stands on the plate (or the riser) under the J1 servo's rear plateau and presses the case up into the foot;
+    the bus cables run through underneath."""
+    t = A.foot_top - D.BOSS - SV.REAR_PLATE + 0.1              # 8.7: 0.1 mm more than the room there is
+    b = box(PAD_X[0], PAD_X[1], -11.5, 11.5, 0, t).edges("|Z").fillet(1.5)
+    return b.cut(box(-40, 0, -7, 7, -1, 5.0))
 
 
 def shoulder() -> Dict[str, cq.Workplane]:
@@ -151,76 +209,66 @@ def shoulder() -> Dict[str, cq.Workplane]:
     L = A.H2 - zt
     outer, lid_cut, pocket = servo_end(L, 0.0)
     T = tr(0, 0, zt) @ roty(-math.pi / 2)        # link x' -> world +z, link z' -> world -x
-    tower = place(outer, T)
-    body = disc.union(tower)
-    body = body.cut(place(pocket, T))
-    lid = body.intersect(place(lid_cut, T))
-    body = body.cut(place(lid_cut, T))
-    # J1 horn screws: 4 x M2 from inside the pocket floor down into the horn (fit before the J2 servo)
-    floor = zt + L - D.SHAFT_OFF - D.SL / 2 - CLR
+    lid_cut = lid_cut.cut(box(-60, 0.2, -60, 60, -60, 60))
+    # wires from the plugs down the -y wall and out at the back through a window in the lid
+    wires = box(L - PK0 - 0.1, L - SV.PLUG_A[0], WIRE_Y, WIRE_Y + 4.4, -40.0, SV.PLUG_HB) \
+        .cut(box(L - 20.0, L + 40, -60, 60, -60, -PKW))
+    body, lid = case_screws(outer.cut(wires).cut(pocket).cut(lid_cut), L), outer.cut(wires).intersect(lid_cut)
+    body, lid = lid_holes(body, lid, L)
+    body = place(body, T).union(disc).union(cyl_z(D.BOSS_R, z0 - D.BOSS, z0 + 0.01))
+    # J1 horn screws: 4 x M3 x 8 from inside the pocket floor down into the horn (fit before the J2 servo)
+    floor = zt + L - PK0
     for k in range(4):
         a = math.radians(45 + 90 * k)
         x, y = D.HORN_PCD / 2 * math.cos(a), D.HORN_PCD / 2 * math.sin(a)
-        # head seat 4.2 mm above the horn face (horn recessed 1 mm): an M2 x 8 then takes 3 mm of the horn and
-        # ends 0.8 mm past the back of the 3 mm horn, 1.2 mm short of the servo case, as on the wrist hub
-        body = body.cut(cyl_z(M2_CLR / 2, z0 - 1, floor + 1, x=x, y=y)).cut(cyl_z(M2_HEAD / 2, z0 + D.J1_HORN_IN + 4.2, floor + 1, x=x, y=y))
-    body = body.cut(cyl_z(3.2, z0 - 1, floor + 1))
-    body = body.cut(cyl_z(D.HORN_D / 2 + 0.6, z0 - 1, z0 + D.J1_HORN_IN))  # horn locating recess (the horn fills it)
-    # lid screws (lid at the back of the tower)
-    for zz in (floor + 5, zt + L + 3):
-        for y in (-(D.LINK_HW - 2.5), D.LINK_HW - 2.5):
-            xs = -(D.SW / 2 + CLR)
-            body = body.cut(cyl_x(M2_TAP / 2, xs, xs + 9, y=y, z=zz))
-            lid = lid.cut(cyl_x(M2_CLR / 2, -D.LINK_HH - 6, xs + 0.1, y=y, z=zz))
-            lid = lid.cut(cyl_x(M2_HEAD / 2, -D.LINK_HH - 6, -D.LINK_HH + 1.6, y=y, z=zz))
-    body = body.cut(cyl_x(4.0, -D.LINK_HH - 1, 0, z=zt + 6))               # bus cable from J2 down to J1
-    return {"desk_shoulder": body, "desk_shoulder_lid": lid}
+        # 5.5 mm under the head + the 2.5 mm horn = 8
+        body = body.cut(cyl_z(M3_CLR / 2, z0 - 2, floor + 1, x=x, y=y)).cut(cyl_z(M3_HEAD / 2, z0 - D.BOSS + 5.5, floor + 1, x=x, y=y))
+    body = body.cut(cyl_z(3.2, z0 - 2, floor + 1))
+    return {"desk_shoulder": body, "desk_shoulder_lid": place(lid, T)}
 
 
 def wrist() -> Dict[str, cq.Workplane]:
-    """Wrist link: fork on J4, holds the J5 roll servo (shaft along x, horn face at x = L4)."""
+    """Wrist link: fork on J4, holds the J5 roll servo (shaft along x, horn face BOSS short of x = L4)."""
     xb = D.ROUND_R + D.FORK_CLEAR
-    face = A.L4 - D.HORN_FACE                     # servo case front face
-    x0 = face - D.SH
-    zc = -D.SHAFT_OFF                             # case centre below the roll axis
-    hw = D.SW / 2 + D.WALL + 4.8                  # 19.55: room for the bus cable beside the case
-    z_lo, z_hi = zc - D.SL / 2 - CLR - D.WALL, zc + D.SL / 2 + CLR + D.WALL
-    housing = _rbox(xb, face + D.WALL, -hw, hw, z_lo, z_hi, 6.0)
+    h = A.L4 - D.BOSS                             # horn face
+    front = A.L4 - 0.5                            # housing front, 0.5 mm behind what turns on the horn
+    hw = PKW + 7.0                                # 19.6
+    z_lo, z_hi = -PK0 - D.WALL, PK1 + D.WALL
+    housing = _rbox(xb, front, -hw, hw, z_lo, z_hi, 6.0)
     body = housing.union(fork(xb))
-    pocket = box(x0 - CLR, face + CLR, -D.SW / 2 - CLR, D.SW / 2 + CLR, zc - D.SL / 2 - CLR, zc + D.SL / 2 + CLR)
-    pocket = pocket.union(cyl_x(D.HORN_D / 2 + 1.0, face - 1, face + D.WALL + 1))
-    body = body.cut(pocket)
-    body = body.cut(cyl_z(4.0, z_lo - 1, zc, x=xb + 12, y=hw - 8))         # bus cable to the J4 servo
-    lid_cut = box(x0 - CLR - 6, face + CLR + 0.1, -hw - 1, hw + 1, z_lo - 5, zc - D.SL / 2 - CLR)
-    lid = body.intersect(lid_cut)
+    lo = z_lo - 5
+    x = lambda depth: h - depth                                                       # noqa: E731
+    pk = box(x(SV.REAR_TABS) - CLR, x(SV.TABS) + 0.15, -PKW, PKW, lo, PK1)
+    pk = pk.union(box(x(SV.TABS) - 1, x(SV.PLATE) + CLR, -SV.PLATE_HB - 0.4, SV.PLATE_HB + 0.4, lo, 0))
+    pk = pk.union(box(x(SV.REAR_PLATE) - CLR, x(SV.REAR_TABS) + 1, -SV.REAR_PLATE_HB - 0.4, SV.REAR_PLATE_HB + 0.4, lo, -SV.REAR_PLATE_A[0] + 1))
+    pk = pk.union(box(x(SV.POST) - 0.3, 40, -3.3, 3.3, lo, 0)).union(cyl_x(3.3, x(SV.POST) - 0.3, 40))
+    pk = pk.union(cyl_x(D.HORN_D / 2 + 1.0, x(SV.TABS) - 1, front + 1)).union(box(x(SV.TABS) - 1, front + 1, -3.4, 3.4, lo, 0))
+    # plugs and wires: a shaft behind the case down to the lid; the cables leave through a window in it
+    pk = pk.union(box(xb - 0.6, x(SV.REAR_TABS) + 1, -SV.PLUG_HB - 0.6, SV.PLUG_HB + 0.6, lo, -SV.PLUG_A[0] + 0.6))
+    whole = body
+    body = body.cut(pk)
+    lid_cut = box(xb - 0.7, front + 1, -hw - 1, hw + 1, z_lo - 5, -PK0)
+    lid = whole.intersect(lid_cut).cut(box(xb - 1, x(SV.REAR_PLATE) + 1.0, -7.0, 7.0, lo, 0))
     body = body.cut(lid_cut)
-    zt = zc - D.SL / 2 - CLR
-    for x in (x0 + 2, face - 2):
-        for y in (-(hw - 2.6), hw - 2.6):
-            body = body.cut(cyl_z(M2_TAP / 2, zt - 0.1, zt + 9, x=x, y=y))
-            lid = lid.cut(cyl_z(M2_CLR / 2, z_lo - 6, zt + 0.1, x=x, y=y))
-            lid = lid.cut(cyl_z(M2_HEAD / 2, z_lo - 6, z_lo + 1.0, x=x, y=y))   # 1.4 mm left under the head
-    for y in (-D.SW / 2 + 4, D.SW / 2 - 4):                             # case screws through the front wall
-        body = body.cut(cyl_x(M2_CLR / 2, face - 1, face + D.WALL + 1, y=y, z=zc - D.SL / 2 + 4))
+    zt = -PK0
+    for sx in (x(SV.REAR_LOW) + 1.5, x(SV.FRONT_LOW) - 2.5):
+        for y in (-(hw - 3.4), hw - 3.4):
+            body = body.cut(cyl_z(M2_TAP / 2, zt - 0.1, zt + 7.5, x=sx, y=y))
+            lid = lid.cut(cyl_z(M2_CLR / 2, z_lo - 6, zt + 0.1, x=sx, y=y))
+            lid = lid.cut(cyl_z(M2_HEAD / 2, z_lo - 6, z_lo + 0.8, x=sx, y=y))   # 1.6 mm left under the head
+    for a, b in SV.FRONT_HOLES:                                              # M2 x 6 self-tapping into the case's front
+        for y in (-b, b):
+            body = body.cut(cyl_x(M2_CLR / 2, x(SV.TABS) - 1, front + 1, y=y, z=-a))
+            body = body.cut(cyl_x(M2_HEAD / 2, front - 1.4, front + 1, y=y, z=-a))
     return {"desk_wrist": body, "desk_wrist_lid": lid}
-
-
-def _hub(t: float) -> cq.Workplane:
-    """Disc screwed on the J5 horn (flange frame: x = roll axis, origin on the horn face)."""
-    h = cyl_x(16.0, 0, t)
-    for k in range(4):
-        a = math.radians(45 + 90 * k)
-        y, z = D.HORN_PCD / 2 * math.cos(a), D.HORN_PCD / 2 * math.sin(a)
-        h = h.cut(cyl_x(M2_CLR / 2, -1, t + 1, y=y, z=z))
-    return h
 
 
 def _hub_holes(wp: cq.Workplane, t: float, deep: float) -> cq.Workplane:
     for k in range(4):
         a = math.radians(45 + 90 * k)
         y, z = D.HORN_PCD / 2 * math.cos(a), D.HORN_PCD / 2 * math.sin(a)
-        wp = wp.cut(cyl_x(M2_CLR / 2, -1, deep, y=y, z=z)).cut(cyl_x(M2_HEAD / 2, t, deep, y=y, z=z))
-    return wp.cut(cyl_x(3.2, -1, deep))
+        wp = wp.cut(cyl_x(M3_CLR / 2, -2, deep, y=y, z=z)).cut(cyl_x(M3_HEAD / 2, t, deep, y=y, z=z))
+    return wp.cut(cyl_x(3.2, -2, deep))
 
 
 # ----------------------------------------------------------------------------- holder: phone clamp
@@ -228,7 +276,7 @@ def clamp_rail() -> cq.Workplane:
     C = D.CLAMP
     x0, x1 = C.rail_x
     rail = _rbox(x0 - 0.01, x1, -C.rail_hw, C.rail_hw, -C.rail_hh, C.rail_hh, 4.0)
-    body = rail.union(cyl_x(16.0, 0, x0 + 0.5))
+    body = rail.union(cyl_x(16.0, 0, x0 + 0.5)).union(cyl_x(D.BOSS_R, -D.BOSS, 0.01))      # boss on the horn
     Hb = P.PHONE.body[1] / 2 + P.BUMPER_WALL          # 75: bumper bottom edge below the roll axis
     # central foot bar down the phone back, then the two feet hooking the bumper's bottom edge
     body = body.union(_rbox(x0, x1, -C.foot_y[1], C.foot_y[1], C.foot_bar_z, -C.rail_hh + 1, 3.0))
@@ -245,7 +293,7 @@ def clamp_rail() -> cq.Workplane:
         s = 1 if z > 0 else -1
         body = body.union(cyl_z(1.6, min(z, z + s * 4), max(z, z + s * 4), x=(x0 + x1) / 2, y=0))
     body = body.cut(box(x1 - C.pad_t - 0.6, x1 + 1, -C.rail_hw + 3, C.rail_hw - 3, -C.rail_hh + 3, C.rail_hh - 3))  # pad seat
-    return _hub_holes(body, 2.0, x0 + 3)
+    return _hub_holes(body, 2.5, x1 + 1)          # 4 x M3 x 6: 3.5 mm under the head, driven from the front
 
 
 def clamp_jaw() -> cq.Workplane:
@@ -397,6 +445,7 @@ def base_plate() -> cq.Workplane:
 def parts() -> Dict[str, cq.Workplane]:
     out: Dict[str, cq.Workplane] = {}
     out["desk_base_foot"] = base_foot()
+    out["desk_base_pad"] = base_pad()
     out.update(shoulder())
     out.update(link(A.L2, "desk_upper_arm"))
     out.update(link(A.L3, "desk_forearm", xb=D.U_LEN))

@@ -60,7 +60,7 @@ _TOK = [("forearm_cover_front", "前臂外壳（前）"), ("forearm_cover_rear",
         ("charger_sleeve", "磁吸线头套"), ("capstan", "肌腱绞盘"), ("pushrod_horn", "推杆舵盘"),
         ("sheath_stop_bar", "护套挡条"), ("abd_servo_strap", "外展舵机压条"),
         # desk edition (phonehand/desk)
-        ("desk_base_foot", "底座脚（J1 舵机座）"), ("desk_shoulder_lid", "肩塔后盖"), ("desk_shoulder", "肩塔转台（J2 舵机座）"),
+        ("desk_base_foot", "底座脚（J1 舵机座）"), ("desk_base_pad", "J1 舵机垫块"), ("desk_shoulder_lid", "肩塔后盖"), ("desk_shoulder", "肩塔转台（J2 舵机座）"),
         ("desk_upper_arm_lid", "大臂底盖"), ("desk_upper_arm", "大臂（J3 舵机座）"), ("desk_forearm_lid", "小臂底盖"),
         ("desk_forearm", "小臂（J4 舵机座）"), ("desk_wrist_lid", "手腕底盖"), ("desk_wrist", "手腕（J5 舵机座）"),
         ("desk_joint_cap", "关节圆盖（深色）"), ("desk_clamp_rail", "手机夹主体"), ("desk_clamp_jaw", "手机夹爪"),

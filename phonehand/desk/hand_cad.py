@@ -20,6 +20,7 @@ from ..cad.lib import BIG, box, cyl_x, cyl_y, cyl_z, place, rod, rrect_loft, uni
 from ..model import params as P
 from ..model.kinematics import ry, rz, tr
 from . import hand as HD
+from . import params as D
 
 WALL = 2.4
 SPLIT_Z = -0.8                 # dorsal cover / palmar tray (through the middle of both servos)
@@ -271,17 +272,17 @@ def _hub_axis_x() -> float:
 
 
 def wrist_hub() -> cq.Workplane:
-    """The disc between the J5 horn and the palm (palm frame): 4 counterbored M2 x 8 into the horn's threaded
-    holes (4.2 mm under the head: the tip ends 0.8 mm past the back of the 3 mm horn, 1.2 mm short of the servo case), a centre hole clearing the horn
-    screw, and 3 radial M2 x 3 heat-set insert holes in the rim."""
+    """The disc between the J5 horn and the palm (palm frame), with the boss that stands on the horn: 4 counterbored
+    M3 x 6 into the horn's threads (3.5 mm under the head + the 2.5 mm horn), a centre hole clearing the horn screw,
+    and 3 radial M2 x 3 heat-set insert holes in the rim."""
     x0 = -HD.PALM_X
-    d = cyl_x(HUB_R, x0, x0 + HUB_T)
+    d = cyl_x(HUB_R, x0, x0 + HUB_T).union(cyl_x(D.BOSS_R, x0 - D.BOSS, x0 + 0.01))
     for k in range(4):
         a = math.radians(45 + 90 * k)
         y, z = 7.0 * math.cos(a), 7.0 * math.sin(a)
-        d = d.cut(cyl_x(M2_CLR / 2, x0 - 1, x0 + HUB_T + 1, y=y, z=z))
-        d = d.cut(cyl_x(M2_HEAD / 2, x0 + HUB_T - 1.8, x0 + HUB_T + 1, y=y, z=z))
-    d = d.cut(cyl_x(3.2, x0 - 1, x0 + HUB_T + 1))
+        d = d.cut(cyl_x(1.7, x0 - 2, x0 + HUB_T + 1, y=y, z=z))
+        d = d.cut(cyl_x(3.1, x0 + 2.5, x0 + HUB_T + 1, y=y, z=z))
+    d = d.cut(cyl_x(3.2, x0 - 2, x0 + HUB_T + 1))
     for a in HUB_SCREW_ANGLES:
         d = d.cut(_radial(1.6, HUB_R - 4.0, HUB_R + 1.0, a))
     return d

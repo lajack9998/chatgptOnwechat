@@ -1,0 +1,39 @@
+{
+ "tolerance_mm3": 0.3,
+ "bad": [],
+ "horn_seat_mm2": {
+  "J3 desk_forearm": 227.0,
+  "J4 desk_wrist": 227.0,
+  "J2 desk_upper_arm": 227.0,
+  "J5 desk_clamp_rail": 227.0,
+  "J5 desk_wrist_hub": 227.0,
+  "J1 desk_shoulder": 227.0
+ },
+ "screws": {
+  "cheek M3x8 countersunk": {
+   "in_horn_mm": 2.5,
+   "past_horn_mm": 0.5,
+   "ok": true
+  },
+  "J1 turntable M3x8": {
+   "in_horn_mm": 2.5,
+   "past_horn_mm": 0.0,
+   "ok": true
+  },
+  "clamp rail M3x6": {
+   "in_horn_mm": 2.5,
+   "past_horn_mm": 0.0,
+   "ok": true
+  },
+  "wrist hub M3x6": {
+   "in_horn_mm": 2.5,
+   "past_horn_mm": 0.0,
+   "ok": true
+  },
+  "case M2x6 self-tapping": {
+   "in_case_mm": 4.1,
+   "ok": true
+  }
+ },
+ "ok": true
+}

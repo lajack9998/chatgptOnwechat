@@ -108,12 +108,23 @@ def ik(p_tool: Sequence[float], d_tool: Sequence[float], tool_off: Sequence[floa
         w = p - _flange_R(dd, q5, q1) @ off - dd * arm.L4
         return dd, q5, w
 
-    def g(q1):                                       # wrist sideways of the arm plane (mm)
-        r = wrist(q1)
-        if r is None:
+    px, py = float(p[0]), float(p[1])
+    dx, dy, dz_ = (float(v) for v in d)
+    oy, oz = float(off[1]), float(off[2])
+    hint = None if up is None else tuple(float(v) for v in up)
+
+    def g(q1):                                       # wrist sideways of the arm plane (mm), in plain numbers: it
+        c, s = math.cos(q1), math.sin(q1)            # runs thousands of times.  Only the tool offset's y component
+        a = dx * c + dy * s                          # (after the roll) stands out of the arm plane
+        n = math.hypot(a, dz_)
+        if n < 1e-9:
             return float("nan")
-        w = r[2]
-        return float(-math.sin(q1) * w[0] + math.cos(q1) * w[1])
+        q5 = 0.0
+        if hint is not None:
+            x, y, z = a * c / n, a * s / n, dz_ / n
+            ux, uy, uz = hint
+            q5 = math.atan2(-(uy * c - ux * s), ux * -z * c + uy * -z * s + uz * (x * c + y * s))
+        return -px * s + py * c - (oy * math.cos(q5) - oz * math.sin(q5))
 
     roots = []
     N = 90
@@ -199,7 +210,7 @@ def gravity_torques(q, payload_g: float, payload_com: Sequence[float], which: st
         (M["forearm"] + M["lids"] + M["caps"], (F[2] @ np.array([arm.L3 * 0.5, 0, 0, 1]))[:3]),
         (M["servo"], (F[2] @ np.array([arm.L3 - D.SHAFT_OFF, 0, 0, 1]))[:3]),            # J4 servo
         (M["wrist"] + M["lids"] + M["caps"], (F[3] @ np.array([arm.L4 * 0.55, 0, -8, 1]))[:3]),
-        (M["servo"], (F[3] @ np.array([arm.L4 - 22.5, 0, -D.SHAFT_OFF, 1]))[:3]),        # J5 servo
+        (M["servo"], (F[3] @ np.array([arm.L4 - 20.0, 0, -D.SHAFT_OFF, 1]))[:3]),        # J5 servo
         (payload_g, (F[4] @ np.array([*payload_com, 1.0]))[:3]),
     ]
     out = []

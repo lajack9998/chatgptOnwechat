@@ -24,11 +24,11 @@
   },
   "J4": {
    "holder": [
-    -93,
+    -94,
     97
    ],
    "operator": [
-    -93,
+    -94,
     97
    ]
   }
@@ -58,23 +58,23 @@
  "hold": {
   "q_deg": [
    -0.0,
-   92.3,
-   -141.3,
-   78.9,
+   93.0,
+   -143.6,
+   80.5,
    0.0
   ],
   "ok": true,
   "torque_Nm_J2_J4": [
-   0.581,
-   0.608,
-   0.215
+   0.575,
+   0.61,
+   0.231
   ],
   "torque_vs_rated": 0.62
  },
  "hand": {
-  "mass_g": 132.0,
+  "mass_g": 131.8,
   "com_flange_mm": [
-   53.7,
+   53.8,
    12.2,
    -12.8
   ],
@@ -143,16 +143,16 @@
   "unreachable": [],
   "tilt_max_deg": 0.0,
   "tilt_mean_deg": 0.0,
-  "torque_max_Nm": 0.61,
+  "torque_max_Nm": 0.616,
   "collisions": []
  },
  "holder_envelope": {
-  "poses": 84,
-  "torque_max_Nm": 0.919,
-  "max_vs_rated": 0.94,
+  "poses": 78,
+  "torque_max_Nm": 0.914,
+  "max_vs_rated": 0.93,
   "poses_over_rated": 0,
-  "full_horizontal_reach_Nm": 1.508,
-  "full_reach_vs_rated": 1.54
+  "full_horizontal_reach_Nm": 1.524,
+  "full_reach_vs_rated": 1.55
  },
  "cable": {
   "grasp_side_phi_deg": [
@@ -165,9 +165,9 @@
    "tilt_deg": 0.01,
    "q_deg": [
     -30.3,
-    140.6,
-    -150.8,
-    -26.1,
+    145.0,
+    -150.9,
+    -30.4,
     56.4
    ],
    "head_turn_rho_deg": 30.24
@@ -178,9 +178,9 @@
    "tilt_deg": 0.01,
    "q_deg": [
     -29.4,
-    135.9,
-    -144.7,
-    -27.7,
+    139.7,
+    -144.8,
+    -31.3,
     56.8
    ],
    "head_turn_rho_deg": 30.96
@@ -207,11 +207,11 @@
    "straight_pull_hold_at_rated_N": 1.82,
    "straight_pull_needs_N": 3.0,
    "torque_Nm_J2_J4": [
-    0.261,
-    0.483,
-    0.028
+    0.253,
+    0.491,
+    0.031
    ],
-   "torque_vs_rated": 0.49,
+   "torque_vs_rated": 0.5,
    "ok": true
   },
   "dock_pick": {
@@ -220,9 +220,9 @@
    "tilt_deg": 0.02,
    "q_deg": [
     -2.4,
-    173.9,
-    -132.9,
-    -80.3,
+    174.3,
+    -131.0,
+    -82.7,
     70.0
    ],
    "head_turn_rho_deg": 142.72,
